@@ -1,0 +1,1 @@
+Garden of Sanctuary - an unofficial fan-made visual experiment based on The Wandering Inn by pirateaba. Garden and painted artwork by Arthur Mougin. Built with Three.js (MIT; see THREE-LICENSE.txt). Painted geometry exported from Open Brush (https://github.com/icosa-foundation/open-brush). No affiliation with the original author or Open Brush.
