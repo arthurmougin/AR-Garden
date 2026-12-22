@@ -4,50 +4,53 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#111313" />
-  <title>An Innworld fan experience</title>
+  <title>AR Garden · The Wandering Inn</title>
   <link rel="icon" href="data:," />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="/AR-Garden/experience/assets/index-C9-AvIf2.js"></script>
-  <link rel="stylesheet" crossorigin href="/AR-Garden/experience/assets/index-CUpVG0Eb.css">
+  <script type="module" crossorigin src="/AR-Garden/experience/assets/index-DjRm22zR.js"></script>
+  <link rel="stylesheet" crossorigin href="/AR-Garden/experience/assets/index-DYqMBIXz.css">
 </head>
 <body data-stage="warning">
   <canvas id="ar-garden-canvas" aria-label="Door placement view"></canvas>
   <main id="entry" class="entry">
-    <section class="page" id="warning" aria-labelledby="warning-title">
+    <section class="page introduction" id="warning" aria-labelledby="warning-title">
       <div class="page-inner">
-        <p class="eyebrow">An unofficial fan experience</p>
-        <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
-        <h1 id="warning-title" tabindex="-1">Before you enter</h1>
-        <p class="warning-label">Spoiler warning</p>
-        <p class="lead">This experience contains story and visual spoilers through Chapter 7.07 of <em>The Wandering Inn.</em></p>
-        <p class="detail">If you have not reached that point, we recommend reading the story first.</p>
-        <div class="actions">
+        <div class="intro-heading" data-reveal="0">
+          <h1 id="warning-title" class="project-title" tabindex="-1">AR Garden</h1>
+          <p class="project-subtitle">Inspired by <em>The Wandering Inn</em></p>
+          <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        </div>
+        <div class="spoiler-note" data-reveal="1">
+          <p class="warning-label">Spoiler warning</p>
+          <p class="lead">Story and visual spoilers through Chapter 7.07.</p>
+        </div>
+        <div class="actions" data-reveal="2">
           <button type="button" class="primary" id="accept">I've read that far</button>
           <a class="secondary" href="https://wanderinginn.com/2020/02/16/7-07/" target="_blank" rel="noopener noreferrer">Read Chapter 7.07</a>
         </div>
       </div>
-      <footer>Inspired by <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> by pirateaba. Made by a fan, not affiliated with the author.</footer>
+      <footer data-reveal="3">An unofficial fan project inspired by <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">pirateaba's The Wandering Inn</a>.</footer>
     </section>
-    <section class="page" id="setup" aria-labelledby="setup-title" hidden>
+    <section class="page introduction" id="setup" aria-labelledby="setup-title" hidden>
       <div class="page-inner">
-        <p class="eyebrow">Garden of Sanctuary</p>
-        <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
-        <h2 id="setup-title" tabindex="-1">A moment of quiet</h2>
-        <div class="preferences">
-          <button type="button" class="setting" id="sound" aria-pressed="false">
-            <span><strong>Sound</strong><small>Gentle sounds during the prologue.</small></span><span class="switch" aria-hidden="true"><i></i></span>
-          </button>
-          <div class="setting static"><span><strong>Augmented reality</strong><small id="xr-status">Checking this device…</small></span><span id="xr-indicator" class="status-dot" aria-hidden="true"></span></div>
+        <div class="intro-heading" data-reveal="0">
+          <h2 id="setup-title" class="project-title garden-title" tabindex="-1">Garden of <span>Sanctuary</span></h2>
+          <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
         </div>
-        <p class="detail" id="setup-hint">Choose AR at the end of the dream to find a wall in your surroundings. Camera access is optional.</p>
-        <div class="actions">
+        <div class="preferences">
+          <button type="button" class="setting" id="sound" aria-pressed="false" data-reveal="1">
+            <span><strong>Sound</strong><small>Gentle sounds during the dream.</small></span><span class="switch" aria-hidden="true"><i></i></span>
+          </button>
+          <div class="setting static" data-reveal="2"><span><strong>Augmented reality</strong><small id="xr-status">Checking this device…</small></span><span id="xr-indicator" class="status-dot" aria-hidden="true"></span></div>
+        </div>
+        <p class="detail" id="setup-hint" data-reveal="2">Camera access is requested only if you choose AR.</p>
+        <div class="actions" data-reveal="3">
           <button type="button" class="primary" id="begin">Begin the prologue</button>
           <button type="button" class="text-button" id="back">Back</button>
         </div>
       </div>
-      <footer>Sound is optional. You can also place the door in a virtual room.</footer>
     </section>
     <section class="page dream" id="dream" aria-labelledby="dream-title" hidden>
       <div class="dream-top"><button type="button" class="text-button" id="mute">Sound off</button></div>
@@ -85,9 +88,10 @@
       </div>
     </section>
   </main>
-  <div id="eyelids" class="eyelids" aria-hidden="true"><div class="lid upper"></div><div class="lid lower"></div></div>
+  <div id="eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
   <div id="xr-overlay" hidden>
-    <div id="xr-eyelids" class="eyelids" aria-hidden="true"><div class="lid upper"></div><div class="lid lower"></div><div class="xr-veil"></div></div>
+    <div id="xr-eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
+    <div class="xr-veil" aria-hidden="true"></div>
     <div class="xr-instructions" id="xr-controls">
       <div class="xr-top"><p class="eyebrow">Garden of Sanctuary</p><p id="xr-placement-title">Find a wall</p><p id="xr-placement-detail" role="status">Aim at a clear wall.</p></div>
       <div class="xr-bottom"><button type="button" class="primary" id="place-ar" disabled>Place door</button><button type="button" class="text-button" id="exit-ar">Continue on screen</button></div>
