@@ -7,8 +7,11 @@ source=stage/'source'
 out=stage/'experience'
 if stage.exists():shutil.rmtree(stage)
 source.mkdir(parents=True)
-shutil.copy2(root/'index.html',source/'index.html')
-shutil.copytree(root/'src',source/'src')
+(source/'index.html').write_bytes(sp.check_output(['git','show','HEAD:index.html'],cwd=root))
+for rel in sp.check_output(['git','ls-tree','-r','--name-only','HEAD','src'],cwd=root,text=True).splitlines():
+    dest=source/rel
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    dest.write_bytes(sp.check_output(['git','show','HEAD:'+rel],cwd=root))
 for rel in (
     'assets/models/garden/garden-no-sky-gpu-instanced.glb',
     'assets/models/garden/garden-sky-only.glb',
