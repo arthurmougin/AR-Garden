@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { XREstimatedLight } from "three/addons/webxr/XREstimatedLight.js";
 import { DOOR } from "./placement";
+import { createDoorMaterialization } from "./doorMaterialization";
 
 /**
  * Fixed rectangular aperture inside the physical frame. The garden is
@@ -109,6 +110,8 @@ export function makePortal(
   // Keep the frame and swinging door in front of the portal.
   door.parent?.remove(door);
   doorScene.add(door);
+  const materialization=createDoorMaterialization(door);
+  let appearanceMode:"screen"|"ar"|null=null;
   const fallbackHemi=new THREE.HemisphereLight(0xffe8d2,0x665c4c,1.6);
   const fallbackSun=new THREE.DirectionalLight(0xffeed9,1.3);
   fallbackSun.position.set(-2,3,3);
@@ -157,8 +160,14 @@ export function makePortal(
     renderer.setClearColor(previous,alpha);
   }
 
+  function appear(mode:"screen"|"ar"){
+    if(!door.visible)return;
+    appearanceMode=mode;
+    materialization.begin();
+    window.dispatchEvent(new CustomEvent("garden:door-appearing",{detail:{mode}}));
+  }
   function open(){
-    if(!door.visible||opening||opened||!action)return false;
+    if(!door.visible||materialization.isActive||opening||opened||!action)return false;
     action.reset();
     action.play();
     opening=true;
@@ -167,6 +176,8 @@ export function makePortal(
     return true;
   }
   function close(){
+    materialization.reset();
+    appearanceMode=null;
     action?.stop();
     mixer.stopAllAction();
     // Return the authored hinges and knob to the closed rest pose.
@@ -183,6 +194,12 @@ export function makePortal(
     if(lastTime===undefined)lastTime=now;
     const dt=Math.max(0,Math.min(.10,(now-lastTime)/1000));
     lastTime=now;
+    const wasAppearing=materialization.isActive;
+    materialization.update(dt);
+    if(wasAppearing&&!materialization.isActive && appearanceMode){
+      window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));
+      appearanceMode=null;
+    }
     if(!opening||!action||!clip)return;
     mixer.update(dt);
     if(action.time>=clip.duration-0.001){
@@ -196,6 +213,7 @@ export function makePortal(
     if(!door.visible)return;
 
     door.updateMatrixWorld(true);
+    materialization.updateMatrix();
     aperture.position.copy(door.position);
     aperture.quaternion.copy(door.quaternion);
     aperture.scale.copy(door.scale);
@@ -231,9 +249,10 @@ export function makePortal(
     renderer.autoClear=oldAutoClear;
   }
   return {
-    render,renderInside,open,close,setEstimatedLight,
+    render,renderInside,appear,open,close,setEstimatedLight,
     get isOpen(){return opened;},
     get isOpening(){return opening;},
+    get isAppearing(){return materialization.isActive;},
     get progress(){return action&&clip?action.time/clip.duration:0;},
   };
 }

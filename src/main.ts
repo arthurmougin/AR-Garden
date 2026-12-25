@@ -305,3 +305,28 @@ window.addEventListener("garden:screen-tour-ended",()=>{
   button("leave-tour").hidden=true;
   button("place-screen").hidden=false;
 });
+
+window.addEventListener("garden:door-appearing",event=>{
+  const {mode}=(event as CustomEvent<{mode:"screen"|"ar"}>).detail;
+  if(mode==="screen"){
+    byId("ready-title").textContent="A doorway takes shape…";
+    byId("entry-status").textContent="Golden threads weave the door into being.";
+    button("place-screen").disabled=true;
+  }else{
+    byId("xr-placement-title").textContent="A doorway takes shape…";
+    byId("xr-placement-detail").textContent="A little magic gathers against the wall.";
+    button("place-ar").disabled=true;
+  }
+});
+window.addEventListener("garden:door-appeared",event=>{
+  const {mode}=(event as CustomEvent<{mode:"screen"|"ar"}>).detail;
+  if(mode==="screen"){
+    button("place-screen").disabled=false;
+    byId("ready-title").textContent="A doorway awaits.";
+    byId("entry-status").textContent="Tap the door to open it.";
+  }else{
+    button("place-ar").disabled=false;
+    byId("xr-placement-title").textContent="A doorway awaits.";
+    byId("xr-placement-detail").textContent="Tap the door to open it.";
+  }
+});

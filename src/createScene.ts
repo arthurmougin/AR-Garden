@@ -129,6 +129,13 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
     const portalSettings = {sourceEntrance: new THREE.Vector3(...manifest.gardenEntrance), gardenYaw:manifest.gardenYawRadians,fallbackEnvironment:doorEnvironment.texture};
     const screenPortal = makePortal(assets, room.door, portalSettings);
     const arPortal = makePortal(assets, placementAR.door, portalSettings);
+    // Placement poses stay independent of animation. Both modes use the same
+    // run-time shader; no GLB/material asset is modified.
+    window.addEventListener("garden:door-placed", event=>{
+      const {mode,door}=(event as CustomEvent<{mode:"screen"|"ar",door:THREE.Group}>).detail;
+      if(mode==="screen"&&door===room.door)screenPortal.appear("screen");
+      if(mode==="ar"&&door===placementAR.door)arPortal.appear("ar");
+    });
     // The light estimate is used only for the door and a small entrance fill.
     // The rest of the garden retains its authored lighting.
     const xrEstimatedLight = new XREstimatedLight(renderer,false);
@@ -151,7 +158,7 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
       if(screenPhase==="door"){
         room.draw();
         screenPortal.render(renderer,camera,time);
-        if(screenPortal.isOpening){
+        if(screenPortal.isOpening||screenPortal.isAppearing){
           requestAnimationFrame(drawPreview);
           return;
         }
