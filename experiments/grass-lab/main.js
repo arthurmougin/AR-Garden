@@ -29,7 +29,8 @@ try{
 function saveLight(){try{const {lighting,azimuth,tilt,spread,ambient,beam}=params;localStorage.setItem('garden-light-v4',JSON.stringify({lighting,azimuth,tilt,spread,ambient,beam}));}catch{}}
 let sunPending=false,sunDebounce;
 let renderer, scene, camera, controls, surface, meshes, dome, fungus, hemi, sun, lightfield, grass, activeGeneration=0, runningBenchmark=false;
-let mrsha;
+let mrsha, gaussianLab;
+const gaussianEnabled=Boolean($('gaussianControls'));
 let artwork, legacyProps, paintedProps, legacyFlowers, mushroomField, assetInventory;
 let doorFloor=-2.2, frameTime=0, fps=0, avgFPS=0, lastRAF=0, lastMetrics=0, frames=0, elapsed=0, firstError=null;
 let gpuGL=null,gpuExt=null,capture=null;
@@ -273,7 +274,7 @@ function drawFrame(){
  const c=capture, start=c?performance.now():0;
  let q=null;
  if(c&&gpuExt){pollGpu(c);if(c.pending.length<6){q=gpuGL.createQuery();gpuGL.beginQuery(gpuExt.TIME_ELAPSED_EXT,q);}}
- renderer.render(scene,camera);
+ if(gaussianLab)gaussianLab.render();else renderer.render(scene,camera);
  if(q){gpuGL.endQuery(gpuExt.TIME_ELAPSED_EXT);c.pending.push(q);}
  if(c)c.cpu.push(performance.now()-start);
 }
@@ -297,9 +298,9 @@ function animate(now){
  const rawDT=lastRAF?(now-lastRAF)/1000:0,dt=Math.min(.1,rawDT);lastRAF=now;
  if(!params.pause){frameTime+=dt;shared.uTime.value=frameTime;}
 
- if(mrsha){mrsha.tick(dt);$('mrshaPlay').textContent=mrsha.playing?'Pause':'Play';const f=String(mrsha.frame+1);if($('mrshaFrame').value!==f)$('mrshaFrame').value=f;$('mrshaPoseOut').textContent=f+' / '+mrsha.frameCount;updateMrshaLocalLight();}
+ if(mrsha){const wasPlaying=mrsha.playing;mrsha.tick(dt);if(gaussianLab?.loop && wasPlaying&&!mrsha.playing){mrsha.restart();mrsha.setPlaying(true);}$('mrshaPlay').textContent=mrsha.playing?'Pause':'Play';const f=String(mrsha.frame+1);if($('mrshaFrame').value!==f)$('mrshaFrame').value=f;$('mrshaPoseOut').textContent=f+' / '+mrsha.frameCount;updateMrshaLocalLight();}
  if(controls.enabled)controls.update();
- drawFrame();
+ gaussianLab?.beforeFrame(rawDT);drawFrame();
  if(rawDT>0){frames++;elapsed+=rawDT;if(now-lastMetrics>750){fps=frames/elapsed;avgFPS=avgFPS?avgFPS*.5+fps*.5:fps;frames=elapsed=0;lastMetrics=now;metrics.textContent=metricText();}}
 }
 function countMeshes(root){
@@ -546,7 +547,7 @@ async function loadDome(){
 }
 async function init(){
  try{
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power',alpha:false});
+  renderer=new THREE.WebGLRenderer({antialias:!gaussianEnabled,powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:false,stencil:gaussianEnabled});
   gpuGL=renderer.getContext();gpuExt=gpuGL.getExtension('EXT_disjoint_timer_query_webgl2');
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   renderer.setClearColor(0xa6c2c3);stage.append(renderer.domElement);
@@ -630,6 +631,7 @@ async function init(){
   requestAnimationFrame(animate);
   await setGrass('hybrid');
   loading.hidden=true;diagnostics.ready=true;
+  if(gaussianEnabled){const {createGaussianLab}=await import('./gaussian-lab.js'); gaussianLab=await createGaussianLab({renderer,scene,camera,controls,params,shared,stage,dome,sky,artwork,meshes,mrsha,paintedProps,legacyProps,legacyFlowers,getGrass:()=>grass,getFloor:()=>doorFloor,measureFrameCost,qualityRender,setView});}
  }catch(e){status.textContent='Could not load garden';loading.textContent=String(e);diagnostics.errors.push(String(e));console.error(e);}
 }
 diagnostics.setStyle=s=>setGrass(s);

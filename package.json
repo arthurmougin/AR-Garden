@@ -9,10 +9,12 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "playwright": "1.66.1",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
   },
   "dependencies": {
+    "@sparkjsdev/spark": "2.5.0",
     "@types/three": "^0.187.0",
     "three": "^0.187.0"
   }

@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Gaussian Lab generated data
+.gaussian-work/
+public/gaussian-generated/
