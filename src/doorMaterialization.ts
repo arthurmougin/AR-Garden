@@ -52,7 +52,7 @@ void main() {`,
   doorGlow *= (0.76 + .24*sin(uDoorTime*18.0 + vDoorLocal.x*31.0));`,
         ).replace(
           "#include <tonemapping_fragment>",
-          "gl_FragColor.rgb += vec3(1.60,.70,.14) * doorGlow * 1.15;\n#include <tonemapping_fragment>",
+          "gl_FragColor.rgb += vec3(.82,.36,.065) * doorGlow * .75;\n#include <tonemapping_fragment>",
         );
       };
       material.customProgramCacheKey = () => previousKey() + ":garden-rune-reveal-v1";
@@ -62,20 +62,21 @@ void main() {`,
 
   // One very small GPU points object instead of multiple light sources or
   // postprocessing passes. All points belong to the placed door transform.
-  const count=54,positions=new Float32Array(count*3);
+  const count=22,positions=new Float32Array(count*3);
   const seeds=new Float32Array(count);
   for(let i=0;i<count;i++) seeds[i]=((i*73+19)%127)/127;
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
   const particles=new THREE.Points(geometry,new THREE.PointsMaterial({
-    color:0xffcb70, size:.026, sizeAttenuation:true,
-    transparent:true,opacity:.84,depthWrite:false,
-    blending:THREE.AdditiveBlending,
+    // Muted amber embers, not blown-out additive white specks.
+    color:0xa96a29, size:.015, sizeAttenuation:true,
+    transparent:true,opacity:.5,depthWrite:false,
+    blending:THREE.NormalBlending,
   }));
   particles.name="Door materialisation — golden embers";
   particles.visible=false;
   door.add(particles);
-  const duration=1.65;
+  const duration=2.4;
   let active=false,elapsed=0;
 
   function begin(){

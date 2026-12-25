@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { XREstimatedLight } from "three/addons/webxr/XREstimatedLight.js";
 import { DOOR } from "./placement";
 import { createDoorMaterialization } from "./doorMaterialization";
+import { withDoorOpeningPause } from "./doorOpeningTiming";
 
 /**
  * Fixed rectangular aperture inside the physical frame. The garden is
@@ -130,7 +131,8 @@ export function makePortal(
     entranceFill.intensity=estimated?.lightProbe?.intensity ? .18 : 0;
   }
 
-  const clip=door.userData.openClip as THREE.AnimationClip|undefined;
+  const sourceClip=door.userData.openClip as THREE.AnimationClip|undefined;
+  const clip=sourceClip?withDoorOpeningPause(sourceClip):undefined;
   if(!clip)console.warn("Animated door clip OpenDoor not found in loaded GLB");
   const mixer=new THREE.AnimationMixer(door);
   const action=clip?mixer.clipAction(clip):null;

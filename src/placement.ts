@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addBackKnob } from "./doorBackKnob";
 
 // The original GLB contains a 0.90 x 2.00 m opening and an outer 1.10 x 2.10 m frame.
 export const DOOR = {width: .9, height: 2, frameWidth: 1.1, frameHeight: 2.1} as const;
@@ -36,6 +37,7 @@ export function makeDoorHint() {
 function makeDoor(asset: THREE.Group, animations: THREE.AnimationClip[] = []) {
   const root = new THREE.Group();
   const model = asset.clone(true);
+  addBackKnob(model);
   // Gravity Sketch export uses Z for door width, negative X for its front.
   // This adapter rotates the authored scene, without modifying its animated pivots.
   model.rotation.y = Math.PI / 2;
