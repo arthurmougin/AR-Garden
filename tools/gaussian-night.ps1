@@ -40,9 +40,23 @@ function Capture-Scene($name,[switch]$Pilot){
  $p=Get-Content $progress -Raw|ConvertFrom-Json;if($p.stage -ne 'captured' -or $p.done -ne $p.total){throw 'Dataset incomplete'}
  return $dataset
 }
+function Validate-Ply($file){
+ if(!(Test-Path $file)){return $false}
+ $f=[System.IO.File]::OpenRead($file)
+ try {
+  $buf=New-Object byte[] 16384;$n=$f.Read($buf,0,$buf.Length);$h=[Text.Encoding]::ASCII.GetString($buf,0,$n)
+  $end=[regex]::Match($h,'end_header\r?\n');$vertices=[regex]::Match($h,'element vertex (\d+)')
+  if(!$end.Success -or !$vertices.Success){return $false}
+  $header=$h.Substring(0,$end.Index+$end.Length);$props=[regex]::Matches($header,'(?m)^property float ').Count
+  return ($props -gt 0 -and $f.Length -eq ($header.Length+[long]$vertices.Groups[1].Value*$props*4))
+ }finally{$f.Dispose()}
+}
 function Train($brush,$dataset,$name,$steps,$count,$resolution){
  $out=Join-Path $work "$name-output";New-Item -ItemType Directory -Force $out|Out-Null
  $stdout=Join-Path $work "$name-train.log";$stderr=Join-Path $work "$name-train.err.log"
+ $target=Join-Path $root 'public\gaussian-generated';New-Item -ItemType Directory -Force $target|Out-Null
+ $final=Join-Path $out "export_$steps.ply"
+ if(Validate-Ply $final){Copy-Item $final "$target\latest.ply.tmp" -Force;Move-Item -Force "$target\latest.ply.tmp" "$target\latest.ply";Status 'checkpoint' "Reusing validated completed $name" @{checkpoint=$final;bytes=(Get-Item $final).Length};return}
  $args=@(('"{0}"' -f $dataset),'--total-steps',$steps,'--max-splats',$count,'--max-resolution',$resolution,'--export-every',250,'--export-path',('"{0}"' -f $out),'--export-name','export_{iter}.ply')
  Status 'train' "Starting $name" @{steps=$steps;maxSplats=$count;resolution=$resolution}
  $p=Start-Process -FilePath $brush -ArgumentList $args -WorkingDirectory $root -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru -WindowStyle Hidden
@@ -63,9 +77,9 @@ function Train($brush,$dataset,$name,$steps,$count,$resolution){
    if((Get-Date) -gt $deadline){throw 'Night time budget exceeded'}
    if((Get-Date)-$lastActivity -gt [TimeSpan]::FromMinutes(30)){throw 'Training stalled for 30 minutes'}
   }
-  $p.WaitForExit();if($p.ExitCode -ne 0){throw "Brush exited $($p.ExitCode); see $stderr"}
-  $latest=Get-ChildItem $out -Filter '*.ply'|Sort-Object LastWriteTime -Descending|Select-Object -First 1
-  if(!$latest){throw 'Brush finished without a PLY checkpoint'}
+  $p.WaitForExit();if($null -ne $p.ExitCode -and $p.ExitCode -ne 0){throw "Brush exited $($p.ExitCode); see $stderr"}
+  if(!(Validate-Ply $final)){throw 'Brush finished without a complete final binary PLY checkpoint'}
+  $latest=Get-Item $final
   Copy-Item $latest.FullName "$target\latest.ply.tmp" -Force;Move-Item -Force "$target\latest.ply.tmp" "$target\latest.ply"
   Status 'checkpoint' "$name completed" @{checkpoint=$latest.FullName;bytes=$latest.Length}
  }finally{if(!$p.HasExited){Stop-Process -Id $p.Id -ErrorAction SilentlyContinue}}

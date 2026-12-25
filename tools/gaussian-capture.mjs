@@ -9,7 +9,7 @@ const pilot=process.argv.includes('--pilot');
 const port=Number(process.env.GAUSSIAN_PORT||5187);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const dir=path.join(output,'images');await fs.mkdir(dir,{recursive:true});
-const server=spawn(process.execPath,[path.join(root,'node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port',String(port),'--strictPort'],{cwd:root,stdio:'inherit'});
+const server=spawn(process.execPath,[path.join(root,'node_modules/vite/bin/vite.js'),'--config',path.join(root,'tools/gaussian-capture.vite.config.mjs'),'--host','127.0.0.1','--port',String(port),'--strictPort'],{cwd:root,stdio:'inherit'});
 let browser;
 async function atomicJson(name,data){const f=path.join(output,name);await fs.writeFile(f+'.tmp',JSON.stringify(data,null,2));await fs.rename(f+'.tmp',f);}
 try{

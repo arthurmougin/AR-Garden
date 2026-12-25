@@ -547,7 +547,7 @@ async function loadDome(){
 }
 async function init(){
  try{
-  renderer=new THREE.WebGLRenderer({antialias:!gaussianEnabled,powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:false,stencil:gaussianEnabled});
+  renderer=new THREE.WebGLRenderer({antialias:!gaussianEnabled||new URLSearchParams(location.search).has('capture'),powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:false,stencil:gaussianEnabled});
   gpuGL=renderer.getContext();gpuExt=gpuGL.getExtension('EXT_disjoint_timer_query_webgl2');
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   renderer.setClearColor(0xa6c2c3);stage.append(renderer.domElement);

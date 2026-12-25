@@ -95,7 +95,7 @@ export async function createGaussianLab(b){
    await choose('hybrid');
  }
  $('gaussianFile').onchange=async e=>{const f=e.target.files[0];if(f)await loadSplat(null,new Uint8Array(await f.arrayBuffer()),f.name)};
- $('gaussianAutoLoad').onclick=()=>loadSplat(new URL('/gaussian-generated/latest.ply',location.href).href,null,'latest.ply');
+ $('gaussianAutoLoad').onclick=()=>loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply');
  function budgetUpdate(n){activeBudget=Math.round(n);if(spark)spark.lodSplatCount=activeBudget;$('gaussianBudgetOut').textContent=Math.round(activeBudget/1000)+'k active target';}
  budget.oninput=()=>budgetUpdate(+budget.value);budgetUpdate(+budget.value);
  // Local illumination uses authored scene meshes, never recolors the distant splat.
