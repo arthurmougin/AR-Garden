@@ -22,7 +22,10 @@
     <label class="check"><input id="mrshaVisible" type="checkbox" checked> Show painted Mrsha</label>
     <div style="display:flex;gap:6px;margin-top:8px"><button id="mrshaPlay">Play</button><button id="mrshaRestart">Restart</button><button id="mrshaClose">Close-up</button></div>
     <label class="line">Pose <output id="mrshaPoseOut">1 / 6</output></label><input id="mrshaFrame" type="range" min="1" max="6" step="1" value="1">
-    <label class="line">Drawing style<select id="mrshaVariant"><option value="latest" selected>Latest Pico poses</option><option value="matched">Previous aligned color</option><option value="line">Previous line art</option><option value="loose">Previous loose color / overflow</option></select></label>
+    <label class="line">Drawing style<select id="mrshaVariant"><option value="finale" selected>Latest Pico poses + handwritten finale</option><option value="grasspose">Previous poses + painted grass</option><option value="effects">Previous poses + effects (no grass)</option><option value="latest">Previous Pico poses</option><option value="matched">Previous aligned color</option><option value="line">Previous line art</option><option value="loose">Previous loose color / overflow</option></select></label>
+    <label class="line">Painted grass brightness <output id="mrshaGrassBrightnessOut">55%</output></label><input id="mrshaGrassBrightness" type="range" min="0" max="1" step=".05" value=".55">
+    <label class="line">Painted flower brightness <output id="mrshaFlowerBrightnessOut">100%</output></label><input id="mrshaFlowerBrightness" type="range" min="0" max="1" step=".05" value="1">
+    <button id="mrshaFinaleReplay">Replay handwritten finale</button>
     <label class="line">Route<select id="mrshaRoute"><option value="meadow">Meadow to pond (new)</option><option value="original">Previous descent</option></select></label>
     <label class="line">Distance test<select id="mrshaDistance"><option value="0">Route positions</option><option value="30">30 m</option><option value="15">15 m</option><option value="8">8 m</option></select></label>
     <label class="check"><input id="mrshaGrassTest" type="checkbox" disabled> Test beside path (in grass)</label>

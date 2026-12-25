@@ -231,7 +231,13 @@ function resize(){
  renderer.setSize(Math.floor(w),Math.floor(h),false);
  renderer.domElement.style.width=Math.floor(w)+'px';renderer.domElement.style.height=Math.floor(h)+'px';
  camera.aspect=w/h;
- if(params.view==='portal')portalCamera();else camera.updateProjectionMatrix();
+ if(params.view==='portal')portalCamera();else{
+   if(gaussianEnabled&&params.view==='first-person'){
+     // Preserve useful horizontal framing on narrow phone viewports.
+     camera.fov=Math.min(110,Math.max(64,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(41))/camera.aspect))));
+   }
+   camera.updateProjectionMatrix();
+ }
 }
 function qualityRender(){
  const cap=params.quality==='mobile'?1:params.quality==='high'?1.5:1.15;
@@ -257,6 +263,8 @@ async function setGrass(style=params.style){
  renderer.render(scene,camera);metrics.textContent=metricText();
 }
 function metricText(){
+ const gaussian=window.gaussianGarden;
+ if(gaussian&&['hybrid','splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats';
  if(!grass)return 'Preparing terrain…';
  const unit=n=>Math.round(n).toLocaleString('en-US');
  return (avgFPS?avgFPS.toFixed(0)+' fps':'Measuring fps…')+' · '+unit(renderer.info.render.calls)+' draws\n'+unit(renderer.info.render.triangles)+' rendered tris · '+unit(grass.instances)+' '+(params.style==='fine'?'blades':'tufts')+'\n'+(grass.bytes?((grass.bytes/1048576).toFixed(1)+' MiB instance data'):'No grass instance data');
@@ -298,7 +306,7 @@ function animate(now){
  const rawDT=lastRAF?(now-lastRAF)/1000:0,dt=Math.min(.1,rawDT);lastRAF=now;
  if(!params.pause){frameTime+=dt;shared.uTime.value=frameTime;}
 
- if(mrsha){const wasPlaying=mrsha.playing;mrsha.tick(dt);if(gaussianLab?.loop && wasPlaying&&!mrsha.playing){mrsha.restart();mrsha.setPlaying(true);}$('mrshaPlay').textContent=mrsha.playing?'Pause':'Play';const f=String(mrsha.frame+1);if($('mrshaFrame').value!==f)$('mrshaFrame').value=f;$('mrshaPoseOut').textContent=f+' / '+mrsha.frameCount;updateMrshaLocalLight();}
+ if(mrsha){const wasPlaying=mrsha.playing;mrsha.loopFinale=gaussianLab?gaussianLab.loop:true;mrsha.tick(dt);if(gaussianLab?.loop && wasPlaying&&!mrsha.playing){mrsha.restart();mrsha.setPlaying(true);}$('mrshaPlay').textContent=mrsha.playing?'Pause':'Play';const f=String(mrsha.frame+1);if($('mrshaFrame').value!==f)$('mrshaFrame').value=f;$('mrshaPoseOut').textContent=f+' / '+mrsha.frameCount;updateMrshaLocalLight();}
  if(controls.enabled)controls.update();
  gaussianLab?.beforeFrame(rawDT);drawFrame();
  if(rawDT>0){frames++;elapsed+=rawDT;if(now-lastMetrics>750){fps=frames/elapsed;avgFPS=avgFPS?avgFPS*.5+fps*.5:fps;frames=elapsed=0;lastMetrics=now;metrics.textContent=metricText();}}
@@ -376,7 +384,7 @@ function gardenConfig(){
    schema:'garden-lab-config-v1',
    settings:{...params},
    visibility:{paintedAssets:$('paintedAssets').checked,glowingMushrooms:$('fungus').checked,dome:$('dome').checked,originalTerrainColors:$('raw').checked},
-   mrsha:{visible:$('mrshaVisible').checked,variant:mrsha.variant,route:mrsha.route,pose:mrsha.frame+1,playing:mrsha.playing,distanceTest:mrsha.distance,inGrass:$('mrshaGrassTest').checked,renderMode:mrsha.renderMode,selfEmission:mrsha.glow},
+   mrsha:{visible:$('mrshaVisible').checked,variant:mrsha.variant,route:mrsha.route,pose:mrsha.frame+1,playing:mrsha.playing,distanceTest:mrsha.distance,inGrass:$('mrshaGrassTest').checked,renderMode:mrsha.renderMode,selfEmission:mrsha.glow,grassBrightness:mrsha.grassBrightness,flowerBrightness:mrsha.flowerBrightness},
    camera:{view:params.view,position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),target:controls?.target?.toArray()??null,fov:camera.fov,eyeHeight:Number($('eye').value),sideways:Number($('lateral').value)}
  };
 }
@@ -397,11 +405,19 @@ function bind(){
  $('mrshaPlay').onclick=()=>{mrsha.setPlaying(!mrsha.playing);$('mrshaPlay').textContent=mrsha.playing?'Pause':'Play';};
  $('mrshaRestart').onclick=()=>{mrsha.restart();mrsha.setPlaying(true);$('mrshaPlay').textContent='Pause';};
  $('mrshaFrame').max=mrsha.frameCount;
- $('mrshaVariant').onchange=e=>mrsha.setVariant(e.target.value);
+ const updateFinaleControls=()=>{$('mrshaGrassBrightness').disabled=!['grasspose','finale'].includes(mrsha.variant);$('mrshaFlowerBrightness').disabled=mrsha.variant!=='finale';$('mrshaFinaleReplay').disabled=mrsha.variant!=='finale'||Boolean(mrsha.distance);};
+ const setMrshaVariant=v=>{mrsha.setVariant(v);$('mrshaVariant').value=mrsha.variant;updateFinaleControls();};
+ const setGrassBrightness=v=>{mrsha.setGrassBrightness(v);$('mrshaGrassBrightness').value=mrsha.grassBrightness;$('mrshaGrassBrightnessOut').textContent=Math.round(mrsha.grassBrightness*100)+'%';};
+ $('mrshaVariant').onchange=e=>setMrshaVariant(e.target.value);
+ $('mrshaGrassBrightness').oninput=e=>setGrassBrightness(e.target.value);
+ $('mrshaFlowerBrightness').oninput=e=>{mrsha.setFlowerBrightness(e.target.value);$('mrshaFlowerBrightnessOut').textContent=Math.round(mrsha.flowerBrightness*100)+'%';};
+ $('mrshaFinaleReplay').onclick=()=>{mrsha.root.visible=true;$('mrshaVisible').checked=true;mrsha.playFinale();$('mrshaPlay').textContent=mrsha.playing?'Pause':'Play';};
+ setGrassBrightness(mrsha.grassBrightness);
+ setMrshaVariant(mrsha.variant);
  $('mrshaFrame').oninput=e=>{mrsha.setPose(Number(e.target.value)-1);$('mrshaPlay').textContent='Play';if(params.view==='mrsha')mrshaCamera();};
  const distanceTest=v=>{
     mrsha.setDistance(v);
-    $('mrshaPlay').disabled=Boolean(mrsha.distance);$('mrshaRestart').disabled=Boolean(mrsha.distance);
+    $('mrshaPlay').disabled=Boolean(mrsha.distance);$('mrshaRestart').disabled=Boolean(mrsha.distance);updateFinaleControls();
     $('mrshaGrassTest').disabled=!mrsha.distance;
     $('mrshaDistanceNote').textContent=mrsha.distance?'Stationary comparison; route preserved.':mrsha.route==='meadow'?'Meadow: right to left, toward the pond.':'Previous descent toward the door.';
  };
@@ -625,7 +641,7 @@ async function init(){
   }
   doorFloor=surface.sample(-59.5,0)?.y??-2;
   mrsha=await makeMrshaPreview(loader,surface,attachMist);scene.add(mrsha.root);
-  diagnostics.mrsha={manifest:mrsha.manifest,get variant(){return mrsha.variant},get frameCount(){return mrsha.frameCount},setVariant:v=>{mrsha.setVariant(v);$('mrshaVariant').value=mrsha.variant;},get anchors(){return mrsha.points.map(p=>p.toArray())},get route(){return mrsha.route},setPose:i=>mrsha.setPose(i),get distance(){return mrsha.distance},get glow(){return mrsha.glow},get renderMode(){return mrsha.renderMode},get localLight(){return {intensity:shared.uMrshaLightIntensity.value,radius:shared.uMrshaLightRadius.value,position:shared.uMrshaLightPosition.value.toArray()}},get frame(){return mrsha.frame},get position(){return mrsha.root.position.toArray()}};
+  diagnostics.mrsha={manifest:mrsha.manifest,get variant(){return mrsha.variant},get frameCount(){return mrsha.frameCount},setVariant:v=>{mrsha.setVariant(v);$('mrshaVariant').value=mrsha.variant;$('mrshaGrassBrightness').disabled=!['grasspose','finale'].includes(mrsha.variant);$('mrshaFlowerBrightness').disabled=mrsha.variant!=='finale';$('mrshaFinaleReplay').disabled=mrsha.variant!=='finale'||Boolean(mrsha.distance);},get flowerBrightness(){return mrsha.flowerBrightness},get flowerMaterialCount(){return mrsha.flowerMaterialCount},get writingElapsed(){return mrsha.writingElapsed},get writingDuration(){return mrsha.writingDuration},get writingState(){return mrsha.writingState},playFinale:()=>mrsha.playFinale(),get grassBrightness(){return mrsha.grassBrightness},get grassMaterialCount(){return mrsha.grassMaterialCount},get anchors(){return mrsha.points.map(p=>p.toArray())},get route(){return mrsha.route},setPose:i=>mrsha.setPose(i),get distance(){return mrsha.distance},get glow(){return mrsha.glow},get renderMode(){return mrsha.renderMode},get localLight(){return {intensity:shared.uMrshaLightIntensity.value,radius:shared.uMrshaLightRadius.value,position:shared.uMrshaLightPosition.value.toArray()}},get frame(){return mrsha.frame},get position(){return mrsha.root.position.toArray()}};
   bind();qualityRender();setView(new URLSearchParams(location.search).has('mrsha-test')?'portal':new URLSearchParams(location.search).has('mrsha')?'mrsha':'first-person');updateFog();
   // Render before scatter so a load does not look frozen.
   requestAnimationFrame(animate);
