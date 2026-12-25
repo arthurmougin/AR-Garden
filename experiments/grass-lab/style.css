@@ -7,3 +7,5 @@
 #copyLight{width:100%;margin:8px 0 2px}
 
 #benchmarkFlowers{width:100%}#flowerBenchResults{font-size:11px;white-space:pre-line;color:var(--mint);margin-top:8px}#flowerCost{margin:4px 0 7px;font-variant-numeric:tabular-nums}
+
+#copyConfig{width:100%;border-color:var(--mint)}#configFeedback{margin:5px 0 0}#configText{width:100%;resize:vertical;margin-top:8px;padding:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;font:11px/1.45 monospace}#configText[hidden]{display:none}

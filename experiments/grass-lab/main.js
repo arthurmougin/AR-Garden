@@ -12,20 +12,21 @@ import {makeDomeMaterial,makeDomeTimberMaterial,makeWaterMaterial,makeFungus} fr
 import {buildDomeTimber} from './dome-timber.js';
 import {makePaintedGarden} from './painted.js';
 import {makeMrshaPreview} from './mrsha.js';
+import {approvedPreset} from './approved-preset.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), status=$('status'), loading=$('loading'), metrics=$('metrics');
-const shared={uTime:{value:0},uWind:{value:1.75},uFog:{value:.65},...lightingUniforms};
+const params={...approvedPreset.settings};
+const shared={uTime:{value:0},uWind:{value:params.wind},uFog:{value:params.fogAmount},...lightingUniforms};
 const raw={value:0};
-const params={style:'hybrid',quality:'balanced',density:1.20,variation:1.0,wind:1.75,fog:'volume',fogAmount:.65,lighting:'hill',azimuth:1,tilt:35,spread:10,ambient:2.9,beam:.5,mushroomLight:1,flowerMode:'painted',flowerScale:.5,mrshaLight:true,mrshaLightStrength:.8,mrshaLightRadius:2.5,view:'first-person',pause:false};
 try{
- const saved=JSON.parse(localStorage.getItem('garden-light-v3')||'{}');
+ const saved=JSON.parse(localStorage.getItem('garden-light-v4')||'{}');
  if(['hill','meadow','overcast'].includes(saved.lighting))params.lighting=saved.lighting;
  for(const [key,min,max] of [['azimuth',-180,180],['tilt',0,60],['spread',0,15],['ambient',.3,3],['beam',0,1.5]]){
    if(Number.isFinite(saved[key]))params[key]=Math.max(min,Math.min(max,saved[key]));
  }
 }catch{}
-function saveLight(){try{const {lighting,azimuth,tilt,spread,ambient,beam}=params;localStorage.setItem('garden-light-v3',JSON.stringify({lighting,azimuth,tilt,spread,ambient,beam}));}catch{}}
+function saveLight(){try{const {lighting,azimuth,tilt,spread,ambient,beam}=params;localStorage.setItem('garden-light-v4',JSON.stringify({lighting,azimuth,tilt,spread,ambient,beam}));}catch{}}
 let sunPending=false,sunDebounce;
 let renderer, scene, camera, controls, surface, meshes, dome, fungus, hemi, sun, lightfield, grass, activeGeneration=0, runningBenchmark=false;
 let mrsha;
@@ -369,7 +370,25 @@ function updateMushroomLight(){
 function updateFog(){shared.uFog.value=params.fog==='volume'?params.fogAmount:0;$('fogOut').textContent=Math.round(params.fogAmount*100)+'%';}
 let debounce;
 function queue(){clearTimeout(debounce);debounce=setTimeout(()=>void setGrass(),240);}
+function gardenConfig(){
+ return {
+   schema:'garden-lab-config-v1',
+   settings:{...params},
+   visibility:{paintedAssets:$('paintedAssets').checked,glowingMushrooms:$('fungus').checked,dome:$('dome').checked,originalTerrainColors:$('raw').checked},
+   mrsha:{visible:$('mrshaVisible').checked,variant:mrsha.variant,route:mrsha.route,pose:mrsha.frame+1,playing:mrsha.playing,distanceTest:mrsha.distance,inGrass:$('mrshaGrassTest').checked,renderMode:mrsha.renderMode,selfEmission:mrsha.glow},
+   camera:{view:params.view,position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),target:controls?.target?.toArray()??null,fov:camera.fov,eyeHeight:Number($('eye').value),sideways:Number($('lateral').value)}
+ };
+}
 function bind(){
+ diagnostics.getConfig=gardenConfig;
+ $('copyConfig').disabled=false;
+ $('copyConfig').onclick=async()=>{
+   const value=JSON.stringify(gardenConfig(),null,2),box=$('configText'),feedback=$('configFeedback');
+   box.value=value;box.hidden=false;
+   try{await navigator.clipboard.writeText(value);feedback.textContent='Copied! Paste the JSON into chat.';}
+   catch{box.focus();box.select();feedback.textContent='Clipboard unavailable. Select and copy the JSON below.';}
+ };
+
  bindDoorLook();
  document.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{if(!runningBenchmark)void setGrass(b.dataset.style)});
  $('view').onchange=e=>setView(e.target.value);

@@ -3,7 +3,7 @@ const url=n=>new URL('./generated/mrsha-variants-dec23/'+n,import.meta.url).href
 export async function makeMrshaPreview(loader,surface,attachMist){
  const manifest=await fetch(url('manifest.json')).then(r=>{if(!r.ok)throw Error('Missing Mrsha manifest');return r.json()});
  const names=Object.keys(manifest.poses),root=new THREE.Group();
- let variant="matched";
+ let variant=manifest.variants.latest?"latest":"matched";
  const frameCount=manifest.variants.line.length;
  root.name='Mrsha hand-painted frame preview';
  // Compare the same native vertex colors, textures and alpha in four shading modes.
