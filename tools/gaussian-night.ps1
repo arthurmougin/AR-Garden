@@ -16,13 +16,13 @@ function Install-Brush {
  $url='https://github.com/ArthurBrussee/brush/releases/download/v0.3.0/brush-app-x86_64-pc-windows-msvc.zip'
  $archive=Join-Path $work 'brush-0.3.0.zip';$checksum="$archive.sha256"
  Status 'install' 'Downloading official pinned Brush 0.3.0 and SHA256'
- & curl.exe -fL --connect-timeout 20 --max-time 300 --retry 1 $url -o $archive
- if($LASTEXITCODE -ne 0){throw 'Brush archive download failed'}
- & curl.exe -fL --connect-timeout 20 --max-time 60 "$url.sha256" -o $checksum
- if($LASTEXITCODE -ne 0){throw 'Brush checksum download failed'}
+ if(!(Test-Path $archive)){& curl.exe -fL --connect-timeout 20 --max-time 300 --retry 1 $url -o $archive;if($LASTEXITCODE -ne 0){throw 'Brush archive download failed'}}
+ if(!(Test-Path $checksum)){& curl.exe -fL --connect-timeout 20 --max-time 60 "$url.sha256" -o $checksum;if($LASTEXITCODE -ne 0){throw 'Brush checksum download failed'}}
  $expected=[regex]::Match((Get-Content $checksum -Raw),'[a-fA-F0-9]{64}').Value
- if(!$expected -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected){throw 'Brush package checksum mismatch'}
- Expand-Archive -LiteralPath $archive -DestinationPath $dest -Force
+ $sha=[System.Security.Cryptography.SHA256]::Create();$stream=[System.IO.File]::OpenRead($archive);try{$actual=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','')}finally{$stream.Dispose();$sha.Dispose()}
+ if(!$expected -or $actual -ne $expected){throw 'Brush package checksum mismatch'}
+ Add-Type -AssemblyName System.IO.Compression.FileSystem
+ [System.IO.Compression.ZipFile]::ExtractToDirectory($archive,$dest)
  $brush=Get-ChildItem $dest -Recurse -Filter brush_app.exe|Select-Object -First 1
  if(!$brush){throw 'Brush executable missing'}
  Status 'installed' 'Brush checksum verified and executable extracted' @{brush=$brush.FullName}
