@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,"><title>Grass Lab — Garden of Sanctuary</title>
-  <script type="module" crossorigin src="./assets/index-YUfOxRXE.js"></script>
+  <script type="module" crossorigin src="./assets/index--3eX8IHB.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-Bwl4rsp4.css">
 </head>
 <body>
@@ -11,13 +11,30 @@
 <main>
 <section class="viewport" id="viewport">
   <div id="stage"></div>
-  <div class="viewbar"><label>View <select id="view"><option value="entrance">Entrance · wide</option><option value="portal">Through the door</option><option value="meadow">Meadow</option><option value="hill">Memorial hill</option><option value="flower">Flowers · close-up</option><option value="acacia">Acacia · close-up</option><option value="ivy">Climbing ivy</option><option value="dry">Savanna</option><option value="shore">Pond bank</option><option value="jungle">Jungle</option><option value="mushroom">Mushroom forest</option><option value="shaft">Sunlight shaft</option><option value="ceiling">Roof opening</option><option value="aerial">Overhead (cutaway)</option></select></label><button id="reset">Reset camera</button><button id="full">Fullscreen</button></div>
+  <div class="viewbar"><label>View <select id="view"><option value="first-person" selected>Doorway - first person</option><option value="entrance">Entrance · wide</option><option value="portal">Through the door</option><option value="mrsha">Mrsha - fixed sequence view</option><option value="meadow">Meadow</option><option value="hill">Memorial hill</option><option value="flower">Flowers · close-up</option><option value="acacia">Acacia · close-up</option><option value="ivy">Climbing ivy</option><option value="dry">Savanna</option><option value="shore">Pond bank</option><option value="jungle">Jungle</option><option value="mushroom">Mushroom forest</option><option value="ring">Fairy ring</option><option value="shaft">Sunlight shaft</option><option value="ceiling">Roof opening</option><option value="aerial">Overhead (cutaway)</option></select></label><button id="reset">Reset camera</button><button id="full">Fullscreen</button></div>
   <div class="metrics" id="metrics">Preparing terrain…</div>
   <div id="portalControls" hidden><label>Sideways <input id="lateral" type="range" min="-.9" max=".9" step=".01" value="0"></label><label>Eye height <input id="eye" type="range" min=".65" max="1.95" step=".01" value="1.6"></label></div>
   <div class="hint" id="hint">Drag to orbit · scroll to zoom</div>
   <div id="loading" class="loading">Preparing the garden…</div>
 </section>
 <aside>
+  <div class="section"><h2>Mrsha - animation preview</h2>
+    <label class="check"><input id="mrshaVisible" type="checkbox" checked> Show painted Mrsha</label>
+    <div style="display:flex;gap:6px;margin-top:8px"><button id="mrshaPlay">Play</button><button id="mrshaRestart">Restart</button><button id="mrshaClose">Close-up</button></div>
+    <label class="line">Pose <output id="mrshaPoseOut">1 / 6</output></label><input id="mrshaFrame" type="range" min="1" max="6" step="1" value="1">
+    <label class="line">Drawing style<select id="mrshaVariant"><option value="line">Line art</option><option value="matched" selected>Aligned color</option><option value="loose">Loose color / overflow</option></select></label>
+    <label class="line">Route<select id="mrshaRoute"><option value="meadow">Meadow to pond (new)</option><option value="original">Previous descent</option></select></label>
+    <label class="line">Distance test<select id="mrshaDistance"><option value="0">Route positions</option><option value="30">30 m</option><option value="15">15 m</option><option value="8">8 m</option></select></label>
+    <label class="check"><input id="mrshaGrassTest" type="checkbox" disabled> Test beside path (in grass)</label>
+    <label class="line">Brush rendering<select id="mrshaRenderMode"><option value="lit">Lit (original)</option><option value="unlit">Unlit (OpenBrush)</option><option value="unlit-mist" selected>Unlit + atmosphere</option><option value="emissive">Lit + emissive</option></select></label>
+    <p id="mrshaModeNote">Flat brush colors with garden mist and sunbeam.</p>
+    <label class="line">Self-emission <output id="mrshaGlowOut">0.65</output></label><input id="mrshaGlow" type="range" min="0" max="2" step=".05" value=".65" disabled>
+    <label class="check"><input id="mrshaLocalLight" type="checkbox" checked> Light surrounding vegetation</label>
+    <label class="line">Local light intensity <output id="mrshaLightStrengthOut">80%</output></label><input id="mrshaLightStrength" type="range" min="0" max="2" step=".05" value=".8">
+    <label class="line">Local light radius <output id="mrshaLightRadiusOut">2.5 m</output></label><input id="mrshaLightRadius" type="range" min=".5" max="5" step=".1" value="2.5">
+    <button id="mrshaPortal">First-person at door</button>
+    <p id="mrshaDistanceNote">Meadow: right to left, toward the pond.</p>
+  </div>
   <div class="section"><h1>Atmosphere</h1><label class="line">Light preset<select id="lighting"><option value="hill">Sun on memorial hill</option><option value="meadow">Sun on central meadow</option><option value="overcast">Soft aperture daylight</option></select></label>
     <label class="line">Beam direction <output id="azimuthOut">1°</output></label><input id="azimuth" type="range" min="-180" max="180" step="1" value="1">
     <label class="line">Tilt from vertical <output id="tiltOut">35°</output></label><input id="tilt" type="range" min="0" max="60" step="1" value="35">
@@ -47,6 +64,8 @@
     <label class="line">Breeze <output id="windOut">Medium breeze</output></label><input id="wind" type="range" min="0" max="3.1" step=".05" value="1.75">
     <label class="check"><input id="paintedAssets" type="checkbox" checked> Use other painted Open Brush assets</label>
     <label class="line">Meadow flowers<select id="flowerMode"><option value="painted" selected>Open Brush</option><option value="original">Original low-poly</option><option value="off">No flowers</option></select></label>
+    <label class="line">Flower size <output id="flowerScaleOut">50%</output></label><input id="flowerScale" type="range" min=".25" max="1.25" step=".05" value=".5">
+    <div style="display:flex;gap:6px;margin:6px 0"><button id="flowerHalf">50%</button><button id="flowerFull">Original size</button></div>
     <p id="flowerCost"></p>
     <button id="benchmarkFlowers">Compare flower performance</button><div id="flowerBenchResults" aria-live="polite"></div>
     <label class="check"><input id="dome" type="checkbox" checked> Wooden enclosure</label>
