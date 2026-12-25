@@ -21,7 +21,7 @@ def pub(p,rel):copy(root/'public'/rel,p/'public'/rel)
 garden=['assets/models/garden/garden-no-sky-gpu-instanced.glb','assets/models/garden/garden-sky-only.glb']
 p=stage('experience','index.html')
 tree(root/'src',p/'src')
-for rel in garden+['assets/models/door/door-open-animated.glb','assets/experience.json']:pub(p,rel)
+for rel in garden+['assets/models/door/door-open-animated.glb','assets/models/door/door-open-animated-ktx2.glb','assets/experience.json','basis/basis_transcoder.js','basis/basis_transcoder.wasm']:pub(p,rel)
 build(p,'experience')
 p=stage('door-lab','door-lab.html')
 for rel in ['experiments/door-lab/main.js','experiments/door-lab/style.css']:copy(root/rel,p/rel)

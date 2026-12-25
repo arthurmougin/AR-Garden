@@ -1,4 +1,4 @@
-﻿"""Install the selected animated door as an optimized web GLB, leaving user export intact."""
+"""Install the selected animated door as an optimized web GLB, leaving user export intact."""
 from pathlib import Path
 import struct,json,io,shutil,hashlib,sys,subprocess
 from PIL import Image
@@ -61,3 +61,6 @@ print('Selected',selected,'web GLB',len(out),'original',len(raw),'source sha256'
 subprocess.run([sys.executable,str(ROOT/'tools/door-lab/optimize-door-textures.py'),'--source',str(dest),'--output',str(dest)],check=True)
 
 
+
+# Always refresh the KTX2 companion to avoid stale textures after reinstalling.
+subprocess.run([sys.executable,str(ROOT/'tools/door-lab/build-door-ktx2.py')],check=True)

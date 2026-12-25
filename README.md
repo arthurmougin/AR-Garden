@@ -48,3 +48,9 @@ The current optimized GLB was originally authored for a restricted doorway viewi
 - [Art Studio](https://arthurmougin.github.io/AR-Garden/studio/)
 
 Build all four static demos with python tools/build-all-pages.py after npm ci; output is .git/full-release/AR-Garden/. Scanning local Downloads works only in the local development server. The published runtime assets and source are included here; raw headset backups and work-in-progress reference media remain local. The AR experience currently uses the optimized garden export rather than the full procedural Grass Lab composition.
+
+### Door KTX2 (mobile and desktop)
+
+The door is available in two interchangeable GLBs: public/assets/models/door/door-open-animated-ktx2.glb (GPU-compressed KTX2/Basis Universal) and door-open-animated.glb (JPEG/PNG fallback). src/createScene.ts chooses the KTX2 version when WebGL reports GPU texture compression and retries the legacy GLB if KTX2 fails to download or decode. public/basis/ contains the matching Three.js transcoder (JS and WASM), including for offline build output. Both preserve the OpenDoor animation. Rebuild assets on Windows with py -3.12 tools/door-lab/build-door-ktx2.py after updating door materials; it requires Khronos KTX-Software's 	oktx.exe and ktx2check.exe in C:/Program Files/KTX-Software/bin. Test with 
+pm run build and python tools/build-all-pages.py. The KTX variant may be slightly bigger to transfer but aims to cut GPU texture memory on modern devices.
+

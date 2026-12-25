@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { initRenderer } from "./initRenderer";
 import { makePlacementRoom, makeARPlacement } from "./placement";
 import { makePortal } from "./portal";
@@ -17,8 +18,24 @@ export type LoadUpdate = {
 
 export async function createScene(onProgress: (progress: LoadUpdate) => void) {
   const manifest = await getExperienceManifest();
-  const assetPaths = {garden:manifest.garden, sky:manifest.sky,door:manifest.door};
   const renderer = initRenderer();
+  // Prefer GPU block compression only when the device advertises a suitable
+  // texture-compression extension. Legacy JPEG/PNG works everywhere else.
+  const context = renderer.getContext();
+  const hasCompressedGPUTextures = renderer.capabilities.isWebGL2 || [
+    "WEBGL_compressed_texture_astc",
+    "WEBGL_compressed_texture_etc",
+    "WEBGL_compressed_texture_etc1",
+    "WEBGL_compressed_texture_s3tc",
+    "WEBGL_compressed_texture_pvrtc",
+    "EXT_texture_compression_bptc",
+  ].some(extension => Boolean(context.getExtension(extension)));
+  const preferKTX2 = Boolean(hasCompressedGPUTextures && manifest.doorKtx2);
+  const assetPaths = {
+    garden: manifest.garden,
+    sky: manifest.sky,
+    door: (preferKTX2 ? manifest.doorKtx2! : manifest.door),
+  };
   const controller = new AbortController();
   const keys = Object.keys(assetPaths) as AssetName[];
   const state = new Map(keys.map(key => [key, {bytes: 0, total: null as number | null, done: false}]));
@@ -32,11 +49,18 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
     });
   };
   const loader = new GLTFLoader();
-  const load = async (key: AssetName) => {
-    const url = new URL(import.meta.env.BASE_URL + assetPaths[key], location.href);
+  const ktx2Loader = preferKTX2
+    ? new KTX2Loader().setTranscoderPath(import.meta.env.BASE_URL + "basis/").detectSupport(renderer)
+    : null;
+  if (ktx2Loader) loader.setKTX2Loader(ktx2Loader);
+  const load = async (key: AssetName, path = assetPaths[key]) => {
+    const url = new URL(import.meta.env.BASE_URL + path, location.href);
     const response = await fetch(url, {signal: controller.signal});
     if (!response.ok) throw new Error(`${key}: HTTP ${response.status}`);
     const status = state.get(key)!;
+    status.bytes = 0;
+    status.total = null;
+    status.done = false;
     const rawTotal = Number(response.headers.get("content-length"));
     status.total = rawTotal > 0 && !response.headers.get("content-encoding") ? rawTotal : null;
     const reader = response.body?.getReader();
@@ -67,10 +91,27 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
   const xrCamera = new THREE.PerspectiveCamera(70, 1, .02, 400);
   try {
     update("download");
-    const fetched = await Promise.all(keys.map(load));
+    const fetched = await Promise.all(keys.map(async (key) => {
+      try {
+        return await load(key);
+      } catch (error) {
+        if (key !== "door" || !preferKTX2) throw error;
+        console.warn("KTX2 door download failed; using compatible GLB", error);
+        return load("door", manifest.door);
+      }
+    }));
     update("decode");
-    const parsed = await Promise.all(fetched.map(async ({key, buffer, base}) =>
-      [key, await loader.parseAsync(buffer, base)] as const));
+    const parsed = await Promise.all(fetched.map(async ({key, buffer, base}) => {
+      try {
+        return [key, await loader.parseAsync(buffer, base)] as const;
+      } catch (error) {
+        if (key !== "door" || !preferKTX2) throw error;
+        console.warn("KTX2 door decode failed; using compatible GLB", error);
+        const fallback = await load("door", manifest.door);
+        return [key, await loader.parseAsync(fallback.buffer, fallback.base)] as const;
+      }
+    }));
+    ktx2Loader?.dispose();
     const loadedAssets = Object.fromEntries(parsed);
     const assets = Object.fromEntries(parsed.map(([key,gltf])=>[key,gltf.scene])) as Record<AssetName, THREE.Group>;
     const doorClips = loadedAssets.door.animations;

@@ -7,5 +7,6 @@
     -1.809,
     0
   ],
-  "gardenYawRadians": 1.5707963267948966
+  "gardenYawRadians": 1.5707963267948966,
+  "doorKtx2": "assets/models/door/door-open-animated-ktx2.glb?v=door-ktx2-20261225"
 }
