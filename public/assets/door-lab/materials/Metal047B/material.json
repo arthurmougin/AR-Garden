@@ -1,0 +1,13 @@
+{
+  "id": "Metal047B",
+  "name": "Metal047B",
+  "kind": "metal",
+  "maps": {
+    "color": "/assets/door-lab/materials/Metal047B/color.jpg",
+    "metalness": "/assets/door-lab/materials/Metal047B/metalness.jpg",
+    "normal": "/assets/door-lab/materials/Metal047B/normal.jpg",
+    "roughness": "/assets/door-lab/materials/Metal047B/roughness.jpg"
+  },
+  "signature": "332267612:1798207281319519500",
+  "source": "Metal047B_8K-JPG.zip"
+}

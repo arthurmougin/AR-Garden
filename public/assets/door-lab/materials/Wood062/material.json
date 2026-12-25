@@ -1,0 +1,13 @@
+{
+  "id": "Wood062",
+  "name": "Wood062",
+  "kind": "wood",
+  "maps": {
+    "ao": "/assets/door-lab/materials/Wood062/ao.jpg",
+    "color": "/assets/door-lab/materials/Wood062/color.jpg",
+    "normal": "/assets/door-lab/materials/Wood062/normal.jpg",
+    "roughness": "/assets/door-lab/materials/Wood062/roughness.jpg"
+  },
+  "signature": "394051789:1798206443196013600",
+  "source": "Wood062_8K-JPG.zip"
+}

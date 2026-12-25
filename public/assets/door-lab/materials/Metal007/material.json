@@ -1,0 +1,13 @@
+{
+  "id": "Metal007",
+  "name": "Metal007",
+  "kind": "metal",
+  "maps": {
+    "color": "/assets/door-lab/materials/Metal007/color.jpg",
+    "metalness": "/assets/door-lab/materials/Metal007/metalness.jpg",
+    "normal": "/assets/door-lab/materials/Metal007/normal.jpg",
+    "roughness": "/assets/door-lab/materials/Metal007/roughness.jpg"
+  },
+  "signature": "73142633:1798206642165898900",
+  "source": "Metal007_4K-JPG.zip"
+}

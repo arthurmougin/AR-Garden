@@ -1,0 +1,96 @@
+{
+  "materials": [
+    {
+      "id": "Metal007",
+      "name": "Metal007",
+      "kind": "metal",
+      "maps": {
+        "color": "/assets/door-lab/materials/Metal007/color.jpg",
+        "metalness": "/assets/door-lab/materials/Metal007/metalness.jpg",
+        "normal": "/assets/door-lab/materials/Metal007/normal.jpg",
+        "roughness": "/assets/door-lab/materials/Metal007/roughness.jpg"
+      },
+      "signature": "73142633:1798206642165898900",
+      "source": "Metal007_4K-JPG.zip"
+    },
+    {
+      "id": "Metal008",
+      "name": "Metal008",
+      "kind": "metal",
+      "maps": {
+        "color": "/assets/door-lab/materials/Metal008/color.jpg",
+        "metalness": "/assets/door-lab/materials/Metal008/metalness.jpg",
+        "normal": "/assets/door-lab/materials/Metal008/normal.jpg",
+        "roughness": "/assets/door-lab/materials/Metal008/roughness.jpg"
+      },
+      "signature": "74777015:1798206820357874000",
+      "source": "Metal008_4K-JPG.zip"
+    },
+    {
+      "id": "Metal046B",
+      "name": "Metal046B",
+      "kind": "metal",
+      "maps": {
+        "color": "/assets/door-lab/materials/Metal046B/color.jpg",
+        "metalness": "/assets/door-lab/materials/Metal046B/metalness.jpg",
+        "normal": "/assets/door-lab/materials/Metal046B/normal.jpg",
+        "roughness": "/assets/door-lab/materials/Metal046B/roughness.jpg"
+      },
+      "signature": "378249320:1798205481579684900",
+      "source": "Metal046B_8K-JPG.zip"
+    },
+    {
+      "id": "Metal047B",
+      "name": "Metal047B",
+      "kind": "metal",
+      "maps": {
+        "color": "/assets/door-lab/materials/Metal047B/color.jpg",
+        "metalness": "/assets/door-lab/materials/Metal047B/metalness.jpg",
+        "normal": "/assets/door-lab/materials/Metal047B/normal.jpg",
+        "roughness": "/assets/door-lab/materials/Metal047B/roughness.jpg"
+      },
+      "signature": "332267612:1798207281319519500",
+      "source": "Metal047B_8K-JPG.zip"
+    },
+    {
+      "id": "Wood060",
+      "name": "Wood060",
+      "kind": "wood",
+      "maps": {
+        "ao": "/assets/door-lab/materials/Wood060/ao.jpg",
+        "color": "/assets/door-lab/materials/Wood060/color.jpg",
+        "normal": "/assets/door-lab/materials/Wood060/normal.jpg",
+        "roughness": "/assets/door-lab/materials/Wood060/roughness.jpg"
+      },
+      "signature": "411936716:1798206141466353700",
+      "source": "Wood060_8K-JPG.zip"
+    },
+    {
+      "id": "Wood062",
+      "name": "Wood062",
+      "kind": "wood",
+      "maps": {
+        "ao": "/assets/door-lab/materials/Wood062/ao.jpg",
+        "color": "/assets/door-lab/materials/Wood062/color.jpg",
+        "normal": "/assets/door-lab/materials/Wood062/normal.jpg",
+        "roughness": "/assets/door-lab/materials/Wood062/roughness.jpg"
+      },
+      "signature": "394051789:1798206443196013600",
+      "source": "Wood062_8K-JPG.zip"
+    },
+    {
+      "id": "Wood076",
+      "name": "Wood076",
+      "kind": "wood",
+      "maps": {
+        "ao": "/assets/door-lab/materials/Wood076/ao.jpg",
+        "color": "/assets/door-lab/materials/Wood076/color.jpg",
+        "normal": "/assets/door-lab/materials/Wood076/normal.jpg",
+        "roughness": "/assets/door-lab/materials/Wood076/roughness.jpg"
+      },
+      "signature": "464945802:1798206811238448900",
+      "source": "Wood076_8K-JPG.zip"
+    }
+  ],
+  "errors": []
+}

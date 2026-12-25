@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111313" />
+  <title>AR Garden · The Wandering Inn</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body data-stage="warning">
+  <canvas id="ar-garden-canvas" aria-label="Door placement view"></canvas>
+  <main id="entry" class="entry">
+    <section class="page introduction" id="warning" aria-labelledby="warning-title">
+      <div class="page-inner">
+        <div class="intro-heading" data-reveal="0">
+          <h1 id="warning-title" class="project-title" tabindex="-1">AR Garden</h1>
+          <p class="project-subtitle">Inspired by <em>The Wandering Inn</em></p>
+          <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        </div>
+        <div class="spoiler-note" data-reveal="1">
+          <p class="warning-label">Spoiler warning</p>
+          <p class="lead">Story and visual spoilers through Chapter 7.07.</p>
+        </div>
+        <div class="actions" data-reveal="2">
+          <button type="button" class="primary" id="accept">I've read that far</button>
+          <a class="secondary" href="https://wanderinginn.com/2020/02/16/7-07/" target="_blank" rel="noopener noreferrer">Read Chapter 7.07</a>
+        </div>
+      </div>
+      <footer data-reveal="3">An unofficial fan project inspired by <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">pirateaba's The Wandering Inn</a>.</footer>
+    </section>
+    <section class="page introduction" id="setup" aria-labelledby="setup-title" hidden>
+      <div class="page-inner">
+        <div class="intro-heading" data-reveal="0">
+          <h2 id="setup-title" class="project-title garden-title" tabindex="-1">Garden of <span>Sanctuary</span></h2>
+          <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        </div>
+        <div class="preferences">
+          <button type="button" class="setting" id="sound" aria-pressed="false" data-reveal="1">
+            <span><strong>Sound</strong><small>Gentle sounds during the dream.</small></span><span class="switch" aria-hidden="true"><i></i></span>
+          </button>
+          <div class="setting static" data-reveal="2"><span><strong>Augmented reality</strong><small id="xr-status">Checking this device…</small></span><span id="xr-indicator" class="status-dot" aria-hidden="true"></span></div>
+        </div>
+        <p class="detail" id="setup-hint" data-reveal="2">Camera access is requested only if you choose AR.</p>
+        <div class="actions" data-reveal="3">
+          <button type="button" class="primary" id="begin">Begin the prologue</button>
+          <button type="button" class="text-button" id="back">Back</button>
+        </div>
+      </div>
+    </section>
+    <section class="page dream" id="dream" aria-labelledby="dream-title" hidden>
+      <div class="dream-top"><button type="button" class="text-button" id="mute">Sound off</button></div>
+      <div class="dream-center">
+        <h2 class="sr-only" id="dream-title" tabindex="-1">The prologue</h2>
+        <div class="dream-lines" aria-live="polite">
+          <p class="line" data-line="0">[Magical Innkeeper Level 40!]</p>
+          <p class="line skill" data-line="1">[Skill – Inn: Garden of Sanctuary obtained!]</p>
+          <p class="line" data-line="2">[Skill – Like Fire, Memory obtained!]</p>
+        </div>
+        <a class="source" id="source" href="https://wanderinginn.com/2020/01/01/6-68/" target="_blank" rel="noopener noreferrer" hidden>pirateaba · Chapter 6.68, Hells Wardens</a>
+      </div>
+      <div class="load-panel">
+        <div id="load-status" role="status" aria-live="polite">Preparing the garden…</div>
+        <progress id="load-progress" aria-label="Garden asset download"></progress>
+        <p id="load-detail" class="load-detail"></p>
+        <div class="dream-actions">
+          <button type="button" class="text-button" id="skip">Skip the prologue</button>
+          <button type="button" class="primary" id="enter-ar" hidden>Wake up in AR</button>
+          <button type="button" class="primary" id="wake" hidden>Wake up</button>
+          <button type="button" class="primary" id="retry" hidden>Try again</button>
+        </div>
+        <p id="wake-status" class="load-detail" role="status"></p>
+      </div>
+    </section>
+    <section class="page ready" id="ready" aria-labelledby="ready-title" hidden>
+      <div class="placement-top">
+        <p class="eyebrow">Garden of Sanctuary</p>
+        <h2 id="ready-title" tabindex="-1">Choose a spot on the wall.</h2>
+        <p id="entry-status" class="detail" role="status">Move the golden outline to position the doorway.</p>
+      </div>
+      <div class="ready-panel">
+        <button type="button" class="primary" id="place-screen">Place door</button>
+        <button type="button" class="secondary-button" id="leave-tour" hidden>Back to the door</button>
+        <div class="ready-actions"><button type="button" class="text-button" id="ready-mute">Sound off</button><button type="button" class="text-button" id="restart">Replay prologue</button></div>
+      </div>
+    </section>
+  </main>
+  <div id="eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
+  <div id="xr-overlay" hidden>
+    <div id="xr-eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
+    <div class="xr-veil" aria-hidden="true"></div>
+    <div class="xr-instructions" id="xr-controls">
+      <div class="xr-top"><p class="eyebrow">Garden of Sanctuary</p><p id="xr-placement-title">Find a wall</p><p id="xr-placement-detail" role="status">Aim at a clear wall.</p></div>
+      <div class="xr-bottom"><button type="button" class="primary" id="place-ar" disabled>Place door</button><button type="button" class="text-button" id="exit-ar">Continue on screen</button></div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

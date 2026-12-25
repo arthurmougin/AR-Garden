@@ -1,0 +1,13 @@
+{
+  "id": "Metal008",
+  "name": "Metal008",
+  "kind": "metal",
+  "maps": {
+    "color": "/assets/door-lab/materials/Metal008/color.jpg",
+    "metalness": "/assets/door-lab/materials/Metal008/metalness.jpg",
+    "normal": "/assets/door-lab/materials/Metal008/normal.jpg",
+    "roughness": "/assets/door-lab/materials/Metal008/roughness.jpg"
+  },
+  "signature": "74777015:1798206820357874000",
+  "source": "Metal008_4K-JPG.zip"
+}

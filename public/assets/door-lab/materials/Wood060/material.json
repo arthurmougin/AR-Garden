@@ -1,0 +1,13 @@
+{
+  "id": "Wood060",
+  "name": "Wood060",
+  "kind": "wood",
+  "maps": {
+    "ao": "/assets/door-lab/materials/Wood060/ao.jpg",
+    "color": "/assets/door-lab/materials/Wood060/color.jpg",
+    "normal": "/assets/door-lab/materials/Wood060/normal.jpg",
+    "roughness": "/assets/door-lab/materials/Wood060/roughness.jpg"
+  },
+  "signature": "411936716:1798206141466353700",
+  "source": "Wood060_8K-JPG.zip"
+}

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Door / Material Lab</title><link rel="icon" href="data:,"></head>
+<body>
+<header><div class="brand"><span class="mark">✦</span><div><h1>Door <span>/</span> Material Lab</h1><p>Garden of Sanctuary</p></div></div><div class="header-actions"><button id="refresh">↻ Scan Downloads</button><button class="primary" id="export">Export animated GLB</button></div></header>
+<main><section class="viewport" aria-label="Interactive door preview"><div id="canvas"></div><div class="view-controls"><button id="front" class="selected">Front</button><button id="angle">3/4 view</button><button id="back">Back</button><button id="resetCam" title="Reset camera">Reset</button></div><div class="lighting"><label>Lighting <select id="lighting"><option value="studio">Soft studio</option><option value="day">Daylight</option><option value="inn">Warm inn</option></select></label></div><div class="transport"><button id="play">▶ Open</button><button id="close">Close</button><label class="timeline"><input id="time" type="range" min="0" max="1" value="0" step=".001" aria-label="Animation time"><output id="timeValue">0%</output></label></div><div class="hint">Drag to orbit · Scroll to zoom</div><div id="loading">Loading door…</div></section>
+<aside><div class="panel-top"><h2>Materials</h2><p id="catalogStatus">Loading texture catalog…</p></div><div id="groups"></div><div class="footer"><button id="resetAll">Reset materials</button><button id="save">Save preset</button><button id="load">Load preset</button><input id="presetFile" type="file" accept=".json" hidden><p id="status" role="status">Ready</p></div></aside></main>
+<script type="module" src="/experiments/door-lab/main.js"></script>
+</body></html>
