@@ -1,6 +1,6 @@
 ﻿"""Install the selected animated door as an optimized web GLB, leaving user export intact."""
 from pathlib import Path
-import struct,json,io,shutil,hashlib
+import struct,json,io,shutil,hashlib,sys,subprocess
 from PIL import Image
 import numpy as np
 ROOT=Path(__file__).resolve().parents[2]
@@ -56,4 +56,8 @@ out=struct.pack('<4sII',b'glTF',2,28+len(j)+len(new))+struct.pack('<II',len(j),0
 tmp=dest.with_suffix('.tmp');tmp.write_bytes(out);tmp.replace(dest)
 (ROOT/'public/assets/door-lab/selected-preset.json').write_text(json.dumps({'version':1,'materials':selected},indent=2))
 print('Selected',selected,'web GLB',len(out),'original',len(raw),'source sha256',hashlib.sha256(raw).hexdigest())
+# Keep the deployed door small even when re-installing materials from the lab.
+# Retain a high-quality editable GLB separately; this optimizes only the runtime GLB.
+subprocess.run([sys.executable,str(ROOT/'tools/door-lab/optimize-door-textures.py'),'--source',str(dest),'--output',str(dest)],check=True)
+
 

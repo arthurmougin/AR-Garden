@@ -1,7 +1,11 @@
 {
   "garden": "assets/models/garden/garden-no-sky-gpu-instanced.glb",
   "sky": "assets/models/garden/garden-sky-only.glb",
-  "door": "assets/models/door/door-open-animated.glb",
-  "gardenEntrance": [-59.5, -1.809, 0],
+  "door": "assets/models/door/door-open-animated.glb?v=door-textures-20261225",
+  "gardenEntrance": [
+    -59.5,
+    -1.809,
+    0
+  ],
   "gardenYawRadians": 1.5707963267948966
 }

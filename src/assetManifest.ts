@@ -9,7 +9,7 @@ export type ExperienceManifest = {
 const defaults: ExperienceManifest = {
   garden: "assets/models/garden/garden-no-sky-gpu-instanced.glb",
   sky: "assets/models/garden/garden-sky-only.glb",
-  door: "assets/models/door/door-open-animated.glb",
+  door: "assets/models/door/door-open-animated.glb?v=door-textures-20261225",
   gardenEntrance: [-59.5, -1.809, 0],
   gardenYawRadians: Math.PI / 2,
 };
