@@ -853,6 +853,299 @@
         1749,
         1750
       ]
+    },
+    "latest-01": {
+      "triangles": 3924,
+      "vertices": 7832,
+      "brushes": [
+        "DoubleTaperedMarker",
+        "Marker"
+      ],
+      "bounds": [
+        [
+          -0.8145650247488092,
+          0.07277503609657288,
+          -0.9660322258758498
+        ],
+        [
+          0.12049178086184753,
+          1.3715744018554688,
+          2.0797353198242234
+        ]
+      ],
+      "sourceStrokes": [
+        322,
+        323,
+        324,
+        325,
+        326,
+        327,
+        328,
+        330,
+        331,
+        332,
+        333,
+        334,
+        335,
+        336,
+        337,
+        338,
+        339,
+        340,
+        341,
+        342,
+        343,
+        344,
+        345,
+        346,
+        347,
+        348,
+        349,
+        350,
+        351,
+        352,
+        353,
+        354,
+        355,
+        356
+      ]
+    },
+    "latest-02": {
+      "triangles": 3884,
+      "vertices": 7424,
+      "brushes": [
+        "DoubleTaperedMarker",
+        "Marker"
+      ],
+      "bounds": [
+        [
+          -0.29855577990722537,
+          0.28640710548835235,
+          -1.1075818131256057
+        ],
+        [
+          0.3245750184326184,
+          1.7163825108237787,
+          1.7818785121154832
+        ]
+      ],
+      "sourceStrokes": [
+        359,
+        360,
+        361,
+        362,
+        363,
+        364,
+        365,
+        366,
+        367,
+        368,
+        369,
+        370,
+        371,
+        372,
+        373,
+        374,
+        375,
+        376,
+        377,
+        378,
+        379,
+        380,
+        381,
+        382,
+        383,
+        384,
+        385,
+        386,
+        387,
+        388,
+        389,
+        390
+      ]
+    },
+    "latest-03": {
+      "triangles": 2220,
+      "vertices": 4700,
+      "brushes": [
+        "DoubleTaperedMarker",
+        "Marker"
+      ],
+      "bounds": [
+        [
+          -0.33877816033935915,
+          0.2130499929189682,
+          -0.4786913666534396
+        ],
+        [
+          0.7969048993530237,
+          1.8220181465148926,
+          1.0289663996887235
+        ]
+      ],
+      "sourceStrokes": [
+        391,
+        392,
+        393,
+        394,
+        395,
+        396,
+        397,
+        398,
+        399,
+        400,
+        401,
+        402
+      ]
+    },
+    "latest-04": {
+      "triangles": 1028,
+      "vertices": 1492,
+      "brushes": [
+        "DoubleTaperedMarker",
+        "Marker"
+      ],
+      "bounds": [
+        [
+          -0.436643123626709,
+          0.2618595774794503,
+          -0.6303708732910067
+        ],
+        [
+          0.12455099821090698,
+          1.4351699318314477,
+          0.9145576774292081
+        ]
+      ],
+      "sourceStrokes": [
+        814,
+        815,
+        816,
+        817,
+        818,
+        819,
+        820,
+        821,
+        822,
+        823,
+        824,
+        825,
+        826,
+        827
+      ]
+    },
+    "latest-05": {
+      "triangles": 4276,
+      "vertices": 8268,
+      "brushes": [
+        "DoubleTaperedMarker",
+        "Marker"
+      ],
+      "bounds": [
+        [
+          -0.9762692475586014,
+          0.058542653918266296,
+          -1.032962505126953
+        ],
+        [
+          0.8895349478454513,
+          1.0500539988279343,
+          1.8798926431884766
+        ]
+      ],
+      "sourceStrokes": [
+        752,
+        753,
+        754,
+        755,
+        756,
+        757,
+        758,
+        759,
+        760,
+        761,
+        762,
+        763,
+        764,
+        765,
+        766,
+        767,
+        768,
+        769,
+        770,
+        771,
+        772,
+        773,
+        774,
+        775,
+        776,
+        777,
+        778,
+        779,
+        780,
+        781
+      ]
+    },
+    "latest-06": {
+      "triangles": 4012,
+      "vertices": 7388,
+      "brushes": [
+        "DoubleTaperedMarker",
+        "Marker"
+      ],
+      "bounds": [
+        [
+          -1.0190907882690396,
+          0.09947018325328827,
+          -1.371497887451163
+        ],
+        [
+          0.49501024017334316,
+          2.118775337934494,
+          0.8613397895507902
+        ]
+      ],
+      "sourceStrokes": [
+        782,
+        783,
+        784,
+        785,
+        786,
+        787,
+        788,
+        789,
+        790,
+        791,
+        792,
+        793,
+        794,
+        795,
+        796,
+        797,
+        798,
+        799,
+        800,
+        801,
+        802,
+        803,
+        804,
+        805,
+        806,
+        807,
+        808,
+        809,
+        810,
+        811,
+        812,
+        813,
+        871,
+        872,
+        873,
+        874,
+        875,
+        876,
+        877
+      ]
     }
   },
   "variants": {
@@ -879,7 +1172,20 @@
       "loose-04",
       "loose-05",
       "loose-06"
+    ],
+    "latest": [
+      "latest-01",
+      "latest-02",
+      "latest-03",
+      "latest-04",
+      "latest-05",
+      "latest-06"
     ]
   },
-  "note": "Six authored frames of each drawing variant. The line art preserves exact authored placement; variants translated to align outline bounding-box centers. Flying studies excluded. No generated frames."
+  "note": "Six authored frames of each drawing variant. The line art preserves exact authored placement; variants translated to align outline bounding-box centers. Flying studies excluded. No generated frames.",
+  "latestExport": {
+    "file": "assets\\open-brush\\pico-backups\\2026-12-25-mrsha-iteration\\glb\\AR-Garden-Mrsha-Pacing-24.glb",
+    "sha256": "7b109a463dc31227a7936e0a073de5cb844fe151d1e32d1e1dcb36773d78cd2d",
+    "note": "Six authored aligned-color poses in their current garden positions. No synthetic frames; studies excluded. Previous line, matched and loose styles retained."
+  }
 }
