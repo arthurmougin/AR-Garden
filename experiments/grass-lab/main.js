@@ -264,7 +264,7 @@ async function setGrass(style=params.style){
 }
 function metricText(){
  const gaussian=window.gaussianGarden;
- if(gaussian&&['hybrid','splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats';
+ if(gaussian&&['hybrid','splat','envelope-hybrid','envelope-splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats';
  if(!grass)return 'Preparing terrain…';
  const unit=n=>Math.round(n).toLocaleString('en-US');
  return (avgFPS?avgFPS.toFixed(0)+' fps':'Measuring fps…')+' · '+unit(renderer.info.render.calls)+' draws\n'+unit(renderer.info.render.triangles)+' rendered tris · '+unit(grass.instances)+' '+(params.style==='fine'?'blades':'tufts')+'\n'+(grass.bytes?((grass.bytes/1048576).toFixed(1)+' MiB instance data'):'No grass instance data');
@@ -563,7 +563,7 @@ async function loadDome(){
 }
 async function init(){
  try{
-  renderer=new THREE.WebGLRenderer({antialias:!gaussianEnabled||new URLSearchParams(location.search).has('capture'),powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:false,stencil:gaussianEnabled});
+  renderer=new THREE.WebGLRenderer({antialias:!gaussianEnabled||new URLSearchParams(location.search).has('capture'),powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:gaussianEnabled&&new URLSearchParams(location.search).has('capture'),stencil:gaussianEnabled});
   gpuGL=renderer.getContext();gpuExt=gpuGL.getExtension('EXT_disjoint_timer_query_webgl2');
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   renderer.setClearColor(0xa6c2c3);stage.append(renderer.domElement);
@@ -647,7 +647,7 @@ async function init(){
   requestAnimationFrame(animate);
   await setGrass('hybrid');
   loading.hidden=true;diagnostics.ready=true;
-  if(gaussianEnabled){const {createGaussianLab}=await import('./gaussian-lab.js'); gaussianLab=await createGaussianLab({renderer,scene,camera,controls,params,shared,stage,dome,sky,artwork,meshes,mrsha,paintedProps,legacyProps,legacyFlowers,getGrass:()=>grass,getFloor:()=>doorFloor,measureFrameCost,qualityRender,setView});}
+  if(gaussianEnabled){const {createGaussianLab}=await import('./gaussian-lab.js'); gaussianLab=await createGaussianLab({renderer,scene,camera,controls,params,shared,stage,dome,sky,artwork,meshes,mrsha,surface,paintedProps,legacyProps,legacyFlowers,getGrass:()=>grass,getFloor:()=>doorFloor,measureFrameCost,qualityRender,setView});}
  }catch(e){status.textContent='Could not load garden';loading.textContent=String(e);diagnostics.errors.push(String(e));console.error(e);}
 }
 diagnostics.setStyle=s=>setGrass(s);

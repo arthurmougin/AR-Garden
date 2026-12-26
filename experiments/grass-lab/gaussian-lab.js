@@ -25,7 +25,7 @@ export async function createGaussianLab(b){
  const base=new Map();const save=o=>{if(o&&!base.has(o))base.set(o,o.visible)};
  const refresh=()=>{scene.children.forEach(save);ivy.forEach(save);};
  refresh();
- let captureActive=false;
+ let captureActive=false,envelopeFree=false;
  // Six authored lighting states, using the existing local-light controls.
  // Crossfade the contributions rather than moving the light through distant terrain.
  const posePower=[.86,1.0,1.12,1.0,.90,1.15], fadeSeconds=.20;
@@ -56,7 +56,7 @@ export async function createGaussianLab(b){
  }
  function syncLighting(dt){
    if(!light||!splat||!splat.visible)return;
-   const dest=shared.uMrshaLightPosition.value, active=selected==='hybrid'&&mrsha.root.visible&&params.mrshaLight;
+   const dest=shared.uMrshaLightPosition.value, active=['hybrid','envelope-hybrid'].includes(selected)&&mrsha.root.visible&&params.mrshaLight;
    const strength=active?params.mrshaLightStrength*(posePower[mrsha.frame]??1):0;
    let changed=false;
    if(lastPose===-1){
@@ -119,29 +119,33 @@ export async function createGaussianLab(b){
    if(busy)return;busy=true;
    try{restore();refresh();
     if(next==='baked'){makeBaked();dome.visible=false;ivy.forEach(o=>o.visible=false);baked.visible=true;}
-    if(next==='splat'||next==='hybrid'){
+    if(['splat','hybrid','envelope-hybrid','envelope-splat'].includes(next)){
       if(!splat)throw Error('Load a trained scene first; no placeholder splats.');
+      const useEnvelope=next.startsWith('envelope-');
+      if(useEnvelope&&!envelopeFree)throw Error('Load a checkpoint trained without dome, sky and ivy first.');
+      if(useEnvelope)makeBaked();
       for(const o of scene.children)if(![spark,splat,mrsha.root].includes(o)&&!(o.isLight))o.visible=false;
-      spark.visible=true;splat.visible=true;mrsha.root.visible=next==='hybrid'&&$('mrshaVisible').checked;
+      spark.visible=true;splat.visible=true;if(next.startsWith('envelope-'))baked.visible=true;mrsha.root.visible=['hybrid','envelope-hybrid'].includes(next)&&$('mrshaVisible').checked;
     }
-    selected=next;lastPose=-1;syncLighting(0);mode.value=selected;status.textContent=next==='baked'?'Runtime baked envelope; same remaining geometry.':next==='hybrid'?'One trained garden + authored Mrsha meshes + local animated splat lighting.':next==='splat'?'Trained static scene.':'Original reference';
+    selected=next;lastPose=-1;syncLighting(0);mode.value=selected;status.textContent=next==='baked'?'Runtime baked envelope; same remaining geometry.':next==='envelope-hybrid'?'Trained garden only + baked dome/ivy + authored Mrsha and local light.':next==='envelope-splat'?'Trained garden only + baked dome/ivy; no Mrsha.':next==='hybrid'?'One trained garden + authored Mrsha meshes + local animated splat lighting.':next==='splat'?'Trained static scene.':'Original reference';
    }catch(e){restore();selected='original';mode.value=selected;status.textContent=e.message;}finally{busy=false;maskMaterials(portal.checked);}
  }
  mode.onchange=()=>choose(mode.value);
- async function loadSplat(url,bytes,name){
+ async function loadSplat(url,bytes,name,withoutEnvelope=false){
    if(busy)return;busy=true;status.textContent='Loading splat…';
    try{
      const mod=await import('@sparkjsdev/spark');
      if(!spark){const Renderer=mod.SparkRenderer??mod.NewSparkRenderer;spark=new Renderer({renderer,lodSplatCount:activeBudget,enableLod:true,maxStdDev:Math.sqrt(5)});scene.add(spark);spark.visible=false;}
-     const opts={lod:false,extSplats:true,worldModifier:installLighting(mod)};if(url)opts.url=url;else{opts.fileBytes=bytes;opts.fileName=name;const ext=name.split('.').at(-1).toUpperCase();if(mod.SplatFileType?.[ext])opts.fileType=mod.SplatFileType[ext];}
+     const opts={lod:withoutEnvelope,nonLod:true,extSplats:true,worldModifier:installLighting(mod)};if(url)opts.url=url;else{opts.fileBytes=bytes;opts.fileName=name;const ext=name.split('.').at(-1).toUpperCase();if(mod.SplatFileType?.[ext])opts.fileType=mod.SplatFileType[ext];}
      const candidate=new mod.SplatMesh(opts);await candidate.initialized;if(!candidate.numSplats)throw Error('Empty trained scene');
      if(splat){scene.remove(splat);splat.dispose?.();}splat=candidate;scene.add(splat);
-     splat.visible=false;status.textContent='Splat loaded: '+(name||url);
+     splat.visible=false;envelopeFree=withoutEnvelope;status.textContent='Splat loaded: '+(name||url);
    }catch(e){status.textContent='Load failed: '+e.message;console.error(e);return;}finally{busy=false;}
-   await choose('hybrid');
+   await choose(withoutEnvelope?'envelope-hybrid':'hybrid');
  }
- $('gaussianFile').onchange=async e=>{const f=e.target.files[0];if(f)await loadSplat(null,new Uint8Array(await f.arrayBuffer()),f.name)};
- $('gaussianAutoLoad').onclick=()=>loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply');
+ $('gaussianFile').onchange=async e=>{const f=e.target.files[0];if(f)await loadSplat(null,new Uint8Array(await f.arrayBuffer()),f.name,$('gaussianWithoutEnvelope').checked)};
+ $('gaussianAutoLoad').onclick=()=>{ $('gaussianWithoutEnvelope').checked=false;return loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply'); };
+ $('gaussianEnvelopeLoad').onclick=()=>{ $('gaussianWithoutEnvelope').checked=true;return loadSplat(new URL('./gaussian-generated/no-envelope-latest.ply',document.baseURI).href,null,'no-envelope-latest.ply',true); };
  function budgetUpdate(n){activeBudget=Math.round(n);if(spark)spark.lodSplatCount=activeBudget;$('gaussianBudgetOut').textContent=Math.round(activeBudget/1000)+'k active target';}
  budget.oninput=()=>budgetUpdate(+budget.value);budgetUpdate(+budget.value);
  // Local illumination uses authored scene meshes, never recolors the distant splat.
@@ -157,10 +161,10 @@ export async function createGaussianLab(b){
    renderer.autoClear=old;renderer.setClearColor(color,alpha);
  }
  function beforeFrame(dt){
-   if(selected==='hybrid'||selected==='splat'){
-     mrsha.root.visible=selected==='hybrid'&&$('mrshaVisible').checked;
+   if(['hybrid','splat','envelope-hybrid','envelope-splat'].includes(selected)){
+     mrsha.root.visible=['hybrid','envelope-hybrid'].includes(selected)&&$('mrshaVisible').checked;
      // Keep the baked scene isolated even when other lab controls rebuild geometry.
-     for(const o of scene.children)if(![spark,splat,mrsha.root].includes(o)&&!o.isLight)o.visible=false;
+     for(const o of scene.children)if(![spark,splat,mrsha.root,...(selected.startsWith('envelope-')?[baked]:[])].includes(o)&&!o.isLight)o.visible=false;
      syncLighting(dt);
    }
    if(captureActive||!$('gaussianAdaptive').checked||busy||dt<=0||dt>.5)return;
@@ -170,33 +174,51 @@ export async function createGaussianLab(b){
    else if(frameMS<18){if(splat?.visible&&activeBudget<+budget.value)budgetUpdate(Math.min(+budget.value,activeBudget*1.1));else if(cap<Math.min(devicePixelRatio,1.3)){cap=Math.min(devicePixelRatio,1.3,cap+.07);renderer.setPixelRatio(cap);}}
    lastChange=performance.now();
  }
- $('gaussianMeasure').onclick=async()=>{const out=$('gaussianMetrics'),previous=selected,adapt=$('gaussianAdaptive').checked;try{$('gaussianAdaptive').checked=false;const rows=[];for(const m of ['original','baked',...(splat?['splat','hybrid']:[])]){await choose(m);await new Promise(r=>setTimeout(r,700));const q=await measureFrameCost(2500);rows.push(m+': '+q.fps.toFixed(1)+' fps | GPU '+(q.gpuMs?.toFixed(2)??'n/a')+' ms | '+q.calls+' calls');out.textContent=rows.join('\n');}}catch(e){out.textContent=e.message;}finally{await choose(previous);$('gaussianAdaptive').checked=adapt;}};
+ $('gaussianMeasure').onclick=async()=>{const out=$('gaussianMetrics'),previous=selected,adapt=$('gaussianAdaptive').checked;try{$('gaussianAdaptive').checked=false;const rows=[];for(const m of ['original','baked',...(splat?['splat','hybrid',...(envelopeFree?['envelope-splat','envelope-hybrid']:[])]:[])]){await choose(m);await new Promise(r=>setTimeout(r,700));const q=await measureFrameCost(2500);rows.push(m+': '+q.fps.toFixed(1)+' fps | GPU '+(q.gpuMs?.toFixed(2)??'n/a')+' ms | '+q.calls+' calls');out.textContent=rows.join('\n');}}catch(e){out.textContent=e.message;}finally{await choose(previous);$('gaussianAdaptive').checked=adapt;}};
  // Deterministic capture only on this separate page, with calibrated, off-axis aperture cameras.
- async function beginCapture(){await choose('original');captureActive=true;params.pause=true;mrsha.setPlaying(false);mrsha.root.visible=false;spill.intensity=0;shared.uMrshaLightIntensity.value=0;shared.uTime.value=0;shared.uWind.value=0;maskMaterials(false);renderer.autoClear=true;}
+ async function beginCapture({excludeEnvelope=false}={}){
+   await choose('original');captureActive=true;params.pause=true;mrsha.setPlaying(false);mrsha.root.visible=false;spill.intensity=0;shared.uMrshaLightIntensity.value=0;shared.uTime.value=0;shared.uWind.value=0;maskMaterials(false);renderer.autoClear=true;
+   // These components are baked separately. Preserve lighting/atmosphere on the garden meshes.
+   if(excludeEnvelope){dome.visible=false;sky.visible=false;ivy.forEach(o=>o.visible=false);scene.background=null;renderer.setClearColor(0x000000,0);}
+ }
  function grab(p,w=432,h=960){
    if(!captureActive)throw Error('Call beginCapture first');
    const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();let cam,intr;
-   if(p.flat){cam=new THREE.PerspectiveCamera(80,w/h,.04,270);cam.position.set(X+.25,b.getFloor()+p.eye,p.z??0);const yaw=THREE.MathUtils.degToRad(p.yaw),pitch=THREE.MathUtils.degToRad(p.pitch);cam.lookAt(cam.position.clone().add(new THREE.Vector3(Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw))));const f=h/(2*Math.tan(THREE.MathUtils.degToRad(40)));intr={w,h,fl_x:f,fl_y:f,cx:w/2,cy:h/2};}
+   if(p.flat){const fov=p.fov??80,x=p.x??X+.25,z=p.z??0,ground=p.x===undefined?b.getFloor():(b.surface?.sample(x,z)?.y??b.getFloor());cam=new THREE.PerspectiveCamera(fov,w/h,.04,270);cam.position.set(x,ground+p.eye,z);const yaw=THREE.MathUtils.degToRad(p.yaw),pitch=THREE.MathUtils.degToRad(p.pitch);cam.lookAt(cam.position.clone().add(new THREE.Vector3(Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw))));const f=h/(2*Math.tan(THREE.MathUtils.degToRad(fov/2)));intr={w,h,fl_x:f,fl_y:f,cx:w/2,cy:h/2};}
    else ({cam,intr}=apertureCamera(b.getFloor(),p,w,h));
    try{renderer.setPixelRatio(1);renderer.setSize(w,h,false);renderer.render(scene,cam);const png=renderer.domElement.toDataURL('image/png');return {png,frame:{...intr,transform_matrix:cameraMatrix(cam)},pose:p};}finally{renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);}
  }
- function seedPLY(limit=65000){
+ function seedPLY(limit=65000,includeGrass=false){
    scene.updateMatrixWorld(true);
-   const candidates=[];scene.traverse(o=>{if(!o.isMesh||o===sky||!o.geometry?.attributes.position||o.geometry.attributes.iRoot)return;let p=o;while(p){if(!p.visible)return;p=p.parent;}candidates.push(o)});
+   const candidates=[],grassSeeds=[];scene.traverse(o=>{if(!o.isMesh||o===sky||!o.geometry?.attributes.position)return;let p=o;while(p){if(!p.visible)return;p=p.parent;}if(o.geometry.attributes.iRoot){if(includeGrass)grassSeeds.push(o);return;}candidates.push(o)});
    const rows=[],v=new THREE.Vector3(),col=new THREE.Color(),mtx=new THREE.Matrix4(),matColor=new THREE.Color();
    let seed=8465;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
    const weight=m=>Math.sqrt(m.geometry.attributes.position.count*(m.isInstancedMesh?Math.min(m.count,200):1));
-   const total=candidates.reduce((a,m)=>a+weight(m),0);
+   const total=candidates.reduce((a,m)=>a+weight(m),0);const meshLimit=includeGrass?Math.round(limit*.72):limit;
    for(const mesh of candidates){try{
-      const sampler=new MeshSurfaceSampler(mesh).setRandomGenerator(rng).build(),n=Math.max(2,Math.floor(limit*weight(mesh)/total));
+      const sampler=new MeshSurfaceSampler(mesh).setRandomGenerator(rng).build(),n=Math.max(2,Math.floor(meshLimit*weight(mesh)/total));
       const mat=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;matColor.copy(mat?.color??new THREE.Color(.36,.43,.27));
       for(let i=0;i<n;i++){col.copy(matColor);sampler.sample(v,undefined,mesh.geometry.attributes.color?col:undefined);if(mesh.isInstancedMesh){mesh.getMatrixAt(Math.floor(rng()*mesh.count),mtx);v.applyMatrix4(mtx);}v.applyMatrix4(mesh.matrixWorld);if(!Number.isFinite(v.x+v.y+v.z))continue;col.convertLinearToSRGB();const c=[col.r,col.g,col.b].map(x=>Math.max(0,Math.min(255,Math.round(x*255))));rows.push(v.toArray().map(x=>x.toFixed(5)).join(' ')+' '+c.join(' '));}
    }catch(e){console.warn('Seed skipped',mesh.name,e.message)}}
+   if(includeGrass&&grassSeeds.length){
+     const population=grassSeeds.reduce((n,m)=>n+m.geometry.attributes.iRoot.count,0);
+     for(const m of grassSeeds){
+       const a=m.geometry.attributes.iRoot,c=m.geometry.attributes.iRootColor;
+       const n=Math.floor((limit-meshLimit)*a.count/population);
+       for(let j=0;j<n;j++){
+         const k=Math.min(a.count-1,Math.floor((j+rng())*a.count/n));
+         const x=a.getX(k),y=a.getY(k)+.035+rng()*.16,z=a.getZ(k);
+         const rgb=c?[c.getX(k),c.getY(k),c.getZ(k)]:[.30,.42,.18];
+         col.setRGB(...rgb).convertLinearToSRGB();
+         rows.push([x,y,z].map(v=>v.toFixed(5)).join(' ')+' '+[col.r,col.g,col.b].map(v=>Math.max(0,Math.min(255,Math.round(v*255)))).join(' '));
+       }
+     }
+   }
    return ['ply','format ascii 1.0','element vertex '+rows.length,'property float x','property float y','property float z','property uchar red','property uchar green','property uchar blue','end_header',...rows].join('\n')+'\n';
  }
  window.gaussianGarden={ready:true,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return splat?.numSplats??0},get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
  const config=new URLSearchParams(location.search);
- $('hybridReplay').onclick=()=>{if(selected==='splat')choose('hybrid');$('mrshaVisible').checked=true;mrsha.root.visible=true;mrsha.restart();mrsha.setPlaying(true);};
+ $('hybridReplay').onclick=()=>{if(selected==='splat')choose('hybrid');else if(selected==='envelope-splat')choose('envelope-hybrid');$('mrshaVisible').checked=true;mrsha.root.visible=true;mrsha.restart();mrsha.setPlaying(true);};
  if(!config.has('capture')){
    mrsha.setVariant('finale');mrsha.restart();mrsha.setPlaying(true);
    // Defer actual load until the original lab initialization (including grass) is done.
