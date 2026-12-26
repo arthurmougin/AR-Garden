@@ -17,12 +17,22 @@ export function cameraMatrix(cam){cam.updateMatrixWorld(true);const e=cam.matrix
 export async function createGaussianLab(b){
  const {renderer,scene,camera,controls,params,shared,stage,dome,sky,artwork,mrsha,measureFrameCost}=b;
  const status=$('gaussianStatus'),mode=$('gaussianMode'),budget=$('gaussianBudget'), portal=$('gaussianPortal');
+ const config=new URLSearchParams(location.search),legacyPipeline=config.has('legacy-pipeline');
+ mrsha.setCompact(!legacyPipeline);
  let spark=null,splat=null,baked=null,cubeTarget=null,selected='original',busy=false,activeBudget=150000;
  const originalSky=sky.visible;
  const ivy=[];artwork.root.traverse(m=>{if(m.isMesh&&/^ivy/i.test(m.name))ivy.push(m)});
  const domeMesh=[];dome.traverse(m=>{if(m.isMesh)domeMesh.push(m)});
  const shell=domeMesh[0]; // original loaded dome mesh, before timber children were appended.
- const base=new Map();const save=o=>{if(o&&!base.has(o))base.set(o,o.visible)};
+ const base=new Map(),parked=new Map();const save=o=>{if(o&&!base.has(o))base.set(o,o.visible)};
+ function unpark(){for(const [o,isGrass] of parked){if(isGrass&&b.getGrass()?.root!==o){base.delete(o);continue;}scene.add(o);}parked.clear();}
+ function parkOriginals(){
+   const keep=new Set([spark,splat,mrsha.root,...(selected.startsWith('envelope-')?[baked]:[])]);
+   for(const o of [...scene.children])if(!keep.has(o)&&!o.isLight){
+     save(o);o.visible=false;
+     if(!legacyPipeline){parked.set(o,b.getGrass()?.root===o);scene.remove(o);}
+   }
+ }
  const refresh=()=>{scene.children.forEach(save);ivy.forEach(save);};
  refresh();
  let captureActive=false,envelopeFree=false,loadedVariant=null,useLod=false,sourceCount=0;let variants=[];const quick=$('gaussianQuick'),quickStatus=$('gaussianQuickStatus'),lodToggle=$('gaussianLod');
@@ -70,7 +80,44 @@ export async function createGaussianLab(b){
    const a=active?sourcePower*(1-smooth):0,b=active?targetPower*smooth:0;
    if(light.intensityA.value!==a||light.intensityB.value!==b||light.radius.value!==radius)changed=true;
    light.intensityA.value=a;light.intensityB.value=b;light.radius.value=radius;
-   if(changed)splat.updateVersion();
+   if(changed&&legacyPipeline)splat.updateVersion();
+ }
+ // Keep pose-dependent light in the actual draw shader. The previous worldModifier
+ // invalidated the entire accumulation/sort on every crossfade tick.
+ function setupDrawLighting(){
+   if(legacyPipeline)return;
+   light={from:{value:new THREE.Vector3()},to:{value:new THREE.Vector3()},intensityA:{value:0},intensityB:{value:0},radius:{value:5}};
+   lastPose=-1;mix=1;
+   const from={value:new THREE.Vector3()},to={value:new THREE.Vector3()};
+   const shader=spark.material, uniforms=shader.uniforms;
+   Object.assign(uniforms,{gardenLightFrom:from,gardenLightTo:to,gardenLightA:light.intensityA,gardenLightB:light.intensityB,gardenLightRadius:light.radius});
+   const decl='uniform vec3 gardenLightFrom,gardenLightTo; uniform float gardenLightA,gardenLightB,gardenLightRadius; uniform float falloff;\n';
+   const old=shader.vertexShader;
+   if(!old.includes('vRgba = rgba;')||!old.includes('float scale1 = min(maxPixelRadius, adjustedStdDev * sqrt(eigen1));'))throw Error('Unsupported Spark shader signature');
+   shader.vertexShader=old.replace('uniform vec2 renderSize;',decl+'uniform vec2 renderSize;')
+      .replace('vRgba = rgba;',`if(gardenLightA>0.0||gardenLightB>0.0){
+        vec3 pa=center-gardenLightFrom,pb=center-gardenLightTo;
+        float r2=max(.01,gardenLightRadius*gardenLightRadius),da=dot(pa,pa),db=dot(pb,pb);
+        float fa=max(0.0,1.0-da/r2),fb=max(0.0,1.0-db/r2);
+        float bounce=gardenLightA*fa*fa/(1.0+.9*da)+gardenLightB*fb*fb/(1.0+.9*db);
+        rgba.rgb+=max(rgba.rgb,vec3(.07))*vec3(1.,.92,.78)*bounce;
+      }
+      vRgba = rgba;`)
+      .replace('float scale1 = min(maxPixelRadius, adjustedStdDev * sqrt(eigen1));',`// Pixels outside this support were discarded by the original fragment shader.
+      // Do not change the footprint of clamped or over-opaque LoD splats.
+      if(rgba.a<=1.0 && falloff==1.0 && minAlpha>0.0 && adjustedStdDev*sqrt(eigen1)<=maxPixelRadius){
+         adjustedStdDev=min(adjustedStdDev,sqrt(max(0.0,-2.0*log(minAlpha/max(rgba.a,minAlpha)))));
+         vSplatUv=position.xy*adjustedStdDev;
+      }
+      float scale1 = min(maxPixelRadius, adjustedStdDev * sqrt(eigen1));`);
+   // Screen-aligned transparent quads have no meaningful back/front two-pass order.
+   shader.forceSinglePass=true;shader.needsUpdate=true;
+   const prior=spark.onBeforeRender;
+   spark.onBeforeRender=function(...args){
+     prior.call(this,...args);
+     from.value.copy(light.from.value);to.value.copy(light.to.value);
+     if(!this.display.extSplats){from.value.sub(this.display.viewOrigin);to.value.sub(this.display.viewOrigin);}
+   };
  }
  const maskScene=new THREE.Scene();
  const mask=new THREE.Mesh(new THREE.PlaneGeometry(W+.024,H+.024),new THREE.MeshBasicMaterial({side:THREE.DoubleSide,colorWrite:false,depthTest:false,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilZPass:THREE.ReplaceStencilOp}));
@@ -114,20 +161,20 @@ export async function createGaussianLab(b){
    }finally{states.forEach((v,o)=>o.visible=v);shared.uTime.value=p.time;shared.uWind.value=p.wind;shared.uMrshaLightIntensity.value=p.mrsha;}
  }
  // Keep dynamic character in the same scene; splat-vs-mesh occlusion still needs verification on XR.
- function restore(){base.forEach((v,o)=>o.visible=v);if(baked)baked.visible=false;if(spark)spark.visible=false;if(splat)splat.visible=false;sky.visible=originalSky;}
+ function restore(){unpark();base.forEach((v,o)=>o.visible=v);if(baked)baked.visible=false;if(spark)spark.visible=false;if(splat)splat.visible=false;sky.visible=originalSky;}
  async function choose(next){
    if(busy)return;busy=true;
-   try{restore();refresh();
-    if(next==='baked'){makeBaked();dome.visible=false;ivy.forEach(o=>o.visible=false);baked.visible=true;}
+    try{restore();refresh();
+     if(['original','baked'].includes(next)&&!b.getGrass()){selected='original';status.textContent='Preparing reference grass geometry…';await b.ensureGrass();refresh();}
+     if(next==='baked'){makeBaked();dome.visible=false;ivy.forEach(o=>o.visible=false);baked.visible=true;}
     if(['splat','hybrid','envelope-hybrid','envelope-splat'].includes(next)){
       if(!splat)throw Error('Load a trained scene first; no placeholder splats.');
       const useEnvelope=next.startsWith('envelope-');
       if(useEnvelope&&!envelopeFree)throw Error('Load a checkpoint trained without dome, sky and ivy first.');
       if(useEnvelope)makeBaked();
-      for(const o of scene.children)if(![spark,splat,mrsha.root].includes(o)&&!(o.isLight))o.visible=false;
-      spark.visible=true;splat.visible=true;if(next.startsWith('envelope-'))baked.visible=true;mrsha.root.visible=['hybrid','envelope-hybrid'].includes(next)&&$('mrshaVisible').checked;
+       spark.visible=true;splat.visible=true;if(next.startsWith('envelope-'))baked.visible=true;mrsha.root.visible=['hybrid','envelope-hybrid'].includes(next)&&$('mrshaVisible').checked;
     }
-    selected=next;lastPose=-1;syncLighting(0);mode.value=selected;if(quick)quick.value=['original','baked'].includes(next)?next:loadedVariant?.id??'';status.textContent=next==='baked'?'Runtime baked envelope; same remaining geometry.':next==='envelope-hybrid'?'Trained garden only + baked dome/ivy + authored Mrsha and local light.':next==='envelope-splat'?'Trained garden only + baked dome/ivy; no Mrsha.':next==='hybrid'?'One trained garden + authored Mrsha meshes + local animated splat lighting.':next==='splat'?'Trained static scene.':'Original reference';
+     selected=next;if(['splat','hybrid','envelope-hybrid','envelope-splat'].includes(next))parkOriginals();b.resetMetrics?.();lastPose=-1;syncLighting(0);mode.value=selected;if(quick)quick.value=['original','baked'].includes(next)?next:loadedVariant?.id??'';status.textContent=next==='baked'?'Runtime baked envelope; same remaining geometry.':next==='envelope-hybrid'?'Trained garden only + baked dome/ivy + authored Mrsha and local light.':next==='envelope-splat'?'Trained garden only + baked dome/ivy; no Mrsha.':next==='hybrid'?'One trained garden + authored Mrsha meshes + local animated splat lighting.':next==='splat'?'Trained static scene.':'Original reference';
    }catch(e){restore();selected='original';mode.value=selected;status.textContent=e.message;}finally{busy=false;maskMaterials(portal.checked);if(quickStatus)quickStatus.textContent=status.textContent;}
  }
  mode.onchange=()=>choose(mode.value);
@@ -136,21 +183,24 @@ export async function createGaussianLab(b){
    if(quick){quick.disabled=true;lodToggle.disabled=true;quickStatus.textContent=status.textContent;}
    // Release the previous checkpoint before decoding a larger one on mobile.
    restore();selected='original';mode.value=selected;
-   if(splat){base.delete(splat);scene.remove(splat);splat.dispose?.();splat=null;}
-   sourceCount=0;loadedVariant=null;
-   try{
+    if(splat){base.delete(splat);scene.remove(splat);splat.dispose?.();splat=null;}
+    if(spark&&!legacyPipeline){base.delete(spark);scene.remove(spark);spark.dispose();spark=null;}
+    sourceCount=0;loadedVariant=null;
+    const overlay=$('loading');if(!legacyPipeline){selected='loading';parkOriginals();mrsha.root.visible=false;overlay.hidden=false;overlay.textContent='Loading '+(variant?.label??name??'splat')+'…';}
+    let candidate=null;
+    try{
      const mod=await import('@sparkjsdev/spark');
-     if(!spark){const Renderer=mod.SparkRenderer??mod.NewSparkRenderer;spark=new Renderer({renderer,lodSplatCount:activeBudget,enableLod:true,maxStdDev:3,accumExtSplats:true});scene.add(spark);spark.visible=false;}
-     useLod=Boolean(lodToggle?.checked);
-     const opts={lod:useLod,nonLod:true,extSplats:true,worldModifier:installLighting(mod),onProgress:e=>{
-       if(e.total>0){const pct=Math.min(100,Math.round(100*e.loaded/e.total));status.textContent='Loading '+(variant?.label??name)+' — '+pct+'%';if(quickStatus)quickStatus.textContent=status.textContent;}
-     }};if(url)opts.url=url;else{opts.fileBytes=bytes;opts.fileName=name;const ext=name.split('.').at(-1).toUpperCase();if(mod.SplatFileType?.[ext])opts.fileType=mod.SplatFileType[ext];}
-     const candidate=new mod.SplatMesh(opts);await candidate.initialized;
+      useLod=Boolean(lodToggle?.checked);
+      if(!spark){const Renderer=mod.SparkRenderer??mod.NewSparkRenderer;spark=new Renderer({renderer,lodSplatCount:activeBudget,enableLod:legacyPipeline||useLod,maxStdDev:3,accumExtSplats:true});scene.add(spark);spark.visible=false;setupDrawLighting();}
+      const opts={lod:useLod,nonLod:true,extSplats:true,...(legacyPipeline?{worldModifier:installLighting(mod)}:{}),onProgress:e=>{
+       if(e.total>0){const pct=Math.min(100,Math.round(100*e.loaded/e.total));status.textContent='Loading '+(variant?.label??name)+' — '+pct+'%';if(quickStatus)quickStatus.textContent=status.textContent;if(!legacyPipeline)overlay.textContent=status.textContent;}
+      }};if(url)opts.url=url;else{opts.fileBytes=bytes;opts.fileName=name;const ext=name.split('.').at(-1).toUpperCase();if(mod.SplatFileType?.[ext])opts.fileType=mod.SplatFileType[ext];}
+     candidate=new mod.SplatMesh(opts);await candidate.initialized;
      const count=candidate.numSplats||candidate.extSplats?.lodSplats?.getNumSplats?.()||0;
      if(!count||(variant&&!useLod&&count!==variant.count)){candidate.dispose?.();throw Error('Unexpected splat count: '+count);}
      splat=candidate;scene.add(splat);sourceCount=variant?.count??count;loadedVariant=variant;
      splat.visible=false;envelopeFree=withoutEnvelope;status.textContent='Splat loaded: '+(name||url);
-   }catch(e){status.textContent='Load failed: '+e.message;console.error(e);if(quick){quick.value='original';quickStatus.textContent=status.textContent;}return false;}finally{busy=false;if(quick){quick.disabled=false;lodToggle.disabled=false;}}
+    }catch(e){if(candidate&&candidate!==splat)candidate.dispose?.();restore();selected='original';status.textContent='Load failed: '+e.message;console.error(e);if(quick){quick.value='original';quickStatus.textContent=status.textContent;}return false;}finally{busy=false;if(!legacyPipeline)overlay.hidden=true;if(quick){quick.disabled=false;lodToggle.disabled=false;}}
    await choose(withoutEnvelope?'envelope-hybrid':'hybrid');return true;
  }
  $('gaussianFile').onchange=async e=>{const f=e.target.files[0];if(f)await loadSplat(null,new Uint8Array(await f.arrayBuffer()),f.name,$('gaussianWithoutEnvelope').checked)};
@@ -168,7 +218,7 @@ export async function createGaussianLab(b){
    try{
      const res=await fetch(new URL('./gaussian-generated/variants.json',document.baseURI));if(!res.ok)throw Error('No mobile checkpoint catalogue');
      variants=await res.json();
-     for(const v of variants){const o=document.createElement('option');o.value=v.id;o.textContent=(v.count>=1000000?(v.count/1000000).toFixed(1)+'M':Math.round(v.count/1000)+'k')+(v.envelope?' + baked dome':' full scene')+' ('+(v.bytes/1e6).toFixed(1)+' MB)';quick.append(o);}
+      for(const v of [...variants].sort((a,b)=>Number(Boolean(b.optimized))-Number(Boolean(a.optimized)))){const o=document.createElement('option');o.value=v.id;o.textContent=(v.optimized?v.label:(v.count>=1000000?(v.count/1000000).toFixed(1)+'M':Math.round(v.count/1000)+'k')+(v.envelope?' + baked dome':' full scene'))+' ('+(v.bytes/1e6).toFixed(1)+' MB)';quick.append(o);}
    }catch(e){quickStatus.textContent='Local checkpoint only';}
    quick.disabled=false;lodToggle.disabled=false;
    quick.onchange=()=>loadVariant(quick.value);
@@ -185,8 +235,8 @@ export async function createGaussianLab(b){
  function setSpill(){spill.intensity=+$('gaussianSpill').value;spill.color.set($('gaussianSpillColor').value);}
  $('gaussianSpill').oninput=$('gaussianSpillColor').oninput=setSpill;
  function render(){
-   if(captureActive)return;
-   if(!portal.checked){maskMaterials(false);renderer.render(scene,camera);return;}
+    if(captureActive||selected==='loading')return;
+    if(!portal.checked){maskMaterials(false);renderer.render(scene,camera);return;}
    portalPose();maskMaterials(true);
    const old=renderer.autoClear,alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new THREE.Color());
    renderer.autoClear=false;renderer.setClearColor(0x151b18,1);renderer.clear(true,true,true);renderer.render(maskScene,camera);renderer.render(scene,camera);
@@ -196,7 +246,7 @@ export async function createGaussianLab(b){
    if(['hybrid','splat','envelope-hybrid','envelope-splat'].includes(selected)){
      mrsha.root.visible=['hybrid','envelope-hybrid'].includes(selected)&&$('mrshaVisible').checked;
      // Keep the baked scene isolated even when other lab controls rebuild geometry.
-     for(const o of scene.children)if(![spark,splat,mrsha.root,...(selected.startsWith('envelope-')?[baked]:[])].includes(o)&&!o.isLight)o.visible=false;
+      parkOriginals();
      syncLighting(dt);
    }
    // Native framebuffer and manual model budget only: no performance-driven resolution changes.
@@ -243,8 +293,17 @@ export async function createGaussianLab(b){
    }
    return ['ply','format ascii 1.0','element vertex '+rows.length,'property float x','property float y','property float z','property uchar red','property uchar green','property uchar blue','end_header',...rows].join('\n')+'\n';
  }
- window.gaussianGarden={ready:true,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return sourceCount},get loadedVariant(){return loadedVariant?.id??null},get useLod(){return useLod},get resolution(){return {width:renderer.domElement.width,height:renderer.domElement.height,cssWidth:renderer.domElement.clientWidth,cssHeight:renderer.domElement.clientHeight,pixelRatio:renderer.getPixelRatio(),devicePixelRatio:window.devicePixelRatio,antialias:renderer.getContext().getContextAttributes().antialias,maxStdDev:spark?.maxStdDev??null,accumExtSplats:spark?.accumExtSplats??null}},loadVariant,get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
- const config=new URLSearchParams(location.search);
+  function profile(){
+    const roots=[];let totalNodes=0,visibleNodes=0;
+    scene.traverse(()=>totalNodes++);
+    scene.traverseVisible(()=>visibleNodes++);
+    for(const root of scene.children){if(!root.visible)continue;let meshes=0,tris=0;
+      root.traverseVisible(o=>{if(o.isMesh){meshes++;const g=o.geometry;if(g){const count=Math.min(g.index?.count??g.attributes.position?.count??0,g.drawRange?.count??Infinity);tris+=Math.round(count/3)*(o.isInstancedMesh?o.count:(g.instanceCount??1));}}});
+      if(meshes)roots.push({name:root.name||root.type,meshes,triangles:tris});
+    }
+    return {legacyPipeline,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,totalNodes,visibleNodes,parked:parked.size,roots,activeSplats:spark?.activeSplats??0,splatVersion:splat?.version??null,sortTime:spark?.lastSortTime??null,sorting:spark?.sorting??false,gpu:spark?.renderer.info.memory??null};
+  }
+  window.gaussianGarden={ready:true,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return sourceCount},get loadedVariant(){return loadedVariant?.id??null},get useLod(){return useLod},get profile(){return profile()},get resolution(){return {width:renderer.domElement.width,height:renderer.domElement.height,cssWidth:renderer.domElement.clientWidth,cssHeight:renderer.domElement.clientHeight,pixelRatio:renderer.getPixelRatio(),devicePixelRatio:window.devicePixelRatio,antialias:renderer.getContext().getContextAttributes().antialias,maxStdDev:spark?.maxStdDev??null,accumExtSplats:spark?.accumExtSplats??null}},loadVariant,get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
  $('hybridReplay').onclick=()=>{if(selected==='splat')choose('hybrid');else if(selected==='envelope-splat')choose('envelope-hybrid');$('mrshaVisible').checked=true;mrsha.root.visible=true;mrsha.restart();mrsha.setPlaying(true);};
  if(!config.has('capture')){
    mrsha.setVariant('finale');mrsha.restart();mrsha.setPlaying(true);
@@ -252,7 +311,7 @@ export async function createGaussianLab(b){
    setTimeout(async()=>{
      await loadCatalogue();
      if(config.has('original'))return;
-     const id=config.get('variant')||'no-envelope-350k';
+     const id=config.get('variant')||(legacyPipeline||!variants.some(v=>v.id==='opt-350k-to-180k')?'no-envelope-350k':'opt-350k-to-180k');
      if(variants.some(v=>v.id===id))await loadVariant(id);
      else await loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply');
      if(['hybrid','envelope-hybrid'].includes(selected)){mrsha.restart();mrsha.setPlaying(true);}

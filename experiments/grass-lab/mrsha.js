@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 const url=n=>new URL('./generated/mrsha-variants-dec23/'+n,import.meta.url).href;
-export async function makeMrshaPreview(loader,surface,attachMist){
+export async function makeMrshaPreview(loader,surface,attachMist,{finaleOnly=false}={}){
  const manifest=await fetch(url('manifest.json')).then(r=>{if(!r.ok)throw Error('Missing Mrsha manifest');return r.json()});
- const names=Object.keys(manifest.poses),root=new THREE.Group();
+ const names=finaleOnly?[...new Set(manifest.variants.finale)]:Object.keys(manifest.poses),root=new THREE.Group();
+ if(finaleOnly)manifest.variants={finale:manifest.variants.finale};
  let variant=manifest.variants.finale?"finale":manifest.variants.grasspose?"grasspose":manifest.variants.effects?"effects":manifest.variants.latest?"latest":"matched";
- const frameCount=manifest.variants.line.length;
+ const frameCount=(manifest.variants.finale??manifest.variants.line).length;
  root.name='Mrsha hand-painted frame preview';
  // Compare the same native vertex colors, textures and alpha in four shading modes.
  // Only the selected material is rendered, with no added lights or bloom pass.
@@ -13,12 +14,13 @@ export async function makeMrshaPreview(loader,surface,attachMist){
  const writing=manifest.finaleExport?.writingStrokes??[];
  const writingDelay=manifest.finaleExport?.delay??.35;
  const writingDuration=writing.reduce((t,s)=>t+s.duration,0);
- let writingElapsed=writingDuration;
+ let writingElapsed=writingDuration,lastWritingElapsed=null;
  function setBrightness(list,v){v=THREE.MathUtils.clamp(Number(v),0,1);for(const {material,color} of list)material.color.copy(color).multiplyScalar(v);return v;}
  function setGrassBrightness(v){grassBrightness=setBrightness(grassMaterials,v);}
  function setFlowerBrightness(v){flowerBrightness=setBrightness(flowerMaterials,v);}
  function revealWriting(elapsed){
    writingElapsed=THREE.MathUtils.clamp(elapsed,0,writingDuration);
+   if(writingElapsed===lastWritingElapsed)return;lastWritingElapsed=writingElapsed;
    let start=0;
    for(const stroke of writing){
      const meshes=writingMeshes.get(stroke.material)??[];
@@ -79,7 +81,7 @@ export async function makeMrshaPreview(loader,surface,attachMist){
      materials.push({mesh:m,variants});m.material=variants[renderMode];
    });root.add(g.scene);return [n,g.scene];
  })));
- const frames=Object.values(loaded);
+ const frames=Object.values(loaded);let compact=false,activeFrame=null;
  setGrassBrightness(grassBrightness);setFlowerBrightness(flowerBrightness);
  for(const stroke of writing){
    const meshes=writingMeshes.get(stroke.material)??[];
@@ -110,13 +112,17 @@ export async function makeMrshaPreview(loader,surface,attachMist){
  }
  const choose=(i,elapsed=writingDuration)=>{
    frame=Math.max(0,Math.min(frameCount-1,i));
-   frames.forEach(f=>f.visible=false);
-   loaded[manifest.variants[variant][frame]].visible=true;
+   const next=loaded[manifest.variants[variant][frame]];
+   if(activeFrame!==next){
+     if(compact){if(activeFrame?.parent===root)root.remove(activeFrame);root.add(next);}
+     else frames.forEach(f=>f.visible=false);
+     next.visible=true;activeFrame=next;
+   }
    place();
    if(variant==="finale")revealWriting(elapsed);
  };
  choose(0);
- return {root,points,manifest,frameCount,get variant(){return variant},setVariant(v){if(manifest.variants[v]){variant=v;choose(frame);}},get frame(){return frame},get playing(){return playing},get distance(){return distance},get glow(){return emission},get renderMode(){return renderMode},get grassBrightness(){return grassBrightness},setGrassBrightness,get grassMaterialCount(){return grassMaterials.length},get flowerBrightness(){return flowerBrightness},setFlowerBrightness,get flowerMaterialCount(){return flowerMaterials.length},get writingElapsed(){return writingElapsed},get writingDuration(){return writingDuration},get writingState(){return writing.map(s=>({stroke:s.stroke,count:(writingMeshes.get(s.material)??[]).reduce((n,m)=>n+m.geometry.drawRange.count,0),total:s.triangles*3}))},get route(){return route},setRoute,setRenderMode,
+ return {root,points,manifest,frameCount,setCompact(v){compact=Boolean(v);for(const f of frames){if(compact&&f!==activeFrame){root.remove(f);f.visible=false;}else if(!compact&&f.parent!==root){root.add(f);f.visible=f===activeFrame;}}},get variant(){return variant},setVariant(v){if(manifest.variants[v]){variant=v;choose(frame);}},get frame(){return frame},get playing(){return playing},get distance(){return distance},get glow(){return emission},get renderMode(){return renderMode},get grassBrightness(){return grassBrightness},setGrassBrightness,get grassMaterialCount(){return grassMaterials.length},get flowerBrightness(){return flowerBrightness},setFlowerBrightness,get flowerMaterialCount(){return flowerMaterials.length},get writingElapsed(){return writingElapsed},get writingDuration(){return writingDuration},get writingState(){return writing.map(s=>({stroke:s.stroke,count:(writingMeshes.get(s.material)??[]).reduce((n,m)=>n+m.geometry.drawRange.count,0),total:s.triangles*3}))},get route(){return route},setRoute,setRenderMode,
    setDistance(v){distance=Number(v);playing=false;place()},
    setGrassTest(v){inGrass=Boolean(v);playing=false;place()},
    setGlow(v){emission=THREE.MathUtils.clamp(Number(v),0,2);glow.value=renderMode==='emissive'?emission:0;},

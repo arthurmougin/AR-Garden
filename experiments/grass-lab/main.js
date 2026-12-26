@@ -244,6 +244,8 @@ function qualityRender(){
  const cap=params.quality==='mobile'?1:params.quality==='high'?1.5:1.15;
  renderer.setPixelRatio(gaussianEnabled?window.devicePixelRatio:Math.min(window.devicePixelRatio,cap));resize();
 }
+let lazyGrassPromise=null;
+function ensureGrass(){if(grass)return Promise.resolve();if(!lazyGrassPromise)lazyGrassPromise=setGrass('hybrid').finally(()=>{lazyGrassPromise=null});return lazyGrassPromise;}
 async function setGrass(style=params.style){
  params.style=style;
  document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('chosen',b.dataset.style===style));
@@ -265,8 +267,8 @@ async function setGrass(style=params.style){
 }
 function metricText(){
  const gaussian=window.gaussianGarden;
- const nativeSize=gaussianEnabled&&renderer?'\n'+renderer.domElement.width+' × '+renderer.domElement.height+' px · native '+renderer.getPixelRatio().toFixed(2)+'×':'';
- if(gaussian&&['hybrid','splat','envelope-hybrid','envelope-splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats'+(gaussian.useLod?' (LOD)':' (full)')+nativeSize;
+ const nativeSize=gaussianEnabled&&renderer?'\n'+renderer.domElement.width+' × '+renderer.domElement.height+' px · native '+renderer.getPixelRatio().toFixed(2)+'×'+(renderer.getContext().getContextAttributes()?.antialias?' · MSAA':' · analytic AA'):'';
+ if(gaussian&&['hybrid','splat','envelope-hybrid','envelope-splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats'+(gaussian.useLod?' (LOD)':' (full)')+' · '+renderer.info.render.calls+' draws'+nativeSize;
  if(!grass)return 'Preparing terrain…';
  const unit=n=>Math.round(n).toLocaleString('en-US');
  return (avgFPS?avgFPS.toFixed(0)+' fps':'Measuring fps…')+' · '+unit(renderer.info.render.calls)+' draws\n'+unit(renderer.info.render.triangles)+' rendered tris · '+unit(grass.instances)+' '+(params.style==='fine'?'blades':'tufts')+'\n'+(grass.bytes?((grass.bytes/1048576).toFixed(1)+' MiB instance data'):'No grass instance data')+nativeSize;
@@ -565,7 +567,7 @@ async function loadDome(){
 }
 async function init(){
  try{
-  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:gaussianEnabled&&new URLSearchParams(location.search).has('capture'),stencil:gaussianEnabled});
+  renderer=new THREE.WebGLRenderer({antialias:!gaussianEnabled||new URLSearchParams(location.search).has('capture')||!new URLSearchParams(location.search).has('analytic-aa'),powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:gaussianEnabled&&new URLSearchParams(location.search).has('capture'),stencil:gaussianEnabled});
   gpuGL=renderer.getContext();gpuExt=gpuGL.getExtension('EXT_disjoint_timer_query_webgl2');
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   renderer.setClearColor(0xa6c2c3);stage.append(renderer.domElement);
@@ -642,14 +644,16 @@ async function init(){
     fungus.name='Subtle fungal strand study';fungus.visible=false;scene.add(fungus);parts.forEach(g=>g.dispose());
   }
   doorFloor=surface.sample(-59.5,0)?.y??-2;
-  mrsha=await makeMrshaPreview(loader,surface,attachMist);scene.add(mrsha.root);
+  const runConfig=new URLSearchParams(location.search),finaleOnly=gaussianEnabled&&!runConfig.has('capture')&&!runConfig.has('legacy-pipeline');
+  mrsha=await makeMrshaPreview(loader,surface,attachMist,{finaleOnly});scene.add(mrsha.root);
+  if(finaleOnly){for(const option of [...$('mrshaVariant').options])if(option.value!=='finale')option.remove();$('mrshaVariant').value='finale';}
   diagnostics.mrsha={manifest:mrsha.manifest,get variant(){return mrsha.variant},get frameCount(){return mrsha.frameCount},setVariant:v=>{mrsha.setVariant(v);$('mrshaVariant').value=mrsha.variant;$('mrshaGrassBrightness').disabled=!['grasspose','finale'].includes(mrsha.variant);$('mrshaFlowerBrightness').disabled=mrsha.variant!=='finale';$('mrshaFinaleReplay').disabled=mrsha.variant!=='finale'||Boolean(mrsha.distance);},get flowerBrightness(){return mrsha.flowerBrightness},get flowerMaterialCount(){return mrsha.flowerMaterialCount},get writingElapsed(){return mrsha.writingElapsed},get writingDuration(){return mrsha.writingDuration},get writingState(){return mrsha.writingState},playFinale:()=>mrsha.playFinale(),get grassBrightness(){return mrsha.grassBrightness},get grassMaterialCount(){return mrsha.grassMaterialCount},get anchors(){return mrsha.points.map(p=>p.toArray())},get route(){return mrsha.route},setPose:i=>mrsha.setPose(i),get distance(){return mrsha.distance},get glow(){return mrsha.glow},get renderMode(){return mrsha.renderMode},get localLight(){return {intensity:shared.uMrshaLightIntensity.value,radius:shared.uMrshaLightRadius.value,position:shared.uMrshaLightPosition.value.toArray()}},get frame(){return mrsha.frame},get position(){return mrsha.root.position.toArray()}};
   bind();qualityRender();setView(new URLSearchParams(location.search).has('mrsha-test')?'portal':new URLSearchParams(location.search).has('mrsha')?'mrsha':'first-person');updateFog();
   // Render before scatter so a load does not look frozen.
   requestAnimationFrame(animate);
-  await setGrass('hybrid');
+  if(!gaussianEnabled||runConfig.has('capture')||runConfig.has('original')||runConfig.has('legacy-pipeline'))await ensureGrass();
   loading.hidden=true;diagnostics.ready=true;
-  if(gaussianEnabled){const {createGaussianLab}=await import('./gaussian-lab.js'); gaussianLab=await createGaussianLab({renderer,scene,camera,controls,params,shared,stage,dome,sky,artwork,meshes,mrsha,surface,paintedProps,legacyProps,legacyFlowers,getGrass:()=>grass,getFloor:()=>doorFloor,measureFrameCost,qualityRender,setView});}
+  if(gaussianEnabled){const {createGaussianLab}=await import('./gaussian-lab.js'); gaussianLab=await createGaussianLab({renderer,scene,camera,controls,params,shared,stage,dome,sky,artwork,meshes,mrsha,surface,paintedProps,legacyProps,legacyFlowers,getGrass:()=>grass,ensureGrass,resetMetrics:()=>{avgFPS=0;frames=elapsed=0;},getFloor:()=>doorFloor,measureFrameCost,qualityRender,setView});}
  }catch(e){status.textContent='Could not load garden';loading.textContent=String(e);diagnostics.errors.push(String(e));console.error(e);}
 }
 diagnostics.setStyle=s=>setGrass(s);
