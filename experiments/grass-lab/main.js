@@ -92,9 +92,26 @@ function attachMist(material,kind){
     float gardenDirect=directAt(vGardenWorld);
     reflectedLight.directDiffuse*=gardenDirect;
     reflectedLight.directSpecular*=gardenDirect;`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',(kind==='glow'?'gl_FragColor.rgb=max(vec3(0.),gardenMist(gl_FragColor.rgb,vGardenWorld)-gardenMist(vec3(0.),vGardenWorld));':kind==='mrsha-unlit'?'gl_FragColor.rgb=gardenMist(gl_FragColor.rgb,vGardenWorld);':'gl_FragColor.rgb=gardenMist(gl_FragColor.rgb*gardenShade(vGardenWorld)+diffuseColor.rgb*mushroomLight(vGardenWorld)'+(kind==='mrsha'?'':'+diffuseColor.rgb*mrshaBounce(vGardenWorld)')+',vGardenWorld);')+'\n#include <tonemapping_fragment>');
+  if(kind==='flower-wind'){
+    shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+      // Pigment-coloured soft fill: preserve Open Brush petal hues in deep shade.
+      vec3 pigment=max(diffuseColor.rgb,vec3(0.0));
+      float greenStem=smoothstep(.02,.16,pigment.g-max(pigment.r,pigment.b));
+      float luma=dot(pigment,vec3(.2126,.7152,.0722));
+      vec3 rich=max(vec3(0.0),mix(vec3(luma),pigment,1.12));
+      vec3 lit=max(gl_FragColor.rgb*gardenShade(vGardenWorld),rich*mix(.95,.30,greenStem));
+      lit+=pigment*(mushroomLight(vGardenWorld)+mrshaBounce(vGardenWorld));
+      gl_FragColor.rgb=gardenMist(lit,vGardenWorld);
+      #include <tonemapping_fragment>`);
+  }else if(kind==='ivy-leaf'){
+    shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+      // Soft reflected light keeps the authored green ivy legible without making it emissive.
+      vec3 lit=max(gl_FragColor.rgb*gardenShade(vGardenWorld),diffuseColor.rgb*.28);
+      gl_FragColor.rgb=gardenMist(lit,vGardenWorld);
+      #include <tonemapping_fragment>`);
+  }else shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',(kind==='glow'?'gl_FragColor.rgb=max(vec3(0.),gardenMist(gl_FragColor.rgb,vGardenWorld)-gardenMist(vec3(0.),vGardenWorld));':kind==='mrsha-unlit'?'gl_FragColor.rgb=gardenMist(gl_FragColor.rgb,vGardenWorld);':'gl_FragColor.rgb=gardenMist(gl_FragColor.rgb*gardenShade(vGardenWorld)+diffuseColor.rgb*mushroomLight(vGardenWorld)'+(kind==='mrsha'?'':'+diffuseColor.rgb*mrshaBounce(vGardenWorld)')+',vGardenWorld);')+'\n#include <tonemapping_fragment>');
  };
- material.customProgramCacheKey=()=> 'garden-lab-v6-'+kind;
+ material.customProgramCacheKey=()=> 'garden-lab-v7-'+kind;
  material.needsUpdate=true;
  return material;
 }

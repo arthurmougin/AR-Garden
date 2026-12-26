@@ -244,7 +244,7 @@ export async function makePaintedGarden(loader,surface,legacyFlowers,attachMist,
  }
  for(const batch of ivyBins)if(batch.length){
    // Share native brush art, leaf colours and the existing branch mesh.
-   place('ivy-branch',batch,root,'painted-tree');place('ivy',batch,root,'painted-tree');
+   place('ivy-branch',batch,root,'painted-tree');place('ivy',batch,root,'ivy-leaf');
  }
  root.add(flowerRoot,glowRoot);
  return {root,flowerRoot,glowRoot,numbers,flowerAnchors,ivyColonies,glowLights};

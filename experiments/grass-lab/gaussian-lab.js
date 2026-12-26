@@ -155,7 +155,7 @@ export async function createGaussianLab(b){
    const p={time:shared.uTime.value,wind:shared.uWind.value,mrsha:shared.uMrshaLightIntensity.value};
    shared.uTime.value=0;shared.uWind.value=0;shared.uMrshaLightIntensity.value=0;
    try{
-     for(const o of scene.children)o.visible=(o===dome||o===sky||o===artwork.root);
+     for(const o of scene.children)o.visible=(o===dome||o===sky||o===artwork.root||(o.isLight&&states.get(o)===true));
      artwork.root.traverse(o=>{if(o.isMesh)o.visible=ivy.includes(o)&&states.get(o);});
      maskMaterials(false);scene.updateMatrixWorld(true);
      cubeTarget=new THREE.WebGLCubeRenderTarget(1024,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
@@ -225,7 +225,7 @@ export async function createGaussianLab(b){
       for(const v of [...variants].sort((a,b)=>Number(Boolean(b.optimized))-Number(Boolean(a.optimized)))){const o=document.createElement('option');o.value=v.id;o.textContent=(v.optimized?v.label:(v.count>=1000000?(v.count/1000000).toFixed(1)+'M':Math.round(v.count/1000)+'k')+(v.envelope?' + baked dome':' full scene'))+' ('+(v.bytes/1e6).toFixed(1)+' MB)';quick.append(o);}
    }catch(e){quickStatus.textContent='Local checkpoint only';}
    quick.disabled=false;lodToggle.disabled=false;
-   quick.onchange=()=>loadVariant(quick.value);
+   quick.onchange=()=>quick.value==='auto'?runAutoSelection(true):loadVariant(quick.value);
    lodToggle.onchange=()=>{if(loadedVariant)loadVariant(loadedVariant.id);};
    const quickLight=$('gaussianQuickLight'),localLight=$('mrshaLocalLight');
    const refreshLight=()=>{quickLight.textContent=localLight.checked?'Light: on':'Light: off';quickLight.setAttribute('aria-pressed',String(localLight.checked));};
@@ -234,6 +234,67 @@ export async function createGaussianLab(b){
      $('mrshaVisible').checked=!$('mrshaVisible').checked;mrsha.root.visible=$('mrshaVisible').checked;
      $('gaussianQuickMrsha').textContent=$('mrshaVisible').checked?'Mrsha: on':'Mrsha: off';
    };
+ }
+ let autoSelecting=false, autoReport=null;
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ function lowCheckpoint(){return variants.find(v=>v.recommended==='low')?.id??variants.find(v=>v.id==='opt-350k-to-180k')?.id??null;}
+ function detailCheckpoint(){return variants.find(v=>v.recommended==='detail')?.id??null;}
+ function autoCacheKey(){
+   return ['garden-auto-v3',renderer.domElement.width,renderer.domElement.height,renderer.getPixelRatio(),Number(renderer.getContext().getContextAttributes().antialias),lowCheckpoint(),detailCheckpoint()].join(':');
+ }
+ function showAuto(text){if(quickStatus)quickStatus.textContent=text;}
+ async function selectCandidate(id){
+   const ok=await loadVariant(id);
+   return ok&&(id==='baked'?selected==='baked':loadedVariant?.id===id&&selected==='envelope-hybrid');
+ }
+ async function testCandidate(id){
+   showAuto('Checking '+(id==='baked'?'baked dome + meshes':variants.find(v=>v.id===id)?.label??id)+' at native resolution…');
+   if(!await selectCandidate(id))return null;
+   // Decoder/upload and shader compilation must not pollute the timing sample.
+   for(let i=0;i<30&&id!=='baked'&&(!spark?.activeSplats||spark.sorting);i++)await sleep(100);
+   await sleep(700);
+   if(document.hidden)return null;
+   const q=await measureFrameCost(1400);
+   return {id,fps:q.fps,gpuMs:q.gpuMs,calls:q.calls};
+ }
+ const adequate=q=>q&&q.fps>=45&&(q.gpuMs==null||q.gpuMs<=20);
+ async function runAutoSelection(force=false){
+   if(autoSelecting||busy)return;
+   autoSelecting=true;quick.disabled=true;const low=lowCheckpoint(),detail=detailCheckpoint(),key=autoCacheKey();
+   const mobile=matchMedia('(pointer: coarse)').matches||navigator.userAgentData?.mobile===true;
+   autoReport={tests:[],choice:null,cached:false};
+   try{
+     if(!force){try{
+       const cached=JSON.parse(localStorage.getItem(key)||'null');
+       if(cached&&Date.now()-cached.time<3*86400000&&[low,detail,'baked'].includes(cached.id)){
+         if(await selectCandidate(cached.id)){autoReport.choice=cached.id;autoReport.cached=true;showAuto('Auto · saved device result: '+(cached.id==='baked'?'baked dome + meshes':variants.find(v=>v.id===cached.id)?.label));return;}
+       }
+     }catch{}}
+     if(!low){await selectCandidate('baked');showAuto('Auto · baked meshes (no mobile checkpoint)');return;}
+     const first=await testCandidate(mobile?low:'baked');if(first)autoReport.tests.push(first);
+     let winner=mobile?low:'baked';
+     if(!mobile&&!adequate(first)){
+       const q=await testCandidate(low);if(q)autoReport.tests.push(q);
+       winner=q?low:'baked';
+     }else if(mobile){
+       // At most one upgrade on a phone. Prefer visual quality from baked meshes
+       // when there is headroom; intermediate hardware may try a validated larger splat.
+       const headroom=first&&first.fps>=52&&(first.gpuMs==null||first.gpuMs<=14);
+       if(headroom){
+         const strong=first.fps>=56&&(first.gpuMs==null||first.gpuMs<=10);
+         const next=strong?'baked':detail;
+         if(next){const q=await testCandidate(next);if(q)autoReport.tests.push(q);if(adequate(q))winner=next;}
+       }
+     }
+     if(!(winner==='baked'?selected==='baked':loadedVariant?.id===winner&&selected==='envelope-hybrid')){
+       if(!await selectCandidate(winner))winner=selected==='baked'?'baked':loadedVariant?.id??null;
+     }
+     autoReport.choice=winner;
+     if(winner&&autoReport.tests.length&&!document.hidden)try{localStorage.setItem(key,JSON.stringify({id:winner,time:Date.now()}));}catch{}
+     const q=autoReport.tests.find(t=>t.id===winner);
+     showAuto('Auto · '+(winner==='baked'?'baked dome + meshes':variants.find(v=>v.id===winner)?.label??winner)+(q?' · '+Math.round(q.fps)+' FPS tested':''));
+   }catch(e){console.warn('Auto performance selection:',e);if(low)await selectCandidate(low);showAuto('Auto · safe mobile fallback');}
+   finally{autoSelecting=false;quick.disabled=false;}
  }
  function budgetUpdate(n){activeBudget=Math.round(n);if(spark)spark.lodSplatCount=activeBudget;$('gaussianBudgetOut').textContent=Math.round(activeBudget/1000)+'k active target';}
  budget.oninput=()=>budgetUpdate(+budget.value);budgetUpdate(+budget.value);
@@ -268,7 +329,7 @@ export async function createGaussianLab(b){
  function grab(p,w=432,h=960){
    if(!captureActive)throw Error('Call beginCapture first');
    const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();let cam,intr;
-   if(p.flat){const fov=p.fov??80,x=p.x??X+.25,z=p.z??0,ground=p.x===undefined?b.getFloor():(b.surface?.sample(x,z)?.y??b.getFloor());cam=new THREE.PerspectiveCamera(fov,w/h,.04,270);cam.position.set(x,ground+p.eye,z);const yaw=THREE.MathUtils.degToRad(p.yaw),pitch=THREE.MathUtils.degToRad(p.pitch);cam.lookAt(cam.position.clone().add(new THREE.Vector3(Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw))));const f=h/(2*Math.tan(THREE.MathUtils.degToRad(fov/2)));intr={w,h,fl_x:f,fl_y:f,cx:w/2,cy:h/2};}
+   if(p.flat){const fov=p.fov??80,x=p.x??X+.25,z=p.z??0,ground=p.x===undefined?b.getFloor():(b.surface?.sample(x,z)?.y??b.getFloor());cam=new THREE.PerspectiveCamera(fov,w/h,.04,270);cam.position.set(x,ground+p.eye,z);const yaw=THREE.MathUtils.degToRad(p.yaw),pitch=THREE.MathUtils.degToRad(p.pitch);if(p.target)cam.lookAt(new THREE.Vector3(...p.target));else cam.lookAt(cam.position.clone().add(new THREE.Vector3(Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw))));const f=h/(2*Math.tan(THREE.MathUtils.degToRad(fov/2)));intr={w,h,fl_x:f,fl_y:f,cx:w/2,cy:h/2};}
    else ({cam,intr}=apertureCamera(b.getFloor(),p,w,h));
    try{renderer.setPixelRatio(1);renderer.setSize(w,h,false);renderer.render(scene,cam);const png=renderer.domElement.toDataURL('image/png');return {png,frame:{...intr,transform_matrix:cameraMatrix(cam)},pose:p};}finally{renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);}
  }
@@ -311,6 +372,20 @@ export async function createGaussianLab(b){
     return {legacyPipeline,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,totalNodes,visibleNodes,parked:parked.size,roots,activeSplats:spark?.activeSplats??0,splatVersion:splat?.version??null,sortTime:spark?.lastSortTime??null,sorting:spark?.sorting??false,gpu:spark?.renderer.info.memory??null};
   }
  // Diagnostic only: iterate the checkpoint once on explicit request, never per frame.
+ function flowerTrainingViews(){
+   const cells=new Map();
+   for(const a of artwork.flowerAnchors){const k=Math.floor(a.x/7)+':'+Math.floor(a.z/7);const q=cells.get(k)??{n:0,x:0,y:0,z:0};q.n++;q.x+=a.x;q.y+=a.y;q.z+=a.z;cells.set(k,q);}
+   const out=[];
+   for(const q of [...cells.values()].sort((a,b)=>b.n-a.n).slice(0,8)){
+     const x=q.x/q.n,y=q.y/q.n,z=q.z/q.n;
+     for(const a of [0,Math.PI*.5,Math.PI,Math.PI*1.5]){
+       const cx=x+4.5*Math.cos(a),cz=z+4.5*Math.sin(a);
+       if(Math.hypot(cx,cz)>54)continue;
+       out.push({flat:true,x:cx,z:cz,eye:1.55,yaw:0,pitch:0,fov:76,target:[x,y+.42,z]});
+     }
+   }
+   return out;
+ }
  function localSplatCounts(){
    if(!splat?.extSplats||!light)return null;
    const radii=[1,2,3,4,5,6,8,10],counts=radii.map(()=>0),center=light.to.value;
@@ -322,7 +397,7 @@ export async function createGaussianLab(b){
    });
    return {closest:Math.sqrt(closest),within:radii.map((r,i)=>[r,counts[i]])};
  }
- window.gaussianGarden={ready:true,localSplatCounts,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return sourceCount},get loadedVariant(){return loadedVariant?.id??null},get useLod(){return useLod},get profile(){return profile()},get resolution(){return {width:renderer.domElement.width,height:renderer.domElement.height,cssWidth:renderer.domElement.clientWidth,cssHeight:renderer.domElement.clientHeight,pixelRatio:renderer.getPixelRatio(),devicePixelRatio:window.devicePixelRatio,antialias:renderer.getContext().getContextAttributes().antialias,maxStdDev:spark?.maxStdDev??null,accumExtSplats:spark?.accumExtSplats??null}},loadVariant,get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
+ window.gaussianGarden={ready:true,flowerTrainingViews,localSplatCounts,autoSelect:runAutoSelection,get autoReport(){return autoReport},beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return sourceCount},get loadedVariant(){return loadedVariant?.id??null},get useLod(){return useLod},get profile(){return profile()},get resolution(){return {width:renderer.domElement.width,height:renderer.domElement.height,cssWidth:renderer.domElement.clientWidth,cssHeight:renderer.domElement.clientHeight,pixelRatio:renderer.getPixelRatio(),devicePixelRatio:window.devicePixelRatio,antialias:renderer.getContext().getContextAttributes().antialias,maxStdDev:spark?.maxStdDev??null,accumExtSplats:spark?.accumExtSplats??null}},loadVariant,get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
  $('hybridReplay').onclick=()=>{if(selected==='splat')choose('hybrid');else if(selected==='envelope-splat')choose('envelope-hybrid');$('mrshaVisible').checked=true;mrsha.root.visible=true;mrsha.restart();mrsha.setPlaying(true);};
  if(!config.has('capture')){
    mrsha.setVariant('finale');mrsha.restart();mrsha.setPlaying(true);
@@ -330,8 +405,10 @@ export async function createGaussianLab(b){
    setTimeout(async()=>{
      await loadCatalogue();
      if(config.has('original'))return;
-     const id=config.get('variant')||(legacyPipeline||!variants.some(v=>v.id==='opt-350k-to-180k')?'no-envelope-350k':'opt-350k-to-180k');
-     if(variants.some(v=>v.id===id))await loadVariant(id);
+     const id=config.get('variant');
+     if(!id&&!legacyPipeline)await runAutoSelection(config.has('retest'));
+     else if(id==='baked'||id==='original'||variants.some(v=>v.id===id))await loadVariant(id);
+     else if(legacyPipeline&&variants.some(v=>v.id==='no-envelope-350k'))await loadVariant('no-envelope-350k');
      else await loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply');
      if(['hybrid','envelope-hybrid'].includes(selected)){mrsha.restart();mrsha.setPlaying(true);}
    },100);

@@ -32,6 +32,7 @@ try{
  // Portrait flat views at the doorway, supplemented with interior multiview coverage.
  for(const eye of [.8,1.65])for(let yaw=0;yaw<360;yaw+=20)for(const pitch of [-30,0,32])poses.push({flat:true,eye,yaw,pitch,fov:92});
  for(const [x,z] of [[-42,0],[-28,-16],[-28,16],[-8,-18],[-8,18],[15,-14],[15,14],[32,0]])for(let yaw=0;yaw<360;yaw+=45)for(const pitch of [-20,12])poses.push({flat:true,x,z,eye:1.75,yaw,pitch,fov:85});
+ if(process.argv.includes('--flowers-v2'))poses.push(...await page.evaluate(()=>window.gaussianGarden.flowerTrainingViews()));
  const w=768,h=1536;
  let frames=[];try{frames=JSON.parse(await fs.readFile(path.join(output,'transforms.json'),'utf8')).frames;}catch{}
  if(frames.length>poses.length)throw Error('Existing dataset has incompatible size');
