@@ -1,8 +1,8 @@
 # Focused new training, independent of the previous night run and its checkpoints.
-param([int]$Steps=10000,[int]$Minutes=100)
+param([int]$Steps=10000,[int]$Minutes=100,[string]$ResumeSession)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot;Set-Location $root
-$work=Join-Path $root '.gaussian-work';$session=Join-Path $work ('quality-v2-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
+$work=Join-Path $root '.gaussian-work';$session=if($ResumeSession){(Resolve-Path $ResumeSession).Path}else{Join-Path $work ('quality-v2-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))}
 New-Item $session -ItemType Directory -Force|Out-Null
 $statusFile=Join-Path $work 'quality-v2-status.json';$deadline=(Get-Date).AddMinutes($Minutes)
 $brush=(Get-ChildItem (Join-Path $work 'brush-0.3.0') -Recurse -Filter brush_app.exe|Select-Object -First 1).FullName
@@ -44,10 +44,10 @@ try{
  $raw=Join-Path $session 'rgba-1536';$data=Join-Path $session 'rgba-1024';$out=Join-Path $session 'trained';$packs=Join-Path $session 'candidates'
  New-Item $out -ItemType Directory -Force|Out-Null
  $env:GAUSSIAN_BROWSER='playwright';$env:GAUSSIAN_PORT='5194'
- RunPhase 'capture' 'node.exe' @('tools/gaussian-highres-capture.mjs',(Q $raw),'--flowers-v2')
+ if(!(Test-Path (Join-Path $raw 'capture-progress.json')) -or !(Test-Path (Join-Path $raw 'transforms.json'))){RunPhase 'capture' 'node.exe' @('tools/gaussian-highres-capture.mjs',(Q $raw),'--flowers-v2')}
  $progress=Get-Content (Join-Path $raw 'capture-progress.json') -Raw|ConvertFrom-Json
  if($progress.stage -ne 'captured' -or $progress.done -ne $progress.total -or $progress.done -le 398){throw 'Incomplete revised capture'}
- RunPhase 'alpha-resample' 'python.exe' @('tools/gaussian-quality-dataset.py',(Q $raw),(Q $data),'--resolution','1024')
+ if(!(Test-Path (Join-Path $data 'transforms.json')) -or !(Test-Path (Join-Path $data 'transforms_val.json'))){RunPhase 'alpha-resample' 'python.exe' @('tools/gaussian-quality-dataset.py',(Q $raw),(Q $data),'--resolution','1024')}
  # Strong alpha consistency prevents opaque black splats from approximating partial coverage.
  # Inputs already match the training resolution, so Brush cannot interpolate transparent RGB.
  RunPhase 'train' $brush @((Q $data),'--total-steps',$Steps,'--max-splats',350000,'--max-resolution',1024,'--growth-grad-threshold','0.000008','--growth-select-fraction','0.20','--growth-stop-iter',[int]($Steps*.8),'--refine-every',200,'--match-alpha-weight','2.0','--ssim-weight','0.15','--eval-split-every',20,'--eval-every',2000,'--eval-save-to-disk','--export-every',500,'--export-path',(Q $out),'--export-name','export_{iter}.ply')

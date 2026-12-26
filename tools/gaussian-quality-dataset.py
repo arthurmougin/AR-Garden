@@ -27,7 +27,11 @@ def convert(manifest):
         rgb=np.clip(rgb/np.maximum(aa[:,:,None],1e-5),0.,1.)
         rgb[aa<1./255]=0
         data=np.dstack((rgb,aa))
-        Image.fromarray(np.round(data*255).astype(np.uint8),"RGBA").save(out,compress_level=3)
+        result=Image.fromarray(np.round(data*255).astype(np.uint8),"RGBA")
+        result.save(out,compress_level=3)
+        # Brush 0.3.0 reads exactly 16,387 bytes when probing a header.
+        # Near-empty transparent PNGs can compress below that size.
+        if out.stat().st_size<16387:result.save(out,compress_level=0)
         for k in ("fl_x","cx"):frame[k]*=nw/w
         for k in ("fl_y","cy"):frame[k]*=nh/h
         frame["w"],frame["h"]=nw,nh
