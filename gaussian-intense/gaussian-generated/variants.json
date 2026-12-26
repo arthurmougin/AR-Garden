@@ -89,5 +89,17 @@
     "optimized": true,
     "bytes": 7348392,
     "file": "opt-1500k-to-350k.spz"
+  },
+  {
+    "id": "quality-v2-180k",
+    "label": "180k revised flowers + alpha (new candidate)",
+    "count": 180000,
+    "sourceCount": 350000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 2,
+    "bytes": 3288484,
+    "file": "quality-v2-180k.spz"
   }
 ]
