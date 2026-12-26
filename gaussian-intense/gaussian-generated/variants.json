@@ -1,0 +1,38 @@
+[
+  {
+    "id": "full-70k",
+    "label": "70k original full scene",
+    "count": 70160,
+    "steps": 4000,
+    "bytes": 1277639,
+    "envelope": false,
+    "file": "full-70k.spz"
+  },
+  {
+    "id": "no-envelope-350k",
+    "label": "350,000 garden only",
+    "count": 350000,
+    "steps": 10000,
+    "bytes": 6906313,
+    "envelope": true,
+    "file": "no-envelope-350k.spz"
+  },
+  {
+    "id": "no-envelope-800k",
+    "label": "800,000 garden only",
+    "count": 800000,
+    "steps": 20000,
+    "bytes": 18266969,
+    "envelope": true,
+    "file": "no-envelope-800k.spz"
+  },
+  {
+    "id": "no-envelope-1500k",
+    "label": "1,500,000 garden only",
+    "count": 1500000,
+    "steps": 37000,
+    "bytes": 38078587,
+    "envelope": true,
+    "file": "no-envelope-1500k.spz"
+  }
+]

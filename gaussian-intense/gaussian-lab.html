@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,"><title>Gaussian Garden Lab — Garden of Sanctuary</title>
+  <script type="module" crossorigin src="./assets/gaussian-lab-DKU3j7kl.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/gaussian-lab-p6C6dX6v.css">
+</head>
+<body class="gaussian-preview">
+<header><div class="brand"><div class="mark">✳</div><div><strong>Garden of Sanctuary</strong><small>Gaussian Garden Lab · experimental</small></div></div><div id="status" role="status">Loading original garden…</div></header>
+<main>
+<section class="viewport" id="viewport">
+  <div id="stage"></div>
+  <div class="viewbar"><label class="gaussian-choice">Compare <select id="gaussianQuick" disabled><option value="original">Original meshes</option><option value="baked">Baked dome + meshes</option></select></label><div id="gaussianQuickStatus" role="status">Preparing comparison…</div><button id="gaussianQuickMrsha">Mrsha: on</button><label>View <select id="view"><option value="first-person" selected>Doorway - first person</option><option value="entrance">Entrance · wide</option><option value="portal">Through the door</option><option value="mrsha">Mrsha - fixed sequence view</option><option value="meadow">Meadow</option><option value="hill">Memorial hill</option><option value="flower">Flowers · close-up</option><option value="acacia">Acacia · close-up</option><option value="ivy">Climbing ivy</option><option value="dry">Savanna</option><option value="shore">Pond bank</option><option value="jungle">Jungle</option><option value="mushroom">Mushroom forest</option><option value="ring">Fairy ring</option><option value="shaft">Sunlight shaft</option><option value="ceiling">Roof opening</option><option value="aerial">Overhead (cutaway)</option></select></label><button id="reset">Reset camera</button><button id="full">Fullscreen</button><button id="hybridReplay">Replay Mrsha</button></div>
+  <div class="metrics" id="metrics">Preparing terrain…</div>
+  <div id="portalControls" hidden><label>Sideways <input id="lateral" type="range" min="-.9" max=".9" step=".01" value="0"></label><label>Eye height <input id="eye" type="range" min=".65" max="1.95" step=".01" value="1.6"></label></div>
+  <div class="hint" id="hint">Drag to orbit · scroll to zoom</div>
+  <div id="loading" class="loading">Preparing the garden…</div>
+</section>
+<aside>
+<div class="section" id="gaussianControls"><h2>Gaussian comparison</h2><label>Render mode <select id="gaussianMode"><option value="original">Original reference</option><option value="baked">Baked dome + meshes</option><option value="splat">Static splat</option><option value="hybrid">Splat + Mrsha + moving light</option><option value="envelope-splat">Garden splat + baked dome</option><option value="envelope-hybrid">Garden splat + baked dome + Mrsha</option></select></label><p id="gaussianStatus">Select a trained checkpoint above. Portrait is the target; full density uses the same fixed rendering resolution for comparisons.</p><label>Load trained scene <input id="gaussianFile" type="file" accept=".ply,.spz,.splat,.rad,.sog"></label><button id="gaussianAutoLoad">Load Garden checkpoint</button><label class="check"><input id="gaussianWithoutEnvelope" type="checkbox"> Selected file was trained without dome, sky and ivy</label><button id="gaussianEnvelopeLoad">Load latest envelope-free checkpoint (local)</button><label class="check"><input type="checkbox" id="gaussianLod" disabled> Enable LOD (reloads checkpoint)</label><label>Splat budget (for LOD assets) <input id="gaussianBudget" type="range" min="50000" max="1500000" step="25000" value="150000"><output id="gaussianBudgetOut">150k</output></label><label class="check"><input type="checkbox" id="gaussianAdaptive" checked> Adaptive quality</label><label class="check"><input type="checkbox" id="gaussianPortal"> Preview physical aperture</label><label>Radius (m) <input type="range" id="gaussianRadius" min="0.2" max="3" step="0.05" value="1.5"></label><label>Angle around door <input type="range" id="gaussianAngle" min="-88" max="88" step="1" value="0"></label><label>Eye height <input type="range" id="gaussianHeight" min=".15" max="2" step=".05" value="1.65"></label><label>Look yaw <input type="range" id="gaussianYaw" min="-80" max="80" value="0"></label><label>Look pitch <input type="range" id="gaussianPitch" min="-60" max="60" value="0"></label><label class="check"><input type="checkbox" id="gaussianLoop" checked> Loop authored Mrsha poses</label><label>Entrance light intensity <input type="range" id="gaussianSpill" min="0" max="2" value="0" step=".05"></label><label>Entrance light color <input type="color" id="gaussianSpillColor" value="#ffe6cc"></label><button id="gaussianMeasure">Benchmark available modes</button><pre id="gaussianMetrics" style="white-space:pre-wrap"></pre></div>
+  <div class="section"><button id="copyConfig" disabled>Copy all garden settings</button><p id="configFeedback" role="status" aria-live="polite"></p><textarea id="configText" aria-label="Garden configuration JSON" readonly hidden rows="8"></textarea></div>
+  <div class="section"><h2>Mrsha - animation preview</h2>
+    <label class="check"><input id="mrshaVisible" type="checkbox" checked> Show painted Mrsha</label>
+    <div style="display:flex;gap:6px;margin-top:8px"><button id="mrshaPlay">Play</button><button id="mrshaRestart">Restart</button><button id="mrshaClose">Close-up</button></div>
+    <label class="line">Pose <output id="mrshaPoseOut">1 / 6</output></label><input id="mrshaFrame" type="range" min="1" max="6" step="1" value="1">
+    <label class="line">Drawing style<select id="mrshaVariant"><option value="finale" selected>Latest Pico poses + handwritten finale</option><option value="grasspose">Previous poses + painted grass</option><option value="effects">Previous poses + effects (no grass)</option><option value="latest">Previous Pico poses</option><option value="matched">Previous aligned color</option><option value="line">Previous line art</option><option value="loose">Previous loose color / overflow</option></select></label>
+    <label class="line">Painted grass brightness <output id="mrshaGrassBrightnessOut">55%</output></label><input id="mrshaGrassBrightness" type="range" min="0" max="1" step=".05" value=".55">
+    <label class="line">Painted flower brightness <output id="mrshaFlowerBrightnessOut">100%</output></label><input id="mrshaFlowerBrightness" type="range" min="0" max="1" step=".05" value="1">
+    <button id="mrshaFinaleReplay">Replay handwritten finale</button>
+    <label class="line">Route<select id="mrshaRoute"><option value="meadow">Meadow to pond (new)</option><option value="original">Previous descent</option></select></label>
+    <label class="line">Distance test<select id="mrshaDistance"><option value="0">Route positions</option><option value="30">30 m</option><option value="15">15 m</option><option value="8">8 m</option></select></label>
+    <label class="check"><input id="mrshaGrassTest" type="checkbox" disabled> Test beside path (in grass)</label>
+    <label class="line">Brush rendering<select id="mrshaRenderMode"><option value="lit">Lit (original)</option><option value="unlit">Unlit (OpenBrush)</option><option value="unlit-mist" selected>Unlit + atmosphere</option><option value="emissive">Lit + emissive</option></select></label>
+    <p id="mrshaModeNote">Flat brush colors with garden mist and sunbeam.</p>
+    <label class="line">Self-emission <output id="mrshaGlowOut">0.65</output></label><input id="mrshaGlow" type="range" min="0" max="2" step=".05" value=".65" disabled>
+    <label class="check"><input id="mrshaLocalLight" type="checkbox" checked> Light surrounding vegetation</label>
+    <label class="line">Local light intensity <output id="mrshaLightStrengthOut">100%</output></label><input id="mrshaLightStrength" type="range" min="0" max="2" step=".05" value="1">
+    <label class="line">Local light radius <output id="mrshaLightRadiusOut">5.0 m</output></label><input id="mrshaLightRadius" type="range" min=".5" max="5" step=".1" value="5">
+    <button id="mrshaPortal">First-person at door</button>
+    <p id="mrshaDistanceNote">Meadow: right to left, toward the pond.</p>
+  </div>
+  <div class="section"><h1>Atmosphere</h1><label class="line">Light preset<select id="lighting"><option value="hill">Sun on memorial hill</option><option value="meadow" selected>Sun on central meadow</option><option value="overcast">Soft aperture daylight</option></select></label>
+    <label class="line">Beam direction <output id="azimuthOut">4?</output></label><input id="azimuth" type="range" min="-180" max="180" step="1" value="4">
+    <label class="line">Tilt from vertical <output id="tiltOut">5?</output></label><input id="tilt" type="range" min="0" max="60" step="1" value="5">
+    <label class="line">Beam spread <output id="spreadOut">8?</output></label><input id="spread" type="range" min="0" max="15" step="1" value="8">
+    <label class="line">Ambient bounce light <output id="ambientOut">300%</output></label><input id="ambient" type="range" min=".3" max="3" step=".05" value="3">
+    <label class="line">Fog method<select id="fog"><option value="volume">Peripheral + jungle mist</option><option value="off">None</option></select></label>
+    <label class="line">Mist intensity <output id="fogOut">65%</output></label><input id="fogAmount" type="range" min="0" max="1.5" step=".05" value=".65">
+    <label class="line">Sunbeam <output id="beamOut">35%</output></label><input id="beam" type="range" min="0" max="1.5" step=".05" value="0.35">
+    <button id="copyLight">Copy light settings</button>
+    <label class="check"><input id="fungus" type="checkbox" checked> Painted glowing mushrooms</label>
+    <label class="line">Mushroom light <output id="mushroomLightOut">115%</output></label><input id="mushroomLight" type="range" min="0" max="2.5" step=".05" value="1.15">
+    <label class="check"><input id="pause" type="checkbox"> Freeze wind & fog</label>
+  </div>
+  <div class="section"><h2>Vegetation</h2><p>Validated field blend + your painted vegetation.</p>
+  <div id="styles" class="styles">
+    <button data-style="hybrid" class="chosen"><i class="swatch hybrid"></i><span><b>01 · Field blend (3 + 4)</b><small>Individual blades near + wild tufts in the meadow</small></span></button>
+    <button data-style="painted"><i class="swatch painted"></i><span><b>02 · Painted ribbons</b><small>Curved, bold strokes</small></span></button>
+    <button data-style="fine"><i class="swatch fine"></i><span><b>03 · Wild meadow</b><small>Dense blades · correlated height patches</small></span></button>
+    <button data-style="cards"><i class="swatch cards"></i><span><b>04 · Brush tufts</b><small>Four organic clump silhouettes</small></span></button>
+    <button data-style="brush"><i class="swatch cards"></i><span><b>05 · Open Brush bristles</b><small>Four baked views of your five strokes · test</small></span></button>
+    <button data-style="off"><i class="swatch off"></i><span><b>Original bare terrain</b><small>Baseline without procedural grass</small></span></button>
+  </div></div>
+  <div class="section">
+    <label class="line">Quality<select id="quality"><option value="mobile">Mobile / XR</option><option value="balanced" selected>Balanced</option><option value="high">High density</option></select></label>
+    <label class="line">Density <output id="densityOut">120%</output></label><input id="density" type="range" min="0.35" max="2.4" step=".05" value="1.2">
+    <label class="line">Growth variation <output id="variationOut">100%</output></label><input id="variation" type="range" min="0" max="1.5" step=".05" value="1">
+    <label class="line">Breeze <output id="windOut">Strong / test</output></label><input id="wind" type="range" min="0" max="3.1" step=".05" value="2.6">
+    <label class="check"><input id="paintedAssets" type="checkbox" checked> Use other painted Open Brush assets</label>
+    <label class="line">Meadow flowers<select id="flowerMode"><option value="painted" selected>Open Brush</option><option value="original">Original low-poly</option><option value="off">No flowers</option></select></label>
+    <label class="line">Flower size <output id="flowerScaleOut">90%</output></label><input id="flowerScale" type="range" min=".25" max="1.25" step=".05" value=".9">
+    <div style="display:flex;gap:6px;margin:6px 0"><button id="flowerHalf">50%</button><button id="flowerFull">Original size</button></div>
+    <p id="flowerCost"></p>
+    <button id="benchmarkFlowers">Compare flower performance</button><div id="flowerBenchResults" aria-live="polite"></div>
+    <label class="check"><input id="dome" type="checkbox" checked> Wooden enclosure</label>
+    <label class="check"><input id="raw" type="checkbox"> Original terrain colours</label>
+  </div>
+  <div class="section mapSection"><h2>Biome map</h2><canvas id="map" width="220" height="220" aria-label="Biome map of the real garden"></canvas><div class="legend"><span><i style="background:#91a951"></i> Meadow</span><span><i style="background:#c9aa63"></i> Savanna</span><span><i style="background:#3e7456"></i> Jungle</span><span><i style="background:#667e56"></i> Shade</span><span><i style="background:#9dac83"></i> Hill</span><span><i style="background:#648a9e"></i> Pond</span></div></div>
+  <div class="section notes"><h2>Field notes</h2><p id="method"></p><p>Chapters <a href="https://wanderinginn.com/2020/02/12/7-06/" target="_blank" rel="noopener">7.06</a> & <a href="https://wanderinginn.com/2020/02/16/7-07/" target="_blank" rel="noopener">7.07</a>. Light enters through the original circular opening. Mist follows the perimeter and avoids the mushroom forest.</p><button id="benchmark">Benchmark every style</button><div id="benchResults" aria-live="polite"></div></div>
+</aside>
+</main>
+</body></html>
