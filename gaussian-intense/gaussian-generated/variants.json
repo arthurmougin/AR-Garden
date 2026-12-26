@@ -164,5 +164,63 @@
     "bytes": 3102209,
     "file": "quality-v2-154k-budget-60.spz",
     "recommended": "detail"
+  },
+  {
+    "id": "quality-v3-ground-125-near12",
+    "label": "157k | restored doorway ground (125k base)",
+    "count": 156789,
+    "sourceCount": 260000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 3,
+    "bytes": 3058536,
+    "file": "quality-v3-ground-125-near12.spz"
+  },
+  {
+    "id": "quality-v3-procedural-125-near6",
+    "label": "122k | live doorway grass (125k base)",
+    "count": 122026,
+    "sourceCount": 260000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 3,
+    "bytes": 2508288,
+    "file": "quality-v3-procedural-125-near6.spz",
+    "proceduralNear": {
+      "inner": 4.5,
+      "outer": 7,
+      "density": 0.85
+    }
+  },
+  {
+    "id": "quality-v3-ground-138-near12",
+    "label": "168k | restored doorway ground (138k base)",
+    "count": 168266,
+    "sourceCount": 260000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 3,
+    "bytes": 3277345,
+    "file": "quality-v3-ground-138-near12.spz"
+  },
+  {
+    "id": "quality-v3-procedural-138-near6",
+    "label": "135k | live doorway grass (138k base)",
+    "count": 134825,
+    "sourceCount": 260000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 3,
+    "bytes": 2747220,
+    "file": "quality-v3-procedural-138-near6.spz",
+    "proceduralNear": {
+      "inner": 4.5,
+      "outer": 7,
+      "density": 0.85
+    }
   }
 ]
