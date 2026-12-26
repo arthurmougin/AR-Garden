@@ -1,0 +1,54 @@
+name: Build and publish Gaussian WebXR preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/gaussian-garden]
+    paths:
+      - "src/**"
+      - "public/assets/gaussian-experience/**"
+      - "public/assets/models/door/**"
+      - "tools/build-gaussian-experience.py"
+      - "package*.json"
+      - "index.html"
+      - ".github/workflows/publish-gaussian-preview.yml"
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: garden-gaussian-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: python tools/build-gaussian-experience.py
+      - name: Publish only experience-157 to existing gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages
+          target="$RUNNER_TEMP/gaussian-pages"
+          git worktree add --detach "$target" origin/gh-pages
+          mkdir -p "$target/experience-157"
+          cp -a .gaussian-work/build-experience-157/. "$target/experience-157/"
+          git -C "$target" add -- experience-157
+          if git -C "$target" diff --cached --quiet; then
+            echo "Preview already current."
+            exit 0
+          fi
+          git -C "$target" commit -m "Publish Gaussian WebXR preview from ${GITHUB_SHA:0:8}"
+          git -C "$target" push origin HEAD:gh-pages
+          # A branch push by GITHUB_TOKEN does not itself trigger the Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

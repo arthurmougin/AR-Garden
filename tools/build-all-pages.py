@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import subprocess as sp, shutil as sh
 root=Path(__file__).resolve().parents[1]
 def run(*a,cwd=root): sp.run([str(x) for x in a],cwd=cwd,check=True)
@@ -22,7 +22,12 @@ garden=['assets/models/garden/garden-no-sky-gpu-instanced.glb','assets/models/ga
 p=stage('experience','index.html')
 tree(root/'src',p/'src')
 for rel in garden+['assets/models/door/door-open-animated.glb','assets/models/door/door-open-animated-ktx2.glb','assets/experience.json','basis/basis_transcoder.js','basis/basis_transcoder.wasm']:pub(p,rel)
+gaussian_assets=root/'public/assets/gaussian-experience'
+if (gaussian_assets/'envelope.json').is_file():tree(gaussian_assets,p/'public/assets/gaussian-experience')
 build(p,'experience')
+if (gaussian_assets/'envelope.json').is_file():
+ run('python',root/'tools/build-gaussian-experience.py')
+ tree(root/'.gaussian-work/build-experience-157',site/'experience-157')
 p=stage('door-lab','door-lab.html')
 for rel in ['experiments/door-lab/main.js','experiments/door-lab/style.css']:copy(root/rel,p/rel)
 pub(p,'assets/models/door/door-editable-source.glb')

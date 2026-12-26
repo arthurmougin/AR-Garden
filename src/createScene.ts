@@ -18,7 +18,10 @@ export type LoadUpdate = {
 
 export async function createScene(onProgress: (progress: LoadUpdate) => void) {
   const manifest = await getExperienceManifest();
-  const renderer = initRenderer();
+  // The actual experience can opt in to a Gaussian profile. Normal builds retain the mesh default.
+  const profile=new URLSearchParams(location.search).get("garden");
+  const gaussianProfile=profile==="splat"||(profile!=="mesh"&&import.meta.env.VITE_GAUSSIAN_EXPERIENCE==="1");
+  const renderer = initRenderer(gaussianProfile);
   // Prefer GPU block compression only when the device advertises a suitable
   // texture-compression extension. Legacy JPEG/PNG works everywhere else.
   const context = renderer.getContext();
@@ -37,7 +40,7 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
     door: (preferKTX2 ? manifest.doorKtx2! : manifest.door),
   };
   const controller = new AbortController();
-  const keys = Object.keys(assetPaths) as AssetName[];
+  const keys = (Object.keys(assetPaths) as AssetName[]).filter(key=>!gaussianProfile||key==="door");
   const state = new Map(keys.map(key => [key, {bytes: 0, total: null as number | null, done: false}]));
   const update = (phase: LoadUpdate["phase"]) => {
     const all = [...state.values()];
@@ -113,7 +116,10 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
     }));
     ktx2Loader?.dispose();
     const loadedAssets = Object.fromEntries(parsed);
-    const assets = Object.fromEntries(parsed.map(([key,gltf])=>[key,gltf.scene])) as Record<AssetName, THREE.Group>;
+    const assets = {garden:new THREE.Group(),sky:new THREE.Group(),...Object.fromEntries(parsed.map(([key,gltf])=>[key,gltf.scene]))} as Record<AssetName, THREE.Group>;
+    // No original garden or sky GLB is fetched in the Gaussian profile.
+    const gaussian=gaussianProfile?await (await import("./gaussianGarden")).makeGaussianGarden(renderer):undefined;
+    if(gaussian)Object.assign(window,{gaussianExperience:gaussian});
     const doorClips = loadedAssets.door.animations;
     // Keep the garden and its shell prepared, completely separate from the real/virtual room.
     // The portal renderer will use them only after the actual door opens.
@@ -126,7 +132,7 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
     const environmentRoom=new RoomEnvironment();
     const doorEnvironment=environmentGenerator.fromScene(environmentRoom,.05);
     environmentRoom.dispose();environmentGenerator.dispose();
-    const portalSettings = {sourceEntrance: new THREE.Vector3(...manifest.gardenEntrance), gardenYaw:manifest.gardenYawRadians,fallbackEnvironment:doorEnvironment.texture};
+    const portalSettings = {sourceEntrance:gaussian?.sourceEntrance??new THREE.Vector3(...manifest.gardenEntrance),gardenYaw:manifest.gardenYawRadians,fallbackEnvironment:doorEnvironment.texture,gaussian};
     const screenPortal = makePortal(assets, room.door, portalSettings);
     const arPortal = makePortal(assets, placementAR.door, portalSettings);
     // Placement poses stay independent of animation. Both modes use the same
@@ -153,11 +159,37 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
     let cameraYaw=0,cameraPitch=0;
     const drag={active:false,id:-1,x:0,y:0};
     const canvas=renderer.domElement;
+    let insideRAF=0;
+    // Explicit test-only FPS HUD for the screen and WebXR DOM overlay.
+    const perfEnabled=gaussianProfile&&new URLSearchParams(location.search).has("perf");
+    let perfStart=0,perfFrames=0;
+    const perfLabels:HTMLDivElement[]=[];
+    if(perfEnabled){
+      renderer.info.autoReset=false;
+      for(const host of [document.body,document.getElementById("xr-overlay")]){
+        if(!host)continue;
+        const el=document.createElement("div");el.setAttribute("aria-label","Performance");
+        Object.assign(el.style,{position:"fixed",right:".5rem",top:"max(.5rem, env(safe-area-inset-top))",zIndex:"9999",background:"rgba(0,0,0,.72)",color:"#fff",font:"11px monospace",padding:"5px 7px",borderRadius:"5px",pointerEvents:"none"});
+        host.append(el);perfLabels.push(el);
+      }
+    }
+    function noteFrame(time:number){
+      if(!perfEnabled)return;
+      if(!perfStart)perfStart=time;perfFrames++;
+      if(time-perfStart<600)return;
+      const fps=1000*perfFrames/(time-perfStart),mode=renderer.xr.isPresenting?"XR":"FLAT";
+      const label=mode+" "+fps.toFixed(0)+" FPS · "+renderer.info.render.calls+" calls · "+Math.round((gaussian?.profile.activeSplats??0)/1000)+"k splats";
+      for(const el of perfLabels)el.textContent=label;
+      if(perfLabels[0])perfLabels[0].hidden=renderer.xr.isPresenting;
+      perfStart=time;perfFrames=0;
+    }
     const drawPreview = (time=performance.now()) => {
       if(renderer.xr.isPresenting)return;
+      if(perfEnabled)renderer.info.reset();
       if(screenPhase==="door"){
         room.draw();
         screenPortal.render(renderer,camera,time);
+        noteFrame(time);
         if(screenPortal.isOpening||screenPortal.isAppearing){
           requestAnimationFrame(drawPreview);
           return;
@@ -185,22 +217,28 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
           room.draw();
           screenPortal.render(renderer,camera,time);
         } else {
-          screenPortal.renderInside(renderer,camera);
+          screenPortal.renderInside(renderer,camera,time);
         }
+        noteFrame(time);
         if(t<1){
           requestAnimationFrame(drawPreview);
         } else {
           screenPhase="inside";
           cameraYaw=0;cameraPitch=0;
           camera.rotation.set(0,0,0,"YXZ");
+          if(gaussian){camera.fov=64;camera.updateProjectionMatrix();}
           window.dispatchEvent(new Event("garden:screen-exploring"));
-          screenPortal.renderInside(renderer,camera);
+          screenPortal.renderInside(renderer,camera,time);
+          if(gaussian&&!insideRAF)insideRAF=requestAnimationFrame(t=>{insideRAF=0;drawPreview(t);});
         }
         return;
       }
-      screenPortal.renderInside(renderer,camera);
+      screenPortal.renderInside(renderer,camera,time);
+      noteFrame(time);
+      if(gaussian&&!insideRAF)insideRAF=requestAnimationFrame(t=>{insideRAF=0;drawPreview(t);});
     };
     const resetScreenCamera=()=>{
+      if(insideRAF)cancelAnimationFrame(insideRAF);insideRAF=0;
       drag.active=false;
       screenPhase="door";
       camera.position.set(0,1.47,4.5);
@@ -317,10 +355,13 @@ export async function createScene(onProgress: (progress: LoadUpdate) => void) {
           if(rayHitsDoor(origin,direction,placementAR.door))arPortal.open();
         };
         granted.addEventListener("select",select);
+        perfStart=0;perfFrames=0;
         renderer.setAnimationLoop((_time,frame) => {
+          if(perfEnabled)renderer.info.reset();
           placementAR.update(frame,renderer.xr.getReferenceSpace());
           renderer.render(xrScene,xrCamera);
           arPortal.render(renderer,xrCamera,_time);
+          noteFrame(_time);
         });
         granted.addEventListener("end", () => {
           granted.removeEventListener("select",select);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { GaussianGarden } from "./gaussianGarden";
 import type { XREstimatedLight } from "three/addons/webxr/XREstimatedLight.js";
 import { DOOR } from "./placement";
 import { createDoorMaterialization } from "./doorMaterialization";
@@ -45,7 +46,7 @@ function clipToAperture(mat: THREE.Material):THREE.Material {
 export function makePortal(
   assets:{garden:THREE.Group;sky:THREE.Group},
   door:THREE.Group,
-  options:{sourceEntrance:THREE.Vector3;gardenYaw:number;fallbackEnvironment?:THREE.Texture}={
+  options:{sourceEntrance:THREE.Vector3;gardenYaw:number;fallbackEnvironment?:THREE.Texture;gaussian?:GaussianGarden}={
     sourceEntrance:PORTAL_CONFIG.sourceEntrance,gardenYaw:PORTAL_CONFIG.gardenYaw,
   },
 ){
@@ -83,7 +84,7 @@ export function makePortal(
       : node.material.clone();
     if(!Array.isArray(node.material))node.material.depthWrite=false;
   });
-  originalSpace.add(skyModel,gardenModel);
+  if(!options.gaussian)originalSpace.add(skyModel,gardenModel);
   originalSpace.traverse(node=>{
     if(!(node instanceof THREE.Mesh))return;
     node.material=Array.isArray(node.material)
@@ -102,7 +103,7 @@ export function makePortal(
   const gardenSun=new THREE.DirectionalLight(0xffe6bd,3.45);
   const a=THREE.MathUtils.degToRad(1),tilt=THREE.MathUtils.degToRad(35);
   gardenSun.position.set(-Math.cos(a)*Math.sin(tilt),Math.cos(tilt),-Math.sin(a)*Math.sin(tilt)).multiplyScalar(100);
-  originalSpace.add(gardenBounce,gardenSun);
+  if(!options.gaussian)originalSpace.add(gardenBounce,gardenSun);
 
   // A subtle spill only within ~2 metres of the doorway.
   const entranceFill=new THREE.PointLight(0xffe6cc,0,2.2,2);
@@ -151,9 +152,12 @@ export function makePortal(
       for(const material of materials)material.stencilWrite=enabled;
     });
   }
-  function renderInside(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
+  function renderInside(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time=performance.now()){
     // Once the visitor crosses the threshold, the garden fills the viewport.
     // No room, door, or stencil is drawn in first-person exploration.
+    options.gaussian?.attach(gardenScene,originalSpace);
+    options.gaussian?.setStencil(false);
+    options.gaussian?.update(time,.14);
     enableStencil(false);
     const previous=renderer.getClearColor(new THREE.Color());
     const alpha=renderer.getClearAlpha();
@@ -178,6 +182,7 @@ export function makePortal(
     return true;
   }
   function close(){
+    options.gaussian?.reset();
     materialization.reset();
     appearanceMode=null;
     action?.stop();
@@ -240,6 +245,9 @@ export function makePortal(
     const oldAutoClear=renderer.autoClear;
     renderer.autoClear=false;
     if(opening||opened){
+      options.gaussian?.attach(gardenScene,originalSpace);
+      options.gaussian?.setStencil(true);
+      options.gaussian?.update(time,estimated?entranceFill.intensity:.14);
       // Keep the camera/room colour intact, clearing only depth and stencil.
       // No garden pixel can be drawn where the aperture stencil is zero.
       renderer.clear(false,true,true);

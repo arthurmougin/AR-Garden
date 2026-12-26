@@ -117,6 +117,8 @@ void main(){
 }`;
 const fragmentShader=`
 uniform float uCard,uStyle;
+uniform vec3 uNearDoorPosition,uNearDoorDirection,uNearDoorColor;
+uniform float uNearDoorIntensity;
 uniform sampler2D uTuft;
 varying vec3 vWorld,vRoot,vTip,vNormal;
 varying vec2 vUV;
@@ -144,6 +146,15 @@ void main(){
  vec3 indirect=mix(uGrassGround,uGrassSky,hemiWeight);
  vec3 direct=uGrassDirect*shadow*(.30+.58*facing+translucence);
  vec3 light=(indirect+direct)*gardenShade(vWorld)+mushroomLight(vWorld)+mrshaBounce(vWorld);
+ // Only a doorway-sized procedural patch receives this local light.
+ if(uNearDoorIntensity>0.){
+   vec3 delta=vWorld-uNearDoorPosition;
+   float dist=length(delta);
+   float cone=smoothstep(.50,.80,dot(delta/max(.001,dist),uNearDoorDirection));
+   float falloff=max(0.,1.-dist/6.);
+   float leaf=.35+.65*abs(dot(normalize(vNormal),delta/max(.001,dist)));
+   light+=uNearDoorColor*(uNearDoorIntensity*cone*falloff*falloff*leaf);
+ }
  float ao=mix(.71,1.,smoothstep(.0,.56,h));
  // Keep softly lit tips, but do not make the leaf pigment appear emissive in shade.
  col=mix(vRoot,col,mix(.78,1.,shadow));
@@ -220,7 +231,7 @@ export async function makeGrass(surface,style,quality,multiplier,shared,onProgre
    if(c%320===0){onProgress(c/cells.length);await waitFrame();if(abort())return null;}
  }
  const texture=style==='brush'?await bristleTexture():cards?tuftTexture():null;
- const material=new THREE.ShaderMaterial({uniforms:{...shared,uCard:{value:cards?1:0},uStyle:{value:style==='painted'?0:style==='fine'?1:2},uTuft:{value:texture}},
+ const material=new THREE.ShaderMaterial({uniforms:{uNearDoorPosition:{value:new THREE.Vector3()},uNearDoorDirection:{value:new THREE.Vector3(1,0,0)},uNearDoorColor:{value:new THREE.Color()},uNearDoorIntensity:{value:0},...shared,uCard:{value:cards?1:0},uStyle:{value:style==='painted'?0:style==='fine'?1:2},uTuft:{value:texture}},
    vertexShader,fragmentShader,side:THREE.DoubleSide,depthWrite:true,transparent:false,alphaToCoverage:cards});
  let instances=0,triangles=0,bytes=0;
  for(const b of batches.values()){
