@@ -1,0 +1,101 @@
+﻿import * as THREE from 'three';
+import type {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
+export type GardenMode='panorama'|'depth'|'shells'|'cards'|'multiview'|'door'|'empty';
+export const asset=(name:string)=>new URL('assets/portal-25d/'+name,document.baseURI).href;
+type Vec=[number,number,number];
+type Metadata={anchor:Vec;entrance:Vec;nearTriangles:number;middleTriangles:number;resolution:number;depthSize:number};
+type Layer={near:number;far:number;radius:number;file:string;maskFile:string;cardFile?:string};
+type Extra={layers:Layer[];views:{file:string;anchor:Vec}[]};
+async function json<T>(name:string):Promise<T>{const r=await fetch(asset(name));if(!r.ok)throw Error(name+' '+r.status);return r.json();}
+const makeGeometry=async(name:string)=>{
+ const response=await fetch(asset(name));if(!response.ok)throw Error(name+' '+response.status);
+ const buffer=await response.arrayBuffer(),[vertices,indices]=new Uint32Array(buffer,0,2);
+ if(vertices<3||indices<3||8+vertices*12+indices*4!==buffer.byteLength)throw Error('Malformed depth mesh');
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(buffer,8,vertices*3),3));geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buffer,8+vertices*12,indices),1));geo.computeBoundingSphere();return geo;
+};
+export async function makeGarden(loader:KTX2Loader){
+ const meta=await json<Metadata>('metadata.json'),anchor=new THREE.Vector3(...meta.anchor),entrance=new THREE.Vector3(...meta.entrance),world=new THREE.Group();
+ const uniforms={time:{value:0},wind:{value:1},eye:{value:new THREE.Vector3()},lightA:{value:new THREE.Vector3(10000,0,0)},lightB:{value:new THREE.Vector3(10000,0,0)},powerA:{value:0},powerB:{value:0},doorPower:{value:0}};
+ const textures=new Map<string,Promise<THREE.Texture>>();
+ const tex=(name:string)=>{if(!textures.has(name))textures.set(name,loader.loadAsync(asset(name)).then(t=>{t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return t;}));return textures.get(name)!;};
+ const [full,mask]=await Promise.all([tex('full.ktx2'),tex('grassMask.ktx2')]);
+ const materials:THREE.ShaderMaterial[]=[];
+ const vs='varying vec3 vSource;void main(){vSource=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+ function material(texture:THREE.Texture,options:{alpha?:boolean;ownership?:THREE.Texture;motion?:boolean;nearLight?:boolean;multiview?:{left:THREE.Texture;right:THREE.Texture;leftAnchor:THREE.Vector3;rightAnchor:THREE.Vector3}}={}){
+   const {alpha=false,motion=false,nearLight=false,multiview,ownership}=options;
+   const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:true,depthTest:true,toneMapped:false,
+    stencilWrite:true,stencilRef:1,stencilFunc:THREE.EqualStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.KeepStencilOp,
+    uniforms:{tex:{value:texture},grass:{value:mask},anchor:{value:anchor},entrance:{value:entrance},...uniforms,
+      ...(ownership?{ownership:{value:ownership}}:{}),
+      ...(multiview?{left:{value:multiview.left},right:{value:multiview.right},anchorL:{value:multiview.leftAnchor},anchorR:{value:multiview.rightAnchor}}:{})},
+    vertexShader:vs,fragmentShader:`varying vec3 vSource;
+uniform sampler2D tex,grass;
+${ownership?'uniform sampler2D ownership;':''}
+uniform vec3 anchor,entrance,eye,lightA,lightB;uniform float time,wind,powerA,powerB,doorPower;
+${multiview?'uniform sampler2D left,right;uniform vec3 anchorL,anchorR;':''}
+vec2 project(vec3 p,vec3 a){vec3 d=normalize(p-a);return vec2(atan(d.z,d.x)/3.14159265359+.5,0.5-asin(clamp(d.y,-1.,1.))/3.14159265359);}
+void main(){
+ vec3 d=normalize(vSource-anchor);if(d.x<-.001)discard;
+ vec2 uv=project(vSource,anchor);
+ ${ownership?'if(texture2D(ownership,uv).r<.37)discard;':''}
+ ${motion?`float m=texture2D(grass,uv).r*wind;float wave=sin(vSource.x*.28+vSource.z*.46-time*1.65)+.35*sin(vSource.z*.82-time*2.08);vec2 shift=vec2(wave*.00045,cos(vSource.x*.21-time*1.3)*.0002)*m; uv+=shift;`:'float m=0.;float wave=0.;'}
+ vec4 col=texture2D(tex,uv);
+ ${multiview?`float offset=clamp((eye.z-anchor.z)/.65,-1.,1.);float blend=abs(offset);blend=blend*blend*(3.-2.*blend);vec4 alternate=offset<0.?texture2D(left,project(vSource,anchorL)):texture2D(right,project(vSource,anchorR));col=mix(col,alternate,blend);`:''}
+ ${alpha?'if(col.a<.32)discard;':''}
+ col.rgb*=1.+m*.055*wave;
+ ${nearLight?`float fall=max(0.,1.-length(vSource-entrance)/3.2);float a=max(0.,1.-length(vSource-lightA)/5.);float b=max(0.,1.-length(vSource-lightB)/5.);col.rgb+=(col.rgb*.85+vec3(.025))*vec3(1.,.88,.65)*(fall*fall*doorPower+a*a*powerA+b*b*powerB);`:''}
+ gl_FragColor=vec4(col.rgb,1.);
+ #include <colorspace_fragment>
+ }`});
+   materials.push(mat);return mat;
+ }
+ function sphere(radius:number,mat:THREE.Material,order:number){
+   const geo=new THREE.SphereGeometry(radius,40,20);geo.translate(...anchor.toArray());const mesh=new THREE.Mesh(geo,mat);mesh.renderOrder=order;return mesh;
+ }
+ const fullMat=material(full,{motion:true}),fallback=sphere(135,fullMat,-80);world.add(fallback);
+ const loaded=new Map<GardenMode,Promise<THREE.Group>>();
+ const group=new THREE.Group();world.add(group);let visible:THREE.Group|null=null;
+ const baseGeo=new Map<string,Promise<THREE.BufferGeometry>>();
+ const geometry=(n:string)=>{if(!baseGeo.has(n))baseGeo.set(n,makeGeometry(n));return baseGeo.get(n)!;};
+ const populate=async(mode:GardenMode)=>{
+   const root=new THREE.Group();
+   if(mode==='panorama'||mode==='door'||mode==='empty')return root;
+   if(mode==='depth'||mode==='multiview'||mode==='cards'){
+     const nearGeo=await geometry('near.bin');let nearMat=material(full,{motion:true,nearLight:true});
+     let midMaterial:THREE.ShaderMaterial|null=null;
+     if(mode==='multiview'){
+       const extras=await json<Extra>('extras.json'),[left,right]=extras.views;
+       const [lt,rt]=await Promise.all([tex(left.file),tex(right.file)]);
+       nearMat=material(full,{motion:true,nearLight:true,multiview:{left:lt,right:rt,leftAnchor:new THREE.Vector3(...left.anchor),rightAnchor:new THREE.Vector3(...right.anchor)}});
+       midMaterial=material(full,{nearLight:true,multiview:{left:lt,right:rt,leftAnchor:new THREE.Vector3(...left.anchor),rightAnchor:new THREE.Vector3(...right.anchor)}});
+     }
+     const terrain=new THREE.Mesh(await geometry('terrain.bin'),nearMat);terrain.renderOrder=-55;root.add(terrain);
+     const near=new THREE.Mesh(nearGeo,nearMat);near.renderOrder=-50;root.add(near);
+     if(mode!=='cards'){
+       const mid=new THREE.Mesh(await geometry('middle.bin'),midMaterial??material(full,{motion:true,nearLight:true}));mid.renderOrder=-60;root.add(mid);
+     }
+   }
+   if(mode==='shells'||mode==='cards'){
+     const extra=await json<Extra>('extras.json');
+     const layers=mode==='cards'?extra.layers.filter(l=>l.far>12):extra.layers;
+     const maps=await Promise.all(layers.map(l=>tex(l.maskFile)));
+     for(let i=0;i<layers.length;i++){
+       const l=layers[i],mat=material(full,{ownership:maps[i],motion:true,nearLight:true});
+       if(mode==='shells'){root.add(sphere(l.radius,mat,-65-i));}
+       else if(l.cardFile){const mesh=new THREE.Mesh(await geometry(l.cardFile),mat);mesh.renderOrder=-65-i;root.add(mesh);}
+     }
+   }
+   return root;
+ };
+ let version=0;
+ async function choose(mode:GardenMode){const serial=++version;
+   if(!loaded.has(mode))loaded.set(mode,populate(mode).catch(e=>{loaded.delete(mode);throw e;}));
+   const next=await loaded.get(mode)!;if(serial!==version)return;
+   if(visible)group.remove(visible);group.add(next);visible=next;
+   fallback.visible=mode!=='door'&&mode!=='empty';
+ }
+ function setFrame(t:number,wind:boolean,eye:THREE.Vector3){uniforms.time.value=t;uniforms.wind.value=wind?1:0;uniforms.eye.value.copy(eye);}
+ function setLight(a:THREE.Vector3,b:THREE.Vector3,pa:number,pb:number,doorPower:number){uniforms.lightA.value.copy(a);uniforms.lightB.value.copy(b);uniforms.powerA.value=pa;uniforms.powerB.value=pb;uniforms.doorPower.value=doorPower;}
+ return {world,meta,entrance,anchor,choose,setFrame,setLight};
+}
+
