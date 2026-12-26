@@ -228,6 +228,7 @@ function resize(){
  if(!renderer)return;
  let w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
  if(params.view==='portal'){h=Math.max(100,h-120);w=Math.min(h*.45,w*.88);h=w/.45}
+ if(gaussianEnabled&&renderer.getPixelRatio()!==window.devicePixelRatio)renderer.setPixelRatio(window.devicePixelRatio);
  renderer.setSize(Math.floor(w),Math.floor(h),false);
  renderer.domElement.style.width=Math.floor(w)+'px';renderer.domElement.style.height=Math.floor(h)+'px';
  camera.aspect=w/h;
@@ -241,7 +242,7 @@ function resize(){
 }
 function qualityRender(){
  const cap=params.quality==='mobile'?1:params.quality==='high'?1.5:1.15;
- renderer.setPixelRatio(Math.min(window.devicePixelRatio,cap));resize();
+ renderer.setPixelRatio(gaussianEnabled?window.devicePixelRatio:Math.min(window.devicePixelRatio,cap));resize();
 }
 async function setGrass(style=params.style){
  params.style=style;
@@ -264,10 +265,11 @@ async function setGrass(style=params.style){
 }
 function metricText(){
  const gaussian=window.gaussianGarden;
- if(gaussian&&['hybrid','splat','envelope-hybrid','envelope-splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats'+(gaussian.useLod?' (LOD)':' (full)');
+ const nativeSize=gaussianEnabled&&renderer?'\n'+renderer.domElement.width+' × '+renderer.domElement.height+' px · native '+renderer.getPixelRatio().toFixed(2)+'×':'';
+ if(gaussian&&['hybrid','splat','envelope-hybrid','envelope-splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats'+(gaussian.useLod?' (LOD)':' (full)')+nativeSize;
  if(!grass)return 'Preparing terrain…';
  const unit=n=>Math.round(n).toLocaleString('en-US');
- return (avgFPS?avgFPS.toFixed(0)+' fps':'Measuring fps…')+' · '+unit(renderer.info.render.calls)+' draws\n'+unit(renderer.info.render.triangles)+' rendered tris · '+unit(grass.instances)+' '+(params.style==='fine'?'blades':'tufts')+'\n'+(grass.bytes?((grass.bytes/1048576).toFixed(1)+' MiB instance data'):'No grass instance data');
+ return (avgFPS?avgFPS.toFixed(0)+' fps':'Measuring fps…')+' · '+unit(renderer.info.render.calls)+' draws\n'+unit(renderer.info.render.triangles)+' rendered tris · '+unit(grass.instances)+' '+(params.style==='fine'?'blades':'tufts')+'\n'+(grass.bytes?((grass.bytes/1048576).toFixed(1)+' MiB instance data'):'No grass instance data')+nativeSize;
 }
 const median=a=>{if(!a.length)return null;const arr=[...a].sort((a,b)=>a-b);return arr[Math.floor(arr.length/2)]};
 function pollGpu(c){
@@ -563,7 +565,7 @@ async function loadDome(){
 }
 async function init(){
  try{
-  renderer=new THREE.WebGLRenderer({antialias:!gaussianEnabled||new URLSearchParams(location.search).has('capture'),powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:gaussianEnabled&&new URLSearchParams(location.search).has('capture'),stencil:gaussianEnabled});
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:gaussianEnabled?'high-performance':'low-power',alpha:gaussianEnabled&&new URLSearchParams(location.search).has('capture'),stencil:gaussianEnabled});
   gpuGL=renderer.getContext();gpuExt=gpuGL.getExtension('EXT_disjoint_timer_query_webgl2');
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   renderer.setClearColor(0xa6c2c3);stage.append(renderer.domElement);

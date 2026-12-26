@@ -30,3 +30,6 @@ Two implementation candidates:
 
 ## Delivered comparison
 All three envelope-free variants achieved their exact count: 350k/10,000 steps, 800k/20,000, 1.5M/37,000 (hard cutoff at 09:00). The full-scene variants were not run before deadline. The SPZ v2 conversions preserved point counts and SH degree 3; source PLYs remain local. The mobile benchmark opens 350k with baked dome, full density, fixed pixel ratio. Other variants are loaded one at a time; original and baked-dome mesh references remain available. Optional LOD and adaptive quality are disabled initially for an apples-to-apples benchmark. Desktop mobile-sized WebGL checks are not S22 measurements.
+
+## Native quality follow-up
+All rendering modes now use the native display pixel ratio, with MSAA for the hybrid mesh scene, no adaptive downscaling or automatic splat budget reduction, full 3-sigma Gaussian support and extended-precision splat accumulation. The counter reports the actual drawing buffer dimensions. The six modes passed desktop mobile-emulation checks at DPR 3 (1080 × 1728 pixels on a 360 × 576 CSS-pixel viewport); real device FPS needs testing again. This changes rendering, not the trained checkpoints.

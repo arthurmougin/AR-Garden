@@ -17,7 +17,7 @@ export function cameraMatrix(cam){cam.updateMatrixWorld(true);const e=cam.matrix
 export async function createGaussianLab(b){
  const {renderer,scene,camera,controls,params,shared,stage,dome,sky,artwork,mrsha,measureFrameCost}=b;
  const status=$('gaussianStatus'),mode=$('gaussianMode'),budget=$('gaussianBudget'), portal=$('gaussianPortal');
- let spark=null,splat=null,baked=null,cubeTarget=null,selected='original',busy=false,frameMS=16.7,samples=0,lastChange=0,activeBudget=150000,cap=Math.min(devicePixelRatio,1.3);
+ let spark=null,splat=null,baked=null,cubeTarget=null,selected='original',busy=false,activeBudget=150000;
  const originalSky=sky.visible;
  const ivy=[];artwork.root.traverse(m=>{if(m.isMesh&&/^ivy/i.test(m.name))ivy.push(m)});
  const domeMesh=[];dome.traverse(m=>{if(m.isMesh)domeMesh.push(m)});
@@ -140,7 +140,7 @@ export async function createGaussianLab(b){
    sourceCount=0;loadedVariant=null;
    try{
      const mod=await import('@sparkjsdev/spark');
-     if(!spark){const Renderer=mod.SparkRenderer??mod.NewSparkRenderer;spark=new Renderer({renderer,lodSplatCount:activeBudget,enableLod:true,maxStdDev:Math.sqrt(5)});scene.add(spark);spark.visible=false;}
+     if(!spark){const Renderer=mod.SparkRenderer??mod.NewSparkRenderer;spark=new Renderer({renderer,lodSplatCount:activeBudget,enableLod:true,maxStdDev:3,accumExtSplats:true});scene.add(spark);spark.visible=false;}
      useLod=Boolean(lodToggle?.checked);
      const opts={lod:useLod,nonLod:true,extSplats:true,worldModifier:installLighting(mod),onProgress:e=>{
        if(e.total>0){const pct=Math.min(100,Math.round(100*e.loaded/e.total));status.textContent='Loading '+(variant?.label??name)+' — '+pct+'%';if(quickStatus)quickStatus.textContent=status.textContent;}
@@ -199,14 +199,9 @@ export async function createGaussianLab(b){
      for(const o of scene.children)if(![spark,splat,mrsha.root,...(selected.startsWith('envelope-')?[baked]:[])].includes(o)&&!o.isLight)o.visible=false;
      syncLighting(dt);
    }
-   if(captureActive||!$('gaussianAdaptive').checked||busy||dt<=0||dt>.5)return;
-   frameMS=frameMS*.94+dt*1000*.06;samples++;
-   if(samples<80||performance.now()-lastChange<3500)return;
-   if(frameMS>25){if(splat?.visible&&activeBudget>50000)budgetUpdate(Math.max(50000,activeBudget*.8));else if(cap>.65){cap=Math.max(.65,cap-.12);renderer.setPixelRatio(cap);}}
-   else if(frameMS<18){if(splat?.visible&&activeBudget<+budget.value)budgetUpdate(Math.min(+budget.value,activeBudget*1.1));else if(cap<Math.min(devicePixelRatio,1.3)){cap=Math.min(devicePixelRatio,1.3,cap+.07);renderer.setPixelRatio(cap);}}
-   lastChange=performance.now();
+   // Native framebuffer and manual model budget only: no performance-driven resolution changes.
  }
- $('gaussianMeasure').onclick=async()=>{const out=$('gaussianMetrics'),previous=selected,adapt=$('gaussianAdaptive').checked;try{$('gaussianAdaptive').checked=false;const rows=[];for(const m of ['original','baked',...(splat?['splat','hybrid',...(envelopeFree?['envelope-splat','envelope-hybrid']:[])]:[])]){await choose(m);await new Promise(r=>setTimeout(r,700));const q=await measureFrameCost(2500);rows.push(m+': '+q.fps.toFixed(1)+' fps | GPU '+(q.gpuMs?.toFixed(2)??'n/a')+' ms | '+q.calls+' calls');out.textContent=rows.join('\n');}}catch(e){out.textContent=e.message;}finally{await choose(previous);$('gaussianAdaptive').checked=adapt;}};
+ $('gaussianMeasure').onclick=async()=>{const out=$('gaussianMetrics'),previous=selected;try{const rows=[];for(const m of ['original','baked',...(splat?['splat','hybrid',...(envelopeFree?['envelope-splat','envelope-hybrid']:[])]:[])]){await choose(m);await new Promise(r=>setTimeout(r,700));const q=await measureFrameCost(2500);rows.push(m+': '+q.fps.toFixed(1)+' fps | GPU '+(q.gpuMs?.toFixed(2)??'n/a')+' ms | '+q.calls+' calls');out.textContent=rows.join('\n');}}catch(e){out.textContent=e.message;}finally{await choose(previous);}};
  // Deterministic capture only on this separate page, with calibrated, off-axis aperture cameras.
  async function beginCapture({excludeEnvelope=false}={}){
    await choose('original');captureActive=true;params.pause=true;mrsha.setPlaying(false);mrsha.root.visible=false;spill.intensity=0;shared.uMrshaLightIntensity.value=0;shared.uTime.value=0;shared.uWind.value=0;maskMaterials(false);renderer.autoClear=true;
@@ -248,7 +243,7 @@ export async function createGaussianLab(b){
    }
    return ['ply','format ascii 1.0','element vertex '+rows.length,'property float x','property float y','property float z','property uchar red','property uchar green','property uchar blue','end_header',...rows].join('\n')+'\n';
  }
- window.gaussianGarden={ready:true,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return sourceCount},get loadedVariant(){return loadedVariant?.id??null},get useLod(){return useLod},loadVariant,get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
+ window.gaussianGarden={ready:true,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return sourceCount},get loadedVariant(){return loadedVariant?.id??null},get useLod(){return useLod},get resolution(){return {width:renderer.domElement.width,height:renderer.domElement.height,cssWidth:renderer.domElement.clientWidth,cssHeight:renderer.domElement.clientHeight,pixelRatio:renderer.getPixelRatio(),devicePixelRatio:window.devicePixelRatio,antialias:renderer.getContext().getContextAttributes().antialias,maxStdDev:spark?.maxStdDev??null,accumExtSplats:spark?.accumExtSplats??null}},loadVariant,get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
  const config=new URLSearchParams(location.search);
  $('hybridReplay').onclick=()=>{if(selected==='splat')choose('hybrid');else if(selected==='envelope-splat')choose('envelope-hybrid');$('mrshaVisible').checked=true;mrsha.root.visible=true;mrsha.restart();mrsha.setPlaying(true);};
  if(!config.has('capture')){
