@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" href="data:,"><title>Gaussian Garden Lab — Garden of Sanctuary</title>
-  <script type="module" crossorigin src="./assets/gaussian-lab-D5Gg8X4M.js"></script>
+<link rel="icon" href="data:,"><title>Gaussian Garden Lab — Garden of Sanctuary</title>
+  <script type="module" crossorigin src="./assets/gaussian-lab-DR6Gyhh3.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/gaussian-lab-p6C6dX6v.css">
 </head>
 <body class="gaussian-preview">
@@ -11,7 +11,7 @@
 <main>
 <section class="viewport" id="viewport">
   <div id="stage"></div>
-  <div class="viewbar"><label class="gaussian-choice">Compare <select id="gaussianQuick" disabled><option value="original">Original meshes</option><option value="baked">Baked dome + meshes</option></select></label><div id="gaussianQuickStatus" role="status">Preparing comparison…</div><button id="gaussianQuickMrsha">Mrsha: on</button><label>View <select id="view"><option value="first-person" selected>Doorway - first person</option><option value="entrance">Entrance · wide</option><option value="portal">Through the door</option><option value="mrsha">Mrsha - fixed sequence view</option><option value="meadow">Meadow</option><option value="hill">Memorial hill</option><option value="flower">Flowers · close-up</option><option value="acacia">Acacia · close-up</option><option value="ivy">Climbing ivy</option><option value="dry">Savanna</option><option value="shore">Pond bank</option><option value="jungle">Jungle</option><option value="mushroom">Mushroom forest</option><option value="ring">Fairy ring</option><option value="shaft">Sunlight shaft</option><option value="ceiling">Roof opening</option><option value="aerial">Overhead (cutaway)</option></select></label><button id="reset">Reset camera</button><button id="full">Fullscreen</button><button id="hybridReplay">Replay Mrsha</button></div>
+  <div class="viewbar"><label class="gaussian-choice">Compare <select id="gaussianQuick" disabled><option value="original">Original meshes</option><option value="baked">Baked dome + meshes</option></select></label><div id="gaussianQuickStatus" role="status">Preparing comparison…</div><button id="gaussianQuickMrsha">Mrsha: on</button><button id="gaussianQuickLight" aria-pressed="true" title="Toggle Mrsha’s local illumination">Light: on</button><label>View <select id="view"><option value="first-person" selected>Doorway - first person</option><option value="entrance">Entrance · wide</option><option value="portal">Through the door</option><option value="mrsha">Mrsha - fixed sequence view</option><option value="meadow">Meadow</option><option value="hill">Memorial hill</option><option value="flower">Flowers · close-up</option><option value="acacia">Acacia · close-up</option><option value="ivy">Climbing ivy</option><option value="dry">Savanna</option><option value="shore">Pond bank</option><option value="jungle">Jungle</option><option value="mushroom">Mushroom forest</option><option value="ring">Fairy ring</option><option value="shaft">Sunlight shaft</option><option value="ceiling">Roof opening</option><option value="aerial">Overhead (cutaway)</option></select></label><button id="reset">Reset camera</button><button id="full">Fullscreen</button><button id="hybridReplay">Replay Mrsha</button></div>
   <div class="metrics" id="metrics">Preparing terrain…</div>
   <div id="portalControls" hidden><label>Sideways <input id="lateral" type="range" min="-.9" max=".9" step=".01" value="0"></label><label>Eye height <input id="eye" type="range" min=".65" max="1.95" step=".01" value="1.6"></label></div>
   <div class="hint" id="hint">Drag to orbit · scroll to zoom</div>
@@ -79,5 +79,5 @@
   <div class="section mapSection"><h2>Biome map</h2><canvas id="map" width="220" height="220" aria-label="Biome map of the real garden"></canvas><div class="legend"><span><i style="background:#91a951"></i> Meadow</span><span><i style="background:#c9aa63"></i> Savanna</span><span><i style="background:#3e7456"></i> Jungle</span><span><i style="background:#667e56"></i> Shade</span><span><i style="background:#9dac83"></i> Hill</span><span><i style="background:#648a9e"></i> Pond</span></div></div>
   <div class="section notes"><h2>Field notes</h2><p id="method"></p><p>Chapters <a href="https://wanderinginn.com/2020/02/12/7-06/" target="_blank" rel="noopener">7.06</a> & <a href="https://wanderinginn.com/2020/02/16/7-07/" target="_blank" rel="noopener">7.07</a>. Light enters through the original circular opening. Mist follows the perimeter and avoids the mushroom forest.</p><button id="benchmark">Benchmark every style</button><div id="benchResults" aria-live="polite"></div></div>
 </aside>
-</main>
+</main>
 </body></html>
