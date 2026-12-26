@@ -34,5 +34,27 @@
     "bytes": 38078587,
     "envelope": true,
     "file": "no-envelope-1500k.spz"
+  },
+  {
+    "id": "opt-350k-to-90k",
+    "label": "90k optimized from 350k",
+    "count": 90000,
+    "sourceCount": 350000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "bytes": 1611041,
+    "file": "opt-350k-to-90k.spz"
+  },
+  {
+    "id": "opt-350k-to-180k",
+    "label": "180k optimized from 350k",
+    "count": 180000,
+    "sourceCount": 350000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "bytes": 3318247,
+    "file": "opt-350k-to-180k.spz"
   }
 ]
