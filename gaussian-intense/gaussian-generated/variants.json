@@ -67,5 +67,16 @@
     "optimized": true,
     "bytes": 2364824,
     "file": "opt-800k-to-120k.spz"
+  },
+  {
+    "id": "opt-800k-to-260k",
+    "label": "260k optimized from 800k",
+    "count": 260000,
+    "sourceCount": 800000,
+    "steps": 20000,
+    "envelope": true,
+    "optimized": true,
+    "bytes": 5276201,
+    "file": "opt-800k-to-260k.spz"
   }
 ]
