@@ -2,7 +2,7 @@
 from pathlib import Path
 import shutil,subprocess,os
 root=Path.cwd();work=root/'.gaussian-work';stage=work/'stage-experience-157';dest=work/'build-experience-157'
-stage.mkdir(exist_ok=True)
+stage.mkdir(parents=True,exist_ok=True)
 shutil.copytree(root/'src',stage/'src',dirs_exist_ok=True);shutil.copy2(root/'index.html',stage/'index.html')
 for rel in ['assets/models/door/door-open-animated.glb','assets/models/door/door-open-animated-ktx2.glb','assets/experience.json','basis/basis_transcoder.js','basis/basis_transcoder.wasm']:
  p=stage/'public'/rel;p.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(root/'public'/rel,p)
