@@ -92,7 +92,7 @@
   },
   {
     "id": "quality-v2-180k",
-    "label": "180k revised flowers + alpha (new candidate)",
+    "label": "180k revised flowers + alpha",
     "count": 180000,
     "sourceCount": 350000,
     "steps": 10000,
@@ -104,7 +104,7 @@
   },
   {
     "id": "quality-v2-260k",
-    "label": "260k revised flowers + alpha (new candidate)",
+    "label": "260k revised flowers + alpha",
     "count": 260000,
     "sourceCount": 350000,
     "steps": 10000,
@@ -113,5 +113,56 @@
     "qualityRevision": 2,
     "bytes": 4951440,
     "file": "quality-v2-260k.spz"
+  },
+  {
+    "id": "quality-v2-350k",
+    "label": "350k revised flowers + alpha",
+    "count": 350000,
+    "sourceCount": 350000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": false,
+    "qualityRevision": 2,
+    "bytes": 6830776,
+    "file": "quality-v2-350k.spz"
+  },
+  {
+    "id": "quality-v2-125k-budget-42",
+    "label": "125k revised \u2014 visibility optimized (42% footprint target)",
+    "count": 125215,
+    "sourceCount": 260000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 2,
+    "bytes": 2564800,
+    "file": "quality-v2-125k-budget-42.spz",
+    "recommended": "fast"
+  },
+  {
+    "id": "quality-v2-138k-budget-50",
+    "label": "138k revised \u2014 visibility optimized (50% footprint target)",
+    "count": 138559,
+    "sourceCount": 260000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 2,
+    "bytes": 2811463,
+    "file": "quality-v2-138k-budget-50.spz",
+    "recommended": "low"
+  },
+  {
+    "id": "quality-v2-154k-budget-60",
+    "label": "154k revised \u2014 visibility optimized (60% footprint target)",
+    "count": 154356,
+    "sourceCount": 260000,
+    "steps": 10000,
+    "envelope": true,
+    "optimized": true,
+    "qualityRevision": 2,
+    "bytes": 3102209,
+    "file": "quality-v2-154k-budget-60.spz",
+    "recommended": "detail"
   }
 ]
