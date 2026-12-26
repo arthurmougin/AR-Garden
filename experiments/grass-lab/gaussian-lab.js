@@ -25,7 +25,7 @@ export async function createGaussianLab(b){
  const base=new Map();const save=o=>{if(o&&!base.has(o))base.set(o,o.visible)};
  const refresh=()=>{scene.children.forEach(save);ivy.forEach(save);};
  refresh();
- let captureActive=false,envelopeFree=false;
+ let captureActive=false,envelopeFree=false,loadedVariant=null,useLod=false,sourceCount=0;let variants=[];const quick=$('gaussianQuick'),quickStatus=$('gaussianQuickStatus'),lodToggle=$('gaussianLod');
  // Six authored lighting states, using the existing local-light controls.
  // Crossfade the contributions rather than moving the light through distant terrain.
  const posePower=[.86,1.0,1.12,1.0,.90,1.15], fadeSeconds=.20;
@@ -127,25 +127,57 @@ export async function createGaussianLab(b){
       for(const o of scene.children)if(![spark,splat,mrsha.root].includes(o)&&!(o.isLight))o.visible=false;
       spark.visible=true;splat.visible=true;if(next.startsWith('envelope-'))baked.visible=true;mrsha.root.visible=['hybrid','envelope-hybrid'].includes(next)&&$('mrshaVisible').checked;
     }
-    selected=next;lastPose=-1;syncLighting(0);mode.value=selected;status.textContent=next==='baked'?'Runtime baked envelope; same remaining geometry.':next==='envelope-hybrid'?'Trained garden only + baked dome/ivy + authored Mrsha and local light.':next==='envelope-splat'?'Trained garden only + baked dome/ivy; no Mrsha.':next==='hybrid'?'One trained garden + authored Mrsha meshes + local animated splat lighting.':next==='splat'?'Trained static scene.':'Original reference';
-   }catch(e){restore();selected='original';mode.value=selected;status.textContent=e.message;}finally{busy=false;maskMaterials(portal.checked);}
+    selected=next;lastPose=-1;syncLighting(0);mode.value=selected;if(quick)quick.value=['original','baked'].includes(next)?next:loadedVariant?.id??'';status.textContent=next==='baked'?'Runtime baked envelope; same remaining geometry.':next==='envelope-hybrid'?'Trained garden only + baked dome/ivy + authored Mrsha and local light.':next==='envelope-splat'?'Trained garden only + baked dome/ivy; no Mrsha.':next==='hybrid'?'One trained garden + authored Mrsha meshes + local animated splat lighting.':next==='splat'?'Trained static scene.':'Original reference';
+   }catch(e){restore();selected='original';mode.value=selected;status.textContent=e.message;}finally{busy=false;maskMaterials(portal.checked);if(quickStatus)quickStatus.textContent=status.textContent;}
  }
  mode.onchange=()=>choose(mode.value);
- async function loadSplat(url,bytes,name,withoutEnvelope=false){
-   if(busy)return;busy=true;status.textContent='Loading splat…';
+ async function loadSplat(url,bytes,name,withoutEnvelope=false,variant=null){
+   if(busy)return false;busy=true;status.textContent='Loading '+(variant?.label??name??'splat')+'…';
+   if(quick){quick.disabled=true;lodToggle.disabled=true;quickStatus.textContent=status.textContent;}
+   // Release the previous checkpoint before decoding a larger one on mobile.
+   restore();selected='original';mode.value=selected;
+   if(splat){base.delete(splat);scene.remove(splat);splat.dispose?.();splat=null;}
+   sourceCount=0;loadedVariant=null;
    try{
      const mod=await import('@sparkjsdev/spark');
      if(!spark){const Renderer=mod.SparkRenderer??mod.NewSparkRenderer;spark=new Renderer({renderer,lodSplatCount:activeBudget,enableLod:true,maxStdDev:Math.sqrt(5)});scene.add(spark);spark.visible=false;}
-     const opts={lod:withoutEnvelope,nonLod:true,extSplats:true,worldModifier:installLighting(mod)};if(url)opts.url=url;else{opts.fileBytes=bytes;opts.fileName=name;const ext=name.split('.').at(-1).toUpperCase();if(mod.SplatFileType?.[ext])opts.fileType=mod.SplatFileType[ext];}
-     const candidate=new mod.SplatMesh(opts);await candidate.initialized;if(!candidate.numSplats)throw Error('Empty trained scene');
-     if(splat){scene.remove(splat);splat.dispose?.();}splat=candidate;scene.add(splat);
+     useLod=Boolean(lodToggle?.checked);
+     const opts={lod:useLod,nonLod:true,extSplats:true,worldModifier:installLighting(mod),onProgress:e=>{
+       if(e.total>0){const pct=Math.min(100,Math.round(100*e.loaded/e.total));status.textContent='Loading '+(variant?.label??name)+' — '+pct+'%';if(quickStatus)quickStatus.textContent=status.textContent;}
+     }};if(url)opts.url=url;else{opts.fileBytes=bytes;opts.fileName=name;const ext=name.split('.').at(-1).toUpperCase();if(mod.SplatFileType?.[ext])opts.fileType=mod.SplatFileType[ext];}
+     const candidate=new mod.SplatMesh(opts);await candidate.initialized;
+     const count=candidate.numSplats||candidate.extSplats?.lodSplats?.getNumSplats?.()||0;
+     if(!count||(variant&&!useLod&&count!==variant.count)){candidate.dispose?.();throw Error('Unexpected splat count: '+count);}
+     splat=candidate;scene.add(splat);sourceCount=variant?.count??count;loadedVariant=variant;
      splat.visible=false;envelopeFree=withoutEnvelope;status.textContent='Splat loaded: '+(name||url);
-   }catch(e){status.textContent='Load failed: '+e.message;console.error(e);return;}finally{busy=false;}
-   await choose(withoutEnvelope?'envelope-hybrid':'hybrid');
+   }catch(e){status.textContent='Load failed: '+e.message;console.error(e);if(quick){quick.value='original';quickStatus.textContent=status.textContent;}return false;}finally{busy=false;if(quick){quick.disabled=false;lodToggle.disabled=false;}}
+   await choose(withoutEnvelope?'envelope-hybrid':'hybrid');return true;
  }
  $('gaussianFile').onchange=async e=>{const f=e.target.files[0];if(f)await loadSplat(null,new Uint8Array(await f.arrayBuffer()),f.name,$('gaussianWithoutEnvelope').checked)};
- $('gaussianAutoLoad').onclick=()=>{ $('gaussianWithoutEnvelope').checked=false;return loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply'); };
+ $('gaussianAutoLoad').onclick=()=>{ $('gaussianWithoutEnvelope').checked=false;const v=variants.find(v=>v.id==='full-70k');return v?loadVariant(v.id):loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply'); };
  $('gaussianEnvelopeLoad').onclick=()=>{ $('gaussianWithoutEnvelope').checked=true;return loadSplat(new URL('./gaussian-generated/no-envelope-latest.ply',document.baseURI).href,null,'no-envelope-latest.ply',true); };
+ async function loadVariant(id){
+   if(['original','baked'].includes(id)){await choose(id);return true;}
+   const v=variants.find(x=>x.id===id);if(!v)return false;
+   $('gaussianWithoutEnvelope').checked=v.envelope;
+   if(loadedVariant?.id===id&&splat&&useLod===Boolean(lodToggle?.checked)){await choose(v.envelope?'envelope-hybrid':'hybrid');return true;}
+   return loadSplat(new URL('./gaussian-generated/'+v.file,document.baseURI).href,null,v.file,v.envelope,v);
+ }
+ async function loadCatalogue(){
+   if(!quick)return;
+   try{
+     const res=await fetch(new URL('./gaussian-generated/variants.json',document.baseURI));if(!res.ok)throw Error('No mobile checkpoint catalogue');
+     variants=await res.json();
+     for(const v of variants){const o=document.createElement('option');o.value=v.id;o.textContent=(v.count>=1000000?(v.count/1000000).toFixed(1)+'M':Math.round(v.count/1000)+'k')+(v.envelope?' + baked dome':' full scene')+' ('+(v.bytes/1e6).toFixed(1)+' MB)';quick.append(o);}
+   }catch(e){quickStatus.textContent='Local checkpoint only';}
+   quick.disabled=false;lodToggle.disabled=false;
+   quick.onchange=()=>loadVariant(quick.value);
+   lodToggle.onchange=()=>{if(loadedVariant)loadVariant(loadedVariant.id);};
+   $('gaussianQuickMrsha').onclick=()=>{
+     $('mrshaVisible').checked=!$('mrshaVisible').checked;mrsha.root.visible=$('mrshaVisible').checked;
+     $('gaussianQuickMrsha').textContent=$('mrshaVisible').checked?'Mrsha: on':'Mrsha: off';
+   };
+ }
  function budgetUpdate(n){activeBudget=Math.round(n);if(spark)spark.lodSplatCount=activeBudget;$('gaussianBudgetOut').textContent=Math.round(activeBudget/1000)+'k active target';}
  budget.oninput=()=>budgetUpdate(+budget.value);budgetUpdate(+budget.value);
  // Local illumination uses authored scene meshes, never recolors the distant splat.
@@ -216,15 +248,19 @@ export async function createGaussianLab(b){
    }
    return ['ply','format ascii 1.0','element vertex '+rows.length,'property float x','property float y','property float z','property uchar red','property uchar green','property uchar blue','end_header',...rows].join('\n')+'\n';
  }
- window.gaussianGarden={ready:true,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return splat?.numSplats??0},get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
+ window.gaussianGarden={ready:true,beginCapture,grab,seedPLY,choose,measure:measureFrameCost,get selected(){return selected},get ivyCount(){return ivy.length},get splats(){return sourceCount},get loadedVariant(){return loadedVariant?.id??null},get useLod(){return useLod},loadVariant,get generatorError(){return splat?.generatorError?.message??null},get light(){return light?{from:light.from.value.toArray(),to:light.to.value.toArray(),a:light.intensityA.value,b:light.intensityB.value,radius:light.radius.value,mix}:null}};
  const config=new URLSearchParams(location.search);
  $('hybridReplay').onclick=()=>{if(selected==='splat')choose('hybrid');else if(selected==='envelope-splat')choose('envelope-hybrid');$('mrshaVisible').checked=true;mrsha.root.visible=true;mrsha.restart();mrsha.setPlaying(true);};
  if(!config.has('capture')){
    mrsha.setVariant('finale');mrsha.restart();mrsha.setPlaying(true);
    // Defer actual load until the original lab initialization (including grass) is done.
-   if(!config.has('original'))setTimeout(async()=>{
-     await loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply');
-     if(selected==='hybrid'){mrsha.restart();mrsha.setPlaying(true);}
+   setTimeout(async()=>{
+     await loadCatalogue();
+     if(config.has('original'))return;
+     const id=config.get('variant')||'no-envelope-350k';
+     if(variants.some(v=>v.id===id))await loadVariant(id);
+     else await loadSplat(new URL('./gaussian-generated/latest.ply',document.baseURI).href,null,'latest.ply');
+     if(['hybrid','envelope-hybrid'].includes(selected)){mrsha.restart();mrsha.setPlaying(true);}
    },100);
  }
  return {render,beforeFrame,get loop(){return $('gaussianLoop').checked&&!captureActive;}};

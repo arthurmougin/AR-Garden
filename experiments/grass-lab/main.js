@@ -264,7 +264,7 @@ async function setGrass(style=params.style){
 }
 function metricText(){
  const gaussian=window.gaussianGarden;
- if(gaussian&&['hybrid','splat','envelope-hybrid','envelope-splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats';
+ if(gaussian&&['hybrid','splat','envelope-hybrid','envelope-splat'].includes(gaussian.selected))return Math.round(avgFPS)+' fps | '+gaussian.splats.toLocaleString()+' splats'+(gaussian.useLod?' (LOD)':' (full)');
  if(!grass)return 'Preparing terrain…';
  const unit=n=>Math.round(n).toLocaleString('en-US');
  return (avgFPS?avgFPS.toFixed(0)+' fps':'Measuring fps…')+' · '+unit(renderer.info.render.calls)+' draws\n'+unit(renderer.info.render.triangles)+' rendered tris · '+unit(grass.instances)+' '+(params.style==='fine'?'blades':'tufts')+'\n'+(grass.bytes?((grass.bytes/1048576).toFixed(1)+' MiB instance data'):'No grass instance data');
