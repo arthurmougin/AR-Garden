@@ -89,9 +89,9 @@
   ],
   "terrainTriangles": 11038,
   "domeTriangles": 14208,
-  "objectTriangles": 2946,
-  "cards": 1473,
-  "fittedCards": 399,
+  "objectTriangles": 2944,
+  "cards": 1472,
+  "fittedCards": 398,
   "objectDepthRange": [
     42.65279147713447,
     117.88674211943356
@@ -100,7 +100,7 @@
     5120,
     5120
   ],
-  "foundationBytes": 2638917,
+  "foundationBytes": 2629866,
   "appearanceUV": [
     0.21640625,
     0.403125,
@@ -111,5 +111,5 @@
     2988,
     672
   ],
-  "appearanceBytes": 339242
+  "appearanceBytes": 341061
 }
