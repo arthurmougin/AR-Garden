@@ -1,0 +1,54 @@
+name: Build and publish high quality portal rendering lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/portal-25d-hq-mobile]
+    paths:
+      - "experiments/portal-25d/**"
+      - "public/assets/portal-25d/**"
+      - "public/assets/gaussian-experience/**"
+      - "public/basis/**"
+      - "tools/build-portal-25d.py"
+      - "package*.json"
+      - ".github/workflows/publish-portal-hq.yml"
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: garden-portal-25d-hq
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: python tools/build-portal-25d.py
+      - name: Publish only portal-25d-hq to existing gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages
+          target="$RUNNER_TEMP/portal-pages"
+          git worktree add --detach "$target" origin/gh-pages
+          mkdir -p "$target/portal-25d-hq"
+          cp -a .gaussian-work/build-portal-25d/. "$target/portal-25d-hq/"
+          git -C "$target" add -- portal-25d-hq
+          if git -C "$target" diff --cached --quiet; then
+            echo "Preview already current."
+            exit 0
+          fi
+          git -C "$target" commit -m "Publish Portal HQ R&D lab from ${GITHUB_SHA:0:8}"
+          git -C "$target" push origin HEAD:gh-pages
+          # A branch push by GITHUB_TOKEN does not itself trigger the Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
