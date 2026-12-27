@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';import {spawn} from 'node:child_process';
-const root=process.cwd(),out=path.join(root,'.gaussian-work','portal-review'),build=path.join(root,'.gaussian-work','build-portal-25d'),port=5218;
+const root=process.cwd(),out=path.join(root,'.gaussian-work','portal-hq-review'),build=path.join(root,'.gaussian-work','build-portal-25d'),port=5222;
 await fs.mkdir(out,{recursive:true});
 const server=spawn('python',['-m','http.server',String(port),'--bind','127.0.0.1'],{cwd:build,stdio:'ignore',windowsHide:true});
 let browser;
@@ -22,6 +22,13 @@ try{
    const info=await p.evaluate(()=>({mode:portalLab.mode,fps:portalLab.fps,calls:portalLab.calls,triangles:portalLab.triangles,res:[portalLab.renderer.domElement.width,portalLab.renderer.domElement.height]}));
    report.push(info);console.log('MODE',JSON.stringify(info));
    await p.screenshot({path:path.join(out,m+'.png')});
+   if(!['door','empty'].includes(m)){
+     await p.locator('#distance').fill('.7');
+     await p.waitForTimeout(500);
+     await p.screenshot({path:path.join(out,m+'-close.png')});
+     await p.locator('#distance').fill('2.15');
+     await p.waitForTimeout(200);
+   }
  }
  await p.locator('#mode').selectOption('depth');await p.waitForFunction(()=>portalLab.gardenReady);
  await p.locator('#distance').fill('.85');await p.waitForTimeout(1000);await p.screenshot({path:path.join(out,'close.png')});

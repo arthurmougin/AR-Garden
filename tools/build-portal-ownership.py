@@ -2,7 +2,8 @@
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageFilter
-import json,struct,math
+import json,struct,math,sys
+hq="--hq" in sys.argv
 root=Path('public/assets/portal-25d');work=Path('.gaussian-work/portal-depth')
 meta=json.loads((work/'depth.json').read_text());n=meta['n'];anchor=np.array(meta['anchor'],np.float32)
 N=2048
@@ -21,18 +22,35 @@ for i,(forward,right,up) in enumerate(faces):
 depth=np.clip(depth,.04,140)
 std=[0,2,4,8,12,32,141];layers=[]
 directions=np.stack([dx,dy,dz],axis=-1)
+# The real terrain provides a continuous projection of the path, grass and low
+# flowers. Keep these out of the approximate depth shell / cardboard masks.
+if hq:
+ raw=Path('.gaussian-work/portal-hq/occlusion.bin').read_bytes()
+ nv,ni=struct.unpack_from('<II',raw)
+ ground=np.frombuffer(raw,dtype='<f4',count=nv*3,offset=8).reshape(-1,3)
+ step=118.4/math.ceil(118.4/1.2);size=math.ceil(118.4/1.2)+1
+ h=np.full((size,size),np.nan,dtype=np.float32)
+ ix=np.rint((ground[:,0]+59.2)/step).astype(int);iz=np.rint((ground[:,2]+59.2)/step).astype(int)
+ h[ix,iz]=ground[:,1]
+ px=anchor[0]+depth*dx;pz=anchor[2]+depth*dz;py=anchor[1]+depth*dy
+ ix=np.clip(np.rint((px+59.2)/step).astype(np.int32),0,size-1);iz=np.clip(np.rint((pz+59.2)/step).astype(np.int32),0,size-1)
+ gy=h[ix,iz]
+ terrain=(np.isfinite(gy)&(np.abs(px)<=59.2)&(np.abs(pz)<=59.2)&(py<=gy+.75))
+ print('ground pixels excluded from distant card/shell ownership',round(float(terrain.mean())*100,1),flush=True)
+else:terrain=np.zeros_like(dx,dtype=bool)
 def rays(x,y):
  lon=(x/N-.5)*math.pi;lat=(.5-y/N)*math.pi;return np.array([math.cos(lat)*math.cos(lon),math.sin(lat),math.cos(lat)*math.sin(lon)],np.float32)
 def write_geometry(name,positions,indices):
  pos=np.asarray(positions,dtype='<f4').reshape(-1,3);idx=np.asarray(indices,dtype='<u4')
  (root/name).write_bytes(struct.pack('<II',len(pos),len(idx))+pos.tobytes()+idx.tobytes());return len(idx)//3
 for i,(lo,hi) in enumerate(zip(std,std[1:])):
- owner=(depth>=lo)&(depth<hi)
+ if hq and lo<12:continue
+ owner=(depth>=lo)&(depth<hi)&~terrain
  radial=depth[owner];radius=float(np.median(radial)) if radial.size else (lo+hi)/2
  # One-pixel overlap reduces cracks at the angular borders of the masks.
  mask=Image.fromarray(np.uint8(owner)*255).filter(ImageFilter.MaxFilter(3))
- mask.save(root/f'ownership-{i}.png')
- layer={'near':lo,'far':hi,'radius':radius,'file':f'shell-{i}.ktx2','maskFile':f'ownership-{i}.ktx2','coverage':float(owner.mean())}
+ mask.save(root/f'ownership-{"hq-" if hq else ""}{i}.png')
+ layer={'near':lo,'far':hi,'radius':radius,'file':f'shell-{i}.ktx2','maskFile':f'ownership-{"hq-" if hq else ""}{i}.ktx2','coverage':float(owner.mean())}
  if hi>12:
   pos=[];idx=[];stats=[0,0]
   def tile(x0,y0,x1,y1):
@@ -65,9 +83,9 @@ for i,(lo,hi) in enumerate(zip(std,std[1:])):
    idx.extend([k,k+1,k+2,k,k+2,k+3])
   for x in range(0,N,256):
    for y in range(0,N,256):tile(x,y,x+256,y+256)
-  name=f'cards-{i}.bin';layer['cardFile']=name;layer['cardTriangles']=write_geometry(name,pos,idx);layer['fitCards']=stats[0];layer['fallbackCards']=stats[1]
+  name=f'cards-{"hq-" if hq else ""}{i}.bin';layer['cardFile']=name;layer['cardTriangles']=write_geometry(name,pos,idx);layer['fitCards']=stats[0];layer['fallbackCards']=stats[1]
  layers.append(layer)
  print('OWNERSHIP',i,'radius',round(radius,2),'coverage',round(owner.mean()*100,1),'cards',layer.get('cardTriangles',0),flush=True)
-d=json.loads((root/'extras.json').read_text());d['layers']=layers;d['ownershipResolution']=N;d['terrainTriangles']=meta['terrainTriangles'];(root/'extras.json').write_text(json.dumps(d,indent=2))
+d=json.loads((root/'extras.json').read_text());d['layers']=layers;d['ownershipResolution']=N;d['terrainTriangles']=meta['terrainTriangles'];(root/('extras-hq.json' if hq else 'extras.json')).write_text(json.dumps(d,indent=2))
 print('CARD CLOUDS READY',flush=True)
 

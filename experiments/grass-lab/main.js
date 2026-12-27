@@ -17,6 +17,7 @@ import {approvedPreset} from './approved-preset.js';
 const $=id=>document.getElementById(id);
 const stage=$('stage'), status=$('status'), loading=$('loading'), metrics=$('metrics');
 const params={...approvedPreset.settings};
+const hqBake=new URLSearchParams(location.search).has("hq-bake");if(hqBake)params.quality="high";
 const shared={uTime:{value:0},uWind:{value:params.wind},uFog:{value:params.fogAmount},...lightingUniforms};
 const raw={value:0};
 try{
@@ -132,7 +133,7 @@ async function rebuildSun(){
  if(!surface)return;
  status.textContent='Baking light through the roof opening…';
  const previous=lightfield;
- lightfield=bakeSunVisibility(renderer,meshes,1536,artwork?.root.visible?artwork.root:null);
+ lightfield=bakeSunVisibility(renderer,meshes,hqBake?3072:1536,artwork?.root.visible?artwork.root:null);
  surface.sunVisibility=lightfield.sample;
  previous?.target.dispose();
  sunPending=false;await setGrass();
@@ -654,7 +655,7 @@ async function init(){
   // Flowers are a separate layer so the comparison never toggles the other painted assets.
   scene.add(artwork.flowerRoot);assetInventory=inventory();setFlowerMode(params.flowerMode);
   mushroomField=bakeMushroomLights(artwork.glowLights);updateMushroomLight();
-  meshes.flowers=null;lightfield=bakeSunVisibility(renderer,meshes,1536,artwork?.root.visible?artwork.root:null);surface.sunVisibility=lightfield.sample;
+  meshes.flowers=null;lightfield=bakeSunVisibility(renderer,meshes,hqBake?3072:1536,artwork?.root.visible?artwork.root:null);surface.sunVisibility=lightfield.sample;
   const strands=makeFungus(surface); const parts=strands.children.map(m=>m.geometry);
   if(parts.length){
     fungus=new THREE.Mesh(mergeGeometries(parts),strands.children[0].material);

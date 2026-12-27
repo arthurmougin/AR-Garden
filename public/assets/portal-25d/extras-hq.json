@@ -1,0 +1,49 @@
+{
+  "layers": [
+    {
+      "near": 12,
+      "far": 32,
+      "radius": 19.727108001708984,
+      "file": "shell-4.ktx2",
+      "maskFile": "ownership-hq-4.ktx2",
+      "coverage": 0.1103067398071289,
+      "cardFile": "cards-hq-4.bin",
+      "cardTriangles": 314,
+      "fitCards": 29,
+      "fallbackCards": 128
+    },
+    {
+      "near": 32,
+      "far": 141,
+      "radius": 68.89366149902344,
+      "file": "shell-5.ktx2",
+      "maskFile": "ownership-hq-5.ktx2",
+      "coverage": 0.2993471622467041,
+      "cardFile": "cards-hq-5.bin",
+      "cardTriangles": 490,
+      "fitCards": 192,
+      "fallbackCards": 53
+    }
+  ],
+  "views": [
+    {
+      "file": "view-left-hq.ktx2",
+      "anchor": [
+        -59.25,
+        -0.15919204489617567,
+        -0.65
+      ]
+    },
+    {
+      "file": "view-right-hq.ktx2",
+      "anchor": [
+        -59.25,
+        -0.15919204489617567,
+        0.65
+      ]
+    }
+  ],
+  "ownershipResolution": 2048,
+  "terrainTriangles": 15234,
+  "nearTerrainTriangles": 7536
+}

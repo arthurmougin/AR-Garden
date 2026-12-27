@@ -9,12 +9,18 @@
     -1.8091920448961756,
     0
   ],
-  "resolution": 4096,
+  "resolution": 5120,
   "depthSize": 64,
   "cutoffs": [
     12,
     32
   ],
   "nearTriangles": 17610,
-  "middleTriangles": 3347
+  "middleTriangles": 3347,
+  "captureQuality": "high",
+  "captureMSAA": 4,
+  "sideResolution": 4096,
+  "shadowMapResolution": 3072,
+  "groundCaptureResolution": 2048,
+  "sourceGrassInstances": 456960
 }

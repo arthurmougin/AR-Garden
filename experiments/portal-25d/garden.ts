@@ -18,30 +18,31 @@ export async function makeGarden(loader:KTX2Loader){
  const uniforms={time:{value:0},wind:{value:1},eye:{value:new THREE.Vector3()},lightA:{value:new THREE.Vector3(10000,0,0)},lightB:{value:new THREE.Vector3(10000,0,0)},powerA:{value:0},powerB:{value:0},doorPower:{value:0}};
  const textures=new Map<string,Promise<THREE.Texture>>();
  const tex=(name:string)=>{if(!textures.has(name))textures.set(name,loader.loadAsync(asset(name)).then(t=>{t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return t;}));return textures.get(name)!;};
- const [full,mask]=await Promise.all([tex('full.ktx2'),tex('grassMask.ktx2')]);
+ const [full,mask,groundMap]=await Promise.all([tex('full-hq.ktx2'),tex('grassMask.ktx2'),tex('ground-hq.ktx2')]);
  const materials:THREE.ShaderMaterial[]=[];
  const vs='varying vec3 vSource;void main(){vSource=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
- function material(texture:THREE.Texture,options:{alpha?:boolean;ownership?:THREE.Texture;motion?:boolean;nearLight?:boolean;multiview?:{left:THREE.Texture;right:THREE.Texture;leftAnchor:THREE.Vector3;rightAnchor:THREE.Vector3}}={}){
-   const {alpha=false,motion=false,nearLight=false,multiview,ownership}=options;
-   const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:true,depthTest:true,toneMapped:false,
+ function material(texture:THREE.Texture,options:{ground?:boolean;approximate?:boolean;alpha?:boolean;ownership?:THREE.Texture;motion?:boolean;nearLight?:boolean;multiview?:{left:THREE.Texture;right:THREE.Texture;leftAnchor:THREE.Vector3;rightAnchor:THREE.Vector3}}={}){
+   const {alpha=false,motion=false,nearLight=false,multiview,ownership,ground=false,approximate=false}=options;
+   const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:!approximate,depthTest:true,toneMapped:false,
     stencilWrite:true,stencilRef:1,stencilFunc:THREE.EqualStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.KeepStencilOp,
-    uniforms:{tex:{value:texture},grass:{value:mask},anchor:{value:anchor},entrance:{value:entrance},...uniforms,
+    uniforms:{tex:{value:texture},grass:{value:mask},groundMap:{value:groundMap},anchor:{value:anchor},entrance:{value:entrance},...uniforms,
       ...(ownership?{ownership:{value:ownership}}:{}),
       ...(multiview?{left:{value:multiview.left},right:{value:multiview.right},anchorL:{value:multiview.leftAnchor},anchorR:{value:multiview.rightAnchor}}:{})},
     vertexShader:vs,fragmentShader:`varying vec3 vSource;
-uniform sampler2D tex,grass;
+uniform sampler2D tex,grass,groundMap;
 ${ownership?'uniform sampler2D ownership;':''}
 uniform vec3 anchor,entrance,eye,lightA,lightB;uniform float time,wind,powerA,powerB,doorPower;
 ${multiview?'uniform sampler2D left,right;uniform vec3 anchorL,anchorR;':''}
 vec2 project(vec3 p,vec3 a){vec3 d=normalize(p-a);return vec2(atan(d.z,d.x)/3.14159265359+.5,0.5-asin(clamp(d.y,-1.,1.))/3.14159265359);}
 void main(){
- vec3 d=normalize(vSource-anchor);if(d.x<-.001)discard;
+ vec3 d=normalize(vSource-anchor);${ground?'':'if(d.x<-.001)discard;'}
  vec2 uv=project(vSource,anchor);
  ${ownership?'if(texture2D(ownership,uv).r<.37)discard;':''}
  ${motion?`float m=texture2D(grass,uv).r*wind;float wave=sin(vSource.x*.28+vSource.z*.46-time*1.65)+.35*sin(vSource.z*.82-time*2.08);vec2 shift=vec2(wave*.00045,cos(vSource.x*.21-time*1.3)*.0002)*m; uv+=shift;`:'float m=0.;float wave=0.;'}
  vec4 col=texture2D(tex,uv);
  ${multiview?`float offset=clamp((eye.z-anchor.z)/.65,-1.,1.);float blend=abs(offset);blend=blend*blend*(3.-2.*blend);vec4 alternate=offset<0.?texture2D(left,project(vSource,anchorL)):texture2D(right,project(vSource,anchorR));col=mix(col,alternate,blend);`:''}
  ${alpha?'if(col.a<.32)discard;':''}
+ ${ground?`vec2 groundUV=vec2((vSource.x+59.7)/8.,(vSource.z+4.)/8.);float blendGround=(1.-smoothstep(-59.08,-58.72,vSource.x))*(1.-smoothstep(3.5,4.,abs(vSource.z)));col.rgb=mix(col.rgb,texture2D(groundMap,clamp(groundUV,0.,1.)).rgb,blendGround);`:''}
  col.rgb*=1.+m*.055*wave;
  ${nearLight?`float fall=max(0.,1.-length(vSource-entrance)/3.2);float a=max(0.,1.-length(vSource-lightA)/5.);float b=max(0.,1.-length(vSource-lightB)/5.);col.rgb+=(col.rgb*.85+vec3(.025))*vec3(1.,.88,.65)*(fall*fall*doorPower+a*a*powerA+b*b*powerB);`:''}
  gl_FragColor=vec4(col.rgb,1.);
@@ -59,30 +60,36 @@ void main(){
  const geometry=(n:string)=>{if(!baseGeo.has(n))baseGeo.set(n,makeGeometry(n));return baseGeo.get(n)!;};
  const populate=async(mode:GardenMode)=>{
    const root=new THREE.Group();
-   if(mode==='panorama'||mode==='door'||mode==='empty')return root;
-   if(mode==='depth'||mode==='multiview'||mode==='cards'){
-     const nearGeo=await geometry('near.bin');let nearMat=material(full,{motion:true,nearLight:true});
-     let midMaterial:THREE.ShaderMaterial|null=null;
-     if(mode==='multiview'){
-       const extras=await json<Extra>('extras.json'),[left,right]=extras.views;
-       const [lt,rt]=await Promise.all([tex(left.file),tex(right.file)]);
-       nearMat=material(full,{motion:true,nearLight:true,multiview:{left:lt,right:rt,leftAnchor:new THREE.Vector3(...left.anchor),rightAnchor:new THREE.Vector3(...right.anchor)}});
-       midMaterial=material(full,{nearLight:true,multiview:{left:lt,right:rt,leftAnchor:new THREE.Vector3(...left.anchor),rightAnchor:new THREE.Vector3(...right.anchor)}});
-     }
-     const terrain=new THREE.Mesh(await geometry('terrain.bin'),nearMat);terrain.renderOrder=-55;root.add(terrain);
-     const near=new THREE.Mesh(nearGeo,nearMat);near.renderOrder=-50;root.add(near);
-     if(mode!=='cards'){
-       const mid=new THREE.Mesh(await geometry('middle.bin'),midMaterial??material(full,{motion:true,nearLight:true}));mid.renderOrder=-60;root.add(mid);
-     }
+   if(mode==='door'||mode==='empty')return root;
+   const floorMat=material(full,{motion:true,nearLight:true,ground:true});
+   const floor=new THREE.Mesh(await geometry(mode==='panorama'?'threshold-hq.bin':'ground-near-hq.bin'),floorMat);floor.renderOrder=-55;root.add(floor);
+   if(mode==='panorama')return root;
+   const depthOnly=mode==='depth'||mode==='multiview';
+   const farFloorMat=depthOnly?new THREE.MeshBasicMaterial({side:THREE.DoubleSide,colorWrite:false,depthWrite:true,depthTest:true,stencilWrite:true,stencilRef:1,stencilFunc:THREE.EqualStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.KeepStencilOp}):material(full,{motion:true,nearLight:true,ground:true});
+   const farFloor=new THREE.Mesh(await geometry('ground-occlusion-hq.bin'),farFloorMat);farFloor.renderOrder=farFloorMat.colorWrite?-75:-10;root.add(farFloor);
+   const nearGeo=await geometry('near.bin');let nearMat=material(full,{motion:true,nearLight:true});
+   let midMaterial:THREE.ShaderMaterial|null=null;
+   if(mode==='multiview'){
+     const extras=await json<Extra>('extras.json'),[left,right]=extras.views;
+     const [lt,rt]=await Promise.all([tex('view-left-hq.ktx2'),tex('view-right-hq.ktx2')]);
+     const mv={left:lt,right:rt,leftAnchor:new THREE.Vector3(...left.anchor),rightAnchor:new THREE.Vector3(...right.anchor)};
+     nearMat=material(full,{motion:true,nearLight:true,multiview:mv});
+     midMaterial=material(full,{nearLight:true,multiview:mv});
+     floor.material=material(full,{motion:true,nearLight:true,ground:true,multiview:mv});
    }
+   const near=new THREE.Mesh(nearGeo,nearMat);near.renderOrder=-50;root.add(near);
+   // Continuous first 32 metres rather than slicing the path across spheres.
+   const mid=new THREE.Mesh(await geometry('middle.bin'),midMaterial??material(full,{motion:true,nearLight:true}));mid.renderOrder=-60;root.add(mid);
    if(mode==='shells'||mode==='cards'){
-     const extra=await json<Extra>('extras.json');
-     const layers=mode==='cards'?extra.layers.filter(l=>l.far>12):extra.layers;
+     const extra=await json<Extra>('extras-hq.json');
+     // Approximate layers represent only distant objects, not the physical ground.
+     // They paint color without writing a false occlusion depth for Mrsha.
+     const layers=extra.layers.filter(l=>l.near>=12);
      const maps=await Promise.all(layers.map(l=>tex(l.maskFile)));
-     for(let i=0;i<layers.length;i++){
-       const l=layers[i],mat=material(full,{ownership:maps[i],motion:true,nearLight:true});
-       if(mode==='shells'){root.add(sphere(l.radius,mat,-65-i));}
-       else if(l.cardFile){const mesh=new THREE.Mesh(await geometry(l.cardFile),mat);mesh.renderOrder=-65-i;root.add(mesh);}
+     for(let i=layers.length-1;i>=0;i--){
+       const l=layers[i],mat=material(full,{ownership:maps[i],motion:true,nearLight:true,approximate:true});
+       if(mode==='shells'){root.add(sphere(l.radius,mat,-70-i));}
+       else if(l.cardFile){const mesh=new THREE.Mesh(await geometry(l.cardFile),mat);mesh.renderOrder=-70-i;root.add(mesh);}
      }
    }
    return root;
