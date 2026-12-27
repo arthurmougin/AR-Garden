@@ -1,8 +1,9 @@
-﻿"""Native terrain, clean high-quality foundation and one depth-fitted authored object card cloud."""
+"""Native terrain, clean high-quality foundation and one depth-fitted authored object card cloud."""
 from pathlib import Path
 from PIL import Image,ImageFilter
 import numpy as np,json,struct,math,subprocess,shutil,hashlib
-root=Path('public/assets/portal-25d');work=Path('.gaussian-work/portal-hq');dw=Path('.gaussian-work/portal-depth-hq')
+import os
+root=Path(os.environ.get('PORTAL_ASSETS','public/assets/portal-25d'));work=Path(os.environ.get('PORTAL_WORK','.gaussian-work/portal-hq'));dw=Path(os.environ.get('PORTAL_DEPTH','.gaussian-work/portal-depth-hq'))
 meta=json.loads((dw/'depth.json').read_text());source=json.loads((work/'hybrid-source.json').read_text())
 n=meta['n'];anchor=np.array(meta['anchor'],np.float32)
 assert np.allclose(anchor,source['anchor'])

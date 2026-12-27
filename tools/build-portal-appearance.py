@@ -1,8 +1,9 @@
-﻿"""Crop original HQ colors for object/flower impostors; no angular resolution reduction."""
+"""Crop original HQ colors for object/flower impostors; no angular resolution reduction."""
 from pathlib import Path
 from PIL import Image,ImageChops
 import math,json,subprocess
-root=Path('public/assets/portal-25d');work=Path('.gaussian-work/portal-hq')
+import os
+root=Path(os.environ.get('PORTAL_ASSETS','public/assets/portal-25d'));work=Path(os.environ.get('PORTAL_WORK','.gaussian-work/portal-hq'))
 m=ImageChops.lighter(Image.open(work/'hybrid-mask.png').convert('L'),Image.open(work/'flowers-mask.png').convert('L'))
 N=m.width;box=m.getbbox()
 x0=max(0,(box[0]-64)//4*4);y0=max(0,(box[1]-64)//4*4)

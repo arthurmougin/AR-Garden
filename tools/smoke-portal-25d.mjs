@@ -1,4 +1,4 @@
-﻿import {chromium} from 'playwright';
+import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';import {spawn} from 'node:child_process';
 const root=process.cwd(),out=path.join(root,'.gaussian-work','portal-hq-review'),build=path.join(root,'.gaussian-work','build-portal-25d'),port=5226;
@@ -13,6 +13,9 @@ try{
  await p.goto('http://127.0.0.1:'+port+'/?mode=depth&detail=1',{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>window.portalLab?.gardenReady,{},{timeout:120000});
  const stats=await p.evaluate(()=>portalLab.doorStats);console.log('DOOR',JSON.stringify(stats));
+ const stencil=await p.evaluate(()=>({bottom:portalLab.aperture.position.y-portalLab.aperture.geometry.parameters.height/2,top:portalLab.aperture.position.y+portalLab.aperture.geometry.parameters.height/2,z:portalLab.aperture.position.z,width:portalLab.aperture.geometry.parameters.width}));
+ if(Math.abs(stencil.bottom-(stats.aperture.bottom+.06))>1e-6||Math.abs(stencil.top-(stats.aperture.top+.012))>1e-6||Math.abs(stencil.z-stats.aperture.z)>1e-6||Math.abs(stencil.width-(stats.aperture.right-stats.aperture.left+.024))>1e-6)throw Error('Incorrect stencil trim');
+ console.log('STENCIL',JSON.stringify(stencil));
  await p.waitForTimeout(1000);await p.screenshot({path:path.join(out,'door-closed.png')});
  await p.locator('#action').click();await p.waitForFunction(()=>portalLab.opened,{},{timeout:30000});await p.waitForTimeout(1000);
  const report=[];

@@ -48,9 +48,15 @@ const sun=new THREE.DirectionalLight(0xfff0df,.75);sun.position.set(-2,3,4);scen
 const door=placement.door;
 const doorStats=simplifyDoor(door);
 const a=doorStats.aperture,overlap=.012;
+// The exact terrain lip is 26–31 mm above the frame base at the 0.5 m inset.
+// Allow another ~25 mm for the 8 mm stencil-to-terrain clipping depth at close range.
+// Trim only the lower edge; keep the top, side overlaps and aperture depth unchanged.
+const requestedBottom=options.has('stencil-bottom')?Number(options.get('stencil-bottom')):.06;
+const stencilBottom=a.bottom+THREE.MathUtils.clamp(Number.isFinite(requestedBottom)?requestedBottom:.06,-overlap,.12);
+const stencilTop=a.top+overlap;
 const apertureMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false,side:THREE.DoubleSide,stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.ReplaceStencilOp});
-const aperture=new THREE.Mesh(new THREE.PlaneGeometry(a.right-a.left+2*overlap,a.top-a.bottom+2*overlap),apertureMat);
-aperture.position.set((a.left+a.right)/2,(a.bottom+a.top)/2,a.z);aperture.renderOrder=-100;aperture.frustumCulled=false;aperture.visible=false;door.add(aperture);
+const aperture=new THREE.Mesh(new THREE.PlaneGeometry(a.right-a.left+2*overlap,stencilTop-stencilBottom),apertureMat);
+aperture.position.set((a.left+a.right)/2,(stencilBottom+stencilTop)/2,a.z);aperture.renderOrder=-100;aperture.frustumCulled=false;aperture.visible=false;door.add(aperture);
 garden.world.rotation.y=Math.PI/2;garden.world.position.copy(garden.entrance).applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2).negate();garden.world.position.z+=a.z-.003;garden.world.visible=false;door.add(garden.world);
 const mixer=new THREE.AnimationMixer(door),clip=withDoorOpeningPause(THREE.AnimationClip.findByName(animations,'OpenDoor')!);
 const action=mixer.clipAction(clip);action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;
@@ -143,7 +149,7 @@ function draw(t:number,frame?:XRFrame){
    fps=1000*frameCount/(t-sampleStart);const sorted=timings.slice().sort((a,b)=>a-b);frameMs=sorted[Math.floor((sorted.length-1)*.95)]??0;
    const [w,h]=layerInfo(),calls=renderer.info.render.calls,tris=renderer.info.render.triangles;
    metrics.textContent=(session?'XR':'FLAT')+' '+fps.toFixed(0)+' FPS\n'+calls+' calls · '+Math.round(tris/1000)+'k tris';
-   if(detail.checked)details.textContent=w+'×'+h+' · DPR '+devicePixelRatio+' · p95 '+frameMs.toFixed(1)+'ms · CPU submit '+(cpuMs/frameCount).toFixed(2)+'ms · GPU '+(gpuMs===null?'n/a':gpuMs.toFixed(2)+'ms')+'\nDoor '+doorStats.originalCalls+'→'+doorStats.calls+' draws · aperture Z '+a.z.toFixed(3)+' m · '+mode;
+   if(detail.checked)details.textContent=w+'×'+h+' · DPR '+devicePixelRatio+' · p95 '+frameMs.toFixed(1)+'ms · CPU submit '+(cpuMs/frameCount).toFixed(2)+'ms · GPU '+(gpuMs===null?'n/a':gpuMs.toFixed(2)+'ms')+'\nDoor '+doorStats.originalCalls+'→'+doorStats.calls+' draws · aperture Z '+a.z.toFixed(3)+' m · bottom '+stencilBottom.toFixed(3)+' m · '+mode;
    sampleStart=t;frameCount=0;timings=[];cpuMs=0;
  }
 }

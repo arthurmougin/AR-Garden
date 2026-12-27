@@ -10,3 +10,7 @@ The hybrid mode is an independent preview, leaving all prior portal previews unt
 * At 1080 x 2400 on PC, the hybrid recorded 60 FPS, 11 calls and 38,581 triangles with the door open and Mrsha off. This is a desktop flat test; WebXR on the S22 still needs physical validation. Visual checks at different camera positions and avatar load passed; not all pose views were independently verified on a real device.
 
 Next project stages, after validating visual quality: WebXR environmental lighting through the doorway and on the door material; then UX polish and integration of the final experience. No placement or door animation changes are part of this R&D branch.
+
+## Lower aperture correction
+
+The exact terrain lip at source X=-58.995 measures 25.8–30.6 mm above the original aperture bottom. The former stencil extended 12 mm below the door, exposing the baked background beneath the ground. The lower edge now sits 60 mm above the original frame base (72 mm higher than before): the top/side overlap and stencil depth remain unchanged, as do the door and garden transforms. A small allowance covers close-range parallax from the 8 mm stencil-to-clipped-terrain separation. Compare with ?stencil-bottom=-0.012 (old bottom), or test a custom offset in metres (e.g. ?stencil-bottom=0.045).

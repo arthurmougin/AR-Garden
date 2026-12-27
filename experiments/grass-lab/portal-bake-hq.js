@@ -83,6 +83,17 @@ export async function bakePortalHQ(b, opts={}){
   renderer.autoClear=true;renderer.setPixelRatio(1);scene.updateMatrixWorld(true);
   console.log('PORTAL HQ capture',cubeSize,msaa,gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE));
   if(opts.diagnostic){return {png:pano(anchor,2048,1024,msaa),msaa};}
+  if(opts.colorOnly)return {png:pano(anchor,5120,3072,msaa),msaa};
+  if(opts.grassDetail){
+   const grass=b.getGrass()?.root,grassMeshes=new Set(),grassMats=new Set(),matState=new Map(),orders=new Map();
+   grass?.traverse(o=>{if(o.isMesh){grassMeshes.add(o);for(const m of (Array.isArray(o.material)?o.material:[o.material]))grassMats.add(m);}});
+   if(!grassMeshes.size)throw Error('No grass for mask');
+   try{
+    scene.background=null;renderer.setClearColor(0,0);
+    scene.traverse(o=>{if(!o.isMesh)return;orders.set(o,o.renderOrder);o.renderOrder=grassMeshes.has(o)?10000:-10000;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(!matState.has(m))matState.set(m,m.colorWrite);m.colorWrite=grassMats.has(m);}});
+    mat.uniforms.maskOnly.value=1;return {mask:pano(anchor,2048,1536,msaa),msaa};
+   }finally{orders.forEach((v,o)=>o.renderOrder=v);matState.forEach((v,m)=>m.colorWrite=v);mat.uniforms.maskOnly.value=0;scene.background=oldBg;renderer.setClearColor(oldColor,oldAlpha);}
+  }
   if(opts.hybridDetail){
    const flowerMeshes=new Set(),props=new Set(),all=new Map(),orders=new Map(),matState=new Map();
    const visible=o=>{for(let p=o;p&&p!==scene;p=p.parent)if(!p.visible)return false;return true;};

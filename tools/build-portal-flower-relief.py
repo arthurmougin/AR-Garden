@@ -1,8 +1,9 @@
-﻿"""Build a small parallax layer for the exact authored flowers, using HQ RGB and GPU depth."""
+"""Build a small parallax layer for the exact authored flowers, using HQ RGB and GPU depth."""
 from pathlib import Path
 from PIL import Image,ImageFilter
 import numpy as np,json,struct,math,subprocess
-root=Path('public/assets/portal-25d');work=Path('.gaussian-work/portal-hq');dw=Path('.gaussian-work/portal-depth-hq')
+import os
+root=Path(os.environ.get('PORTAL_ASSETS','public/assets/portal-25d'));work=Path(os.environ.get('PORTAL_WORK','.gaussian-work/portal-hq'));dw=Path(os.environ.get('PORTAL_DEPTH','.gaussian-work/portal-depth-hq'))
 mask=Image.open(work/'flowers-mask.png').convert('L');N=mask.width
 box=mask.getbbox();assert box and mask.height==N
 # Allow for lateral reprojection; preserve exactly the native angular resolution.

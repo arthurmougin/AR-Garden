@@ -19,27 +19,36 @@ export async function makeGarden(loader:KTX2Loader, inset=.50, flowerRelief=true
  const uniforms={time:{value:0},wind:{value:1},eye:{value:new THREE.Vector3()},lightA:{value:new THREE.Vector3(10000,0,0)},lightB:{value:new THREE.Vector3(10000,0,0)},powerA:{value:0},powerB:{value:0},doorPower:{value:0}};
  const textures=new Map<string,Promise<THREE.Texture>>();
  const tex=(name:string)=>{if(!textures.has(name))textures.set(name,loader.loadAsync(asset(name)).then(t=>{t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return t;}));return textures.get(name)!;};
- const mask=await tex('grassMask.ktx2');
+ // The approved hybrid must not load the legacy comparison textures.
+ let mask:THREE.Texture|null=null,flowerPatch:THREE.Texture|null=null,flowerUV=new THREE.Vector4();
  const needsGroundMap=entrance.x<anchor.x+.13;
- const groundMap=needsGroundMap?await tex('ground-hq.ktx2'):mask;
- const flowerMeta=flowerRelief?await json<{uv:[number,number,number,number];size:[number,number]}>('flower-relief.json'):null;
- const flowerPatch=flowerMeta?await tex('flower-relief.ktx2'):null;
- const flowerUV=flowerMeta?new THREE.Vector4(...flowerMeta.uv):new THREE.Vector4();
+ const groundMap=needsGroundMap?await tex('ground-hq.ktx2'):null;
+ let legacyReady:Promise<void>|null=null;
+ function loadLegacy(){
+   return legacyReady??=(async()=>{
+     mask=await tex('grassMask.ktx2');
+     if(flowerRelief){
+       const meta=await json<{uv:[number,number,number,number]}>('flower-relief.json');
+       flowerPatch=await tex('flower-relief.ktx2');flowerUV=new THREE.Vector4(...meta.uv);
+     }
+   })();
+ }
  const materials:THREE.ShaderMaterial[]=[];
  const vs='varying vec3 vSource;void main(){vSource=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
- function material(texture:THREE.Texture,options:{crop?:THREE.Vector4;grassOnly?:boolean;objectMask?:THREE.Texture;cleanBase?:boolean;flowerOnly?:boolean;ground?:boolean;approximate?:boolean;alpha?:boolean;ownership?:THREE.Texture;motion?:boolean;nearLight?:boolean;multiview?:{left:THREE.Texture;right:THREE.Texture;leftAnchor:THREE.Vector3;rightAnchor:THREE.Vector3}}={}){
+ function material(texture:THREE.Texture,options:{grassOverride?:THREE.Texture;flowerOverride?:{texture:THREE.Texture;uv:THREE.Vector4};crop?:THREE.Vector4;grassOnly?:boolean;objectMask?:THREE.Texture;cleanBase?:boolean;flowerOnly?:boolean;ground?:boolean;approximate?:boolean;alpha?:boolean;ownership?:THREE.Texture;motion?:boolean;nearLight?:boolean;multiview?:{left:THREE.Texture;right:THREE.Texture;leftAnchor:THREE.Vector3;rightAnchor:THREE.Vector3}}={}){
    const {crop,grassOnly=false,objectMask,cleanBase=false,flowerOnly=false,alpha=false,motion=false,nearLight=false,multiview,ownership,ground=false,approximate=false}=options;
+   const localGrass=options.grassOverride??mask,localFlower=options.flowerOverride?.texture??flowerPatch,localFlowerUV=options.flowerOverride?.uv??flowerUV;
    const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:!approximate,depthTest:true,toneMapped:false,
     stencilWrite:true,stencilRef:1,stencilFunc:THREE.EqualStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.KeepStencilOp,
-    uniforms:{tex:{value:texture},grass:{value:mask},groundMap:{value:groundMap},anchor:{value:anchor},entrance:{value:entrance},...uniforms,
+    uniforms:{tex:{value:texture},grass:{value:localGrass},groundMap:{value:groundMap??localGrass},anchor:{value:anchor},entrance:{value:entrance},...uniforms,
       ...(ownership?{ownership:{value:ownership}}:{}),
-      ...(flowerPatch&&!cleanBase&&!objectMask?{flowerPatch:{value:flowerPatch},flowerUV:{value:flowerUV}}:{}),
+      ...(localFlower&&!cleanBase&&!objectMask?{flowerPatch:{value:localFlower},flowerUV:{value:localFlowerUV}}:{}),
       ...(objectMask?{objectMask:{value:objectMask}}:{}),
       ...(crop?{cropUV:{value:crop}}:{}),
       ...(multiview?{left:{value:multiview.left},right:{value:multiview.right},anchorL:{value:multiview.leftAnchor},anchorR:{value:multiview.rightAnchor}}:{})},
     vertexShader:vs,fragmentShader:`varying vec3 vSource;
 uniform sampler2D tex,grass,groundMap;
-${flowerPatch&&!cleanBase&&!objectMask?'uniform sampler2D flowerPatch;uniform vec4 flowerUV;':''}
+${localFlower&&!cleanBase&&!objectMask?'uniform sampler2D flowerPatch;uniform vec4 flowerUV;':''}
 ${objectMask?'uniform sampler2D objectMask;':''}
 ${crop?'uniform vec4 cropUV;':''}
 ${ownership?'uniform sampler2D ownership;':''}
@@ -57,7 +66,7 @@ void main(){
  ${crop?'vec2 sampleUV=(uv-cropUV.xy)/(cropUV.zw-cropUV.xy);':'vec2 sampleUV=uv;'}
  vec4 col=texture2D(tex,sampleUV);
  ${multiview?`float offset=clamp((eye.z-anchor.z)/.65,-1.,1.);float blend=abs(offset);blend=blend*blend*(3.-2.*blend);vec3 normal=normalize(cross(dFdx(vSource),dFdy(vSource)));blend*=1.-smoothstep(.35,.85,abs(normal.y));vec4 alternate=offset<0.?texture2D(left,project(vSource,anchorL)):texture2D(right,project(vSource,anchorR));col=mix(col,alternate,blend);`:''}
- ${flowerPatch&&!cleanBase&&!objectMask?`vec2 fq=(uv-flowerUV.xy)/(flowerUV.zw-flowerUV.xy);
+ ${localFlower&&!cleanBase&&!objectMask?`vec2 fq=(uv-flowerUV.xy)/(flowerUV.zw-flowerUV.xy);
  if(all(greaterThanEqual(fq,vec2(0.)))&&all(lessThanEqual(fq,vec2(1.)))){
    vec4 fp=texture2D(flowerPatch,fq);
    ${flowerOnly?'if(fp.a<.16)discard;':'float edge=min(min(fq.x,1.-fq.x),min(fq.y,1.-fq.y));col.rgb=mix(col.rgb,fp.rgb,smoothstep(0.,.025,edge));'}
@@ -84,22 +93,23 @@ void main(){
    if(mode==='door'||mode==='empty')return root;
    if(mode==='hybrid'){
      // Clean foundation belongs to the exact reference terrain and dome, not to the card cloud.
-     const [foundation,appearance,hybrid,terrainGeo,domeGeo,objectGeo]=await Promise.all([
-       tex('hybrid-foundation.ktx2'),tex('hybrid-appearance.ktx2'),json<{appearanceUV:[number,number,number,number]}>('hybrid.json'),geometry('hybrid-terrain.bin'),geometry('hybrid-dome.bin'),geometry('hybrid-objects.bin')
+     const [foundation,appearance,hybrid,terrainGeo,domeGeo,objectGeo,finalGrass,finalFlower,finalFlowerMeta]=await Promise.all([
+       tex('hybrid-foundation.ktx2'),tex('hybrid-appearance.ktx2'),json<{appearanceUV:[number,number,number,number]}>('hybrid.json'),geometry('hybrid-terrain.bin'),geometry('hybrid-dome.bin'),geometry('hybrid-objects.bin'),tex('hybrid-final-grass-mask.ktx2'),flowerRelief?tex('hybrid-final-flower-relief.ktx2'):null,flowerRelief?json<{uv:[number,number,number,number]}>('hybrid-final-flower-relief.json'):null
      ]);
      const crop=new THREE.Vector4(...hybrid.appearanceUV);
-     root.add(sphere(135,material(foundation,{cleanBase:true}),-80));
-     const domeMesh=new THREE.Mesh(domeGeo,material(foundation,{cleanBase:true}));domeMesh.renderOrder=-75;root.add(domeMesh);
-     const groundMesh=new THREE.Mesh(terrainGeo,material(foundation,{cleanBase:true,motion:true,nearLight:true,ground:true}));groundMesh.renderOrder=-65;root.add(groundMesh);
+     root.add(sphere(135,material(foundation,{cleanBase:true,grassOverride:finalGrass}),-80));
+     const domeMesh=new THREE.Mesh(domeGeo,material(foundation,{cleanBase:true,grassOverride:finalGrass}));domeMesh.renderOrder=-75;root.add(domeMesh);
+     const groundMesh=new THREE.Mesh(terrainGeo,material(foundation,{cleanBase:true,motion:true,nearLight:true,ground:true,grassOverride:finalGrass}));groundMesh.renderOrder=-65;root.add(groundMesh);
      if(grassRelief){
-       const grassMesh=new THREE.Mesh(await geometry('hybrid-grass.bin'),material(foundation,{cleanBase:true,motion:true,nearLight:true,grassOnly:true}));grassMesh.renderOrder=-56;root.add(grassMesh);
+       const grassMesh=new THREE.Mesh(await geometry('hybrid-grass.bin'),material(foundation,{cleanBase:true,motion:true,nearLight:true,grassOnly:true,grassOverride:finalGrass}));grassMesh.renderOrder=-56;root.add(grassMesh);
      }
-     const objects=new THREE.Mesh(objectGeo,material(appearance,{crop,objectMask:foundation,nearLight:true}));objects.renderOrder=-49;root.add(objects);
-     if(flowerPatch){
-       const flowers=new THREE.Mesh(await geometry('flower-relief.bin'),material(appearance,{crop,flowerOnly:true,nearLight:true}));flowers.renderOrder=-43;root.add(flowers);
+     const objects=new THREE.Mesh(objectGeo,material(appearance,{crop,objectMask:foundation,nearLight:true,grassOverride:finalGrass}));objects.renderOrder=-49;root.add(objects);
+     if(finalFlower&&finalFlowerMeta){
+       const flowers=new THREE.Mesh(await geometry('hybrid-final-flower-relief.bin'),material(appearance,{crop,flowerOnly:true,nearLight:true,grassOverride:finalGrass,flowerOverride:{texture:finalFlower,uv:new THREE.Vector4(...finalFlowerMeta.uv)}}));flowers.renderOrder=-43;root.add(flowers);
      }
      return root;
    }
+   await loadLegacy();
    const full=await tex('full-hq.ktx2');
    if(!fallback){fallback=sphere(135,material(full,{motion:true}),-80);fallback.visible=false;world.add(fallback);}
    const floorMat=material(full,{motion:true,nearLight:true,ground:true});

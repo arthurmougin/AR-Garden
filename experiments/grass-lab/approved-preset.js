@@ -1,24 +1,24 @@
-export const approvedPreset = {
+﻿export const approvedPreset = {
   "schema": "garden-lab-config-v1",
   "settings": {
     "style": "hybrid",
-    "quality": "balanced",
-    "density": 1.2,
-    "variation": 1,
+    "quality": "high",
+    "density": 1.35,
+    "variation": 1.5,
     "wind": 2.6,
     "fog": "volume",
-    "fogAmount": 0.65,
+    "fogAmount": 0.55,
     "lighting": "meadow",
-    "azimuth": 4,
-    "tilt": 5,
-    "spread": 8,
-    "ambient": 3,
+    "azimuth": 0,
+    "tilt": 3,
+    "spread": 11,
+    "ambient": 2.9,
     "beam": 0.35,
-    "mushroomLight": 1.15,
+    "mushroomLight": 1.7,
     "flowerMode": "painted",
-    "flowerScale": 0.9,
+    "flowerScale": 0.95,
     "mrshaLight": true,
-    "mrshaLightStrength": 1,
+    "mrshaLightStrength": 2,
     "mrshaLightRadius": 5,
     "view": "first-person",
     "pause": false
@@ -30,15 +30,17 @@ export const approvedPreset = {
     "originalTerrainColors": false
   },
   "mrsha": {
-    "visible": true,
-    "variant": "latest",
+    "visible": false,
+    "variant": "finale",
     "route": "meadow",
-    "pose": 6,
+    "pose": 1,
     "playing": false,
     "distanceTest": 0,
     "inGrass": false,
     "renderMode": "unlit-mist",
-    "selfEmission": 0.65
+    "selfEmission": 0.65,
+    "grassBrightness": 0.8,
+    "flowerBrightness": 1
   },
   "camera": {
     "view": "first-person",
@@ -48,10 +50,10 @@ export const approvedPreset = {
       0
     ],
     "quaternion": [
-      -0.03174295066516592,
-      -0.6915771304955645,
-      -0.030449172939828364,
-      0.7209620694085579
+      0.05577349485004176,
+      -0.6680986250899945,
+      0.050335944510414274,
+      0.740270110915817
     ],
     "target": [
       0,
