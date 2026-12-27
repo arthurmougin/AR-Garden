@@ -1,0 +1,115 @@
+{
+  "anchor": [
+    -59.25,
+    -0.15919204489617567,
+    0
+  ],
+  "msaa": 4,
+  "objects": [
+    {
+      "name": "tree",
+      "instances": 1
+    },
+    {
+      "name": "acacia",
+      "instances": 1
+    },
+    {
+      "name": "acacia",
+      "instances": 1
+    },
+    {
+      "name": "acacia-detail",
+      "instances": 1
+    },
+    {
+      "name": "mushroom-red-stem",
+      "instances": 38
+    },
+    {
+      "name": "mushroom-red-cap",
+      "instances": 38
+    },
+    {
+      "name": "mushroom-painted-cream",
+      "instances": 13
+    },
+    {
+      "name": "mushroom-painted-cream",
+      "instances": 13
+    },
+    {
+      "name": "mushroom-painted-violet",
+      "instances": 12
+    },
+    {
+      "name": "mushroom-painted-violet",
+      "instances": 12
+    },
+    {
+      "name": "mushroom-glow-1",
+      "instances": 5
+    },
+    {
+      "name": "mushroom-glow-2",
+      "instances": 7
+    },
+    {
+      "name": "mushroom-glow-3",
+      "instances": 6
+    },
+    {
+      "name": "props",
+      "instances": 1
+    }
+  ],
+  "terrainMeshes": [
+    {
+      "name": "terrain",
+      "triangles": 10458
+    },
+    {
+      "name": "dry",
+      "triangles": 576
+    },
+    {
+      "name": "pond",
+      "triangles": 4
+    }
+  ],
+  "domeMeshes": [
+    {
+      "name": "Original_inner_roof_shell",
+      "triangles": 14208
+    },
+    {
+      "name": "Curved timber ribs and oculus ring",
+      "triangles": 27648
+    }
+  ],
+  "terrainTriangles": 11038,
+  "domeTriangles": 14208,
+  "objectTriangles": 2946,
+  "cards": 1473,
+  "fittedCards": 399,
+  "objectDepthRange": [
+    42.65279147713447,
+    117.88674211943356
+  ],
+  "foundationSize": [
+    5120,
+    5120
+  ],
+  "foundationBytes": 2638917,
+  "appearanceUV": [
+    0.21640625,
+    0.403125,
+    0.8,
+    0.534375
+  ],
+  "appearanceSize": [
+    2988,
+    672
+  ],
+  "appearanceBytes": 339242
+}
