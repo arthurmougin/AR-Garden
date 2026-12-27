@@ -1,7 +1,7 @@
-import {chromium} from 'playwright';
+﻿import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';import {spawn} from 'node:child_process';
-const root=process.cwd(),out=path.join(root,'.gaussian-work','portal-hq-review'),build=path.join(root,'.gaussian-work','build-portal-25d'),port=5222;
+const root=process.cwd(),out=path.join(root,'.gaussian-work','portal-hq-review'),build=path.join(root,'.gaussian-work','build-portal-25d'),port=5226;
 await fs.mkdir(out,{recursive:true});
 const server=spawn('python',['-m','http.server',String(port),'--bind','127.0.0.1'],{cwd:build,stdio:'ignore',windowsHide:true});
 let browser;
@@ -16,7 +16,7 @@ try{
  await p.waitForTimeout(1000);await p.screenshot({path:path.join(out,'door-closed.png')});
  await p.locator('#action').click();await p.waitForFunction(()=>portalLab.opened,{},{timeout:30000});await p.waitForTimeout(1000);
  const report=[];
- for(const m of ['panorama','depth','shells','cards','multiview','door','empty']){
+ for(const m of ['hybrid','panorama','depth','shells','cards','multiview','door','empty']){
    await p.locator('#mode').selectOption(m);await p.waitForFunction(mode=>portalLab.mode===mode&&portalLab.gardenReady,m,{timeout:120000});
    await p.waitForTimeout(1500);
    const info=await p.evaluate(()=>({mode:portalLab.mode,fps:portalLab.fps,calls:portalLab.calls,triangles:portalLab.triangles,res:[portalLab.renderer.domElement.width,portalLab.renderer.domElement.height]}));
@@ -36,7 +36,8 @@ try{
  await p.locator('#avatar').check();await p.waitForTimeout(3000);await p.screenshot({path:path.join(out,'avatar.png')});
  const legacy=requests.filter(u=>/splat|garden-no-sky|garden-sky-only|door-open-animated/.test(u));
  await fs.writeFile(path.join(out,'report.json'),JSON.stringify({stats,report,errors,legacy},null,2));
- if(stats.calls>=stats.originalCalls||legacy.length||!report.some(r=>r.mode==='depth'&&r.calls>0)||report.some(r=>r.res[0]!==1080||r.res[1]!==2400)||errors.filter(e=>!e.includes('404')).length)throw Error('Smoke verification failed');
+ if(stats.calls>=stats.originalCalls||legacy.length||!report.some(r=>r.mode==='hybrid'&&r.calls>0)||report.some(r=>r.res[0]!==1080||r.res[1]!==2400)||errors.filter(e=>!e.includes('404')).length)throw Error('Smoke verification failed');
  console.log('PORTAL SMOKE PASSED');
 }finally{await browser?.close();server.kill();}
+
 

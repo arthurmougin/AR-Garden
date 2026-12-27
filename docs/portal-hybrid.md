@@ -1,0 +1,12 @@
+# Native terrain hybrid portal R&D
+
+The hybrid mode is an independent preview, leaving all prior portal previews untouched. It starts with the exact reference terrain as one continuous surface, rather than a coarse grid or disconnected depth slices.
+
+* Original sculpted terrain plus dry/pond surfaces: 11,038 triangles. The path is part of the authored terrain surface, using its original narrow mask and high-quality baked lighting.
+* Exact inner dome shell: 14,208 triangles. Timber ribs and ivy are baked into the clean environment texture, with the original high capture settings (5120 x 5120, 4x MSAA).
+* Original authored trees, acacia, mushroom groups, forest, statues and other props: separate depth-fitted card cloud, 2,946 triangles. The alpha ownership mask is captured from the reference scene, and the same objects have been removed from the background.
+* Flowers: existing 2,474-triangle relief layer at authored positions. Near grass: 2,041 filtered, masked depth triangles derived from the previous RGB-D mesh. No additional procedural grass or invented assets. Use ?grass-relief=0 to compare the ground without those near grass proxies.
+* One 5120 x 5120 ETC1S q255 foundation and a cropped 2988 x 672 appearance atlas (339,242 bytes). The atlas is a crop at the native capture definition, not a rescaled image. Previous full panorama, top-down ground map and lateral views are not requested in the default hybrid mode. The mandatory assets are loaded only for rendering this mode; the other comparison modes lazy-load their own data.
+* At 1080 x 2400 on PC, the hybrid recorded 60 FPS, 11 calls and 38,581 triangles with the door open and Mrsha off. This is a desktop flat test; WebXR on the S22 still needs physical validation. Visual checks at different camera positions and avatar load passed; not all pose views were independently verified on a real device.
+
+Next project stages, after validating visual quality: WebXR environmental lighting through the doorway and on the door material; then UX polish and integration of the final experience. No placement or door animation changes are part of this R&D branch.

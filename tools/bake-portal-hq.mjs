@@ -14,7 +14,13 @@ try{
  if(!await p.evaluate(()=>window.gaussianGarden?.ready))throw Error('Reference scene failed');
  await p.evaluate(()=>gaussianGarden.beginCapture());
  console.log('SOURCE',JSON.stringify(await p.evaluate(()=>grassLab.stats)));
- if(process.argv.includes('flowers')){
+ if(process.argv.includes('hybrid')){
+  const r=await p.evaluate(()=>gaussianGarden.bakePortalHQ({hybridDetail:true}));
+  for(const name of ['foundation','mask'])await fs.writeFile(path.join(work,'hybrid-'+name+'.png'),Buffer.from(r[name],'base64'));
+  for(const name of ['terrain','dome'])await fs.writeFile(path.join(work,'hybrid-'+name+'.bin'),Buffer.from(r[name].buffer,'base64'));
+  await fs.writeFile(path.join(work,'hybrid-source.json'),JSON.stringify({anchor:r.anchor,msaa:r.msaa,objects:r.objects,terrainMeshes:r.terrainMeshes,domeMeshes:r.domeMeshes,terrainTriangles:r.terrain.triangles,domeTriangles:r.dome.triangles,},null,2));
+  console.log('HYBRID SOURCE',JSON.stringify({terrain:r.terrain.triangles,dome:r.dome.triangles,objects:r.objects,terrainMeshes:r.terrainMeshes,domeMeshes:r.domeMeshes}));
+ }else if(process.argv.includes('flowers')){
   const r=await p.evaluate(()=>gaussianGarden.bakePortalHQ({flowerDetail:true}));
   for(const name of ['clean','mask'])await fs.writeFile(path.join(work,'flowers-'+name+'.png'),Buffer.from(r[name],'base64'));
   await fs.writeFile(path.join(work,'flowers-anchors.json'),JSON.stringify({anchor:r.anchor,flowers:r.flowers,msaa:r.msaa}));

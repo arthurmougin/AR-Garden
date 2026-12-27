@@ -8,7 +8,7 @@ import {makeGarden,asset,type GardenMode} from './garden';
 const q=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=q<HTMLCanvasElement>('view'),overlay=q<HTMLDivElement>('overlay'),modeSelect=q<HTMLSelectElement>('mode'),wind=q<HTMLInputElement>('wind'),avatarCheck=q<HTMLInputElement>('avatar'),detail=q<HTMLInputElement>('detail'),xrButton=q<HTMLButtonElement>('xr'),actionButton=q<HTMLButtonElement>('action'),resetButton=q<HTMLButtonElement>('reset'),dist=q<HTMLInputElement>('distance'),status=q<HTMLDivElement>('status'),metrics=q<HTMLDivElement>('metrics'),details=q<HTMLPreElement>('details');
 const options=new URLSearchParams(location.search);
-modeSelect.value='shells';
+modeSelect.value='hybrid';
 if([...modeSelect.options].some(o=>o.value===options.get('mode')))modeSelect.value=options.get('mode')!;
 if(options.has('no-wind'))wind.checked=false;
 if(options.has('detail'))detail.checked=true;
@@ -40,7 +40,7 @@ function updateUI(){
  }
  resetButton.disabled=false;
 }
-const [{scene:doorAsset,animations},garden]=await Promise.all([loader.loadAsync(asset('door-lite.glb')),makeGarden(ktx,options.has('inset')?THREE.MathUtils.clamp(Number(options.get('inset'))||0,0,.8):.5,options.get('flowers')!=='flat')]);
+const [{scene:doorAsset,animations},garden]=await Promise.all([loader.loadAsync(asset('door-lite.glb')),makeGarden(ktx,options.has('inset')?THREE.MathUtils.clamp(Number(options.get('inset'))||0,0,.8):.5,options.get('flowers')!=='flat',options.get('grass-relief')!=='0')]);
 const placement=makeARPlacement(doorAsset,scene,animations);
 for(const object of [...scene.children])if(object.isLight)scene.remove(object);
 scene.add(new THREE.HemisphereLight(0xffe6c6,0x776b56,1.18));

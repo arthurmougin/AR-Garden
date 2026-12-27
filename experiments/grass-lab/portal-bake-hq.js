@@ -83,6 +83,47 @@ export async function bakePortalHQ(b, opts={}){
   renderer.autoClear=true;renderer.setPixelRatio(1);scene.updateMatrixWorld(true);
   console.log('PORTAL HQ capture',cubeSize,msaa,gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE));
   if(opts.diagnostic){return {png:pano(anchor,2048,1024,msaa),msaa};}
+  if(opts.hybridDetail){
+   const flowerMeshes=new Set(),props=new Set(),all=new Map(),orders=new Map(),matState=new Map();
+   const visible=o=>{for(let p=o;p&&p!==scene;p=p.parent)if(!p.visible)return false;return true;};
+   for(const root of [b.artwork.flowerRoot,b.legacyFlowers])root?.traverse(o=>{if(o.isMesh&&visible(o))flowerMeshes.add(o);});
+   b.artwork.root.traverse(o=>{if(o.isMesh&&visible(o)&&!flowerMeshes.has(o)&&!/^ivy/i.test(o.name))props.add(o);});
+   for(const root of [b.paintedProps,b.legacyProps])root?.traverse(o=>{if(o.isMesh&&visible(o))props.add(o);});
+   if(!props.size||!flowerMeshes.size)throw Error('Missing authored object layers');
+   // Export the exact already-sculpted reference mesh, including pond/dry surface overlays.
+   function meshPacket(meshList){
+    const ps=[],is=[],v=new THREE.Vector3();
+    for(const o of meshList){
+     o.updateMatrixWorld(true);const g=o.geometry,attr=g.attributes.position,base=ps.length/3,ix=g.index;
+     for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld);ps.push(v.x,v.y,v.z);}
+     for(let i=0;i<(ix?.count??attr.count);i++)is.push(base+(ix?ix.getX(i):i));
+    }return pack(ps,is);
+   }
+   const terrainMeshes=[b.meshes.terrain,b.meshes.dry,b.meshes.pond].filter(o=>o?.isMesh&&visible(o));
+   const terrain=meshPacket(terrainMeshes);
+   const domeMeshes=[];dome.traverse(o=>{if(o.isMesh&&visible(o))domeMeshes.push(o);});
+   const shell=domeMeshes[0];if(!shell)throw Error('Dome shell not available');
+   const domePacket=meshPacket([shell]);
+   let foundation,mask;
+   const hidden=[...props,...flowerMeshes];
+   try{
+    hidden.forEach(o=>{all.set(o,o.visible);o.visible=false;});
+    foundation=pano(anchor,5120,3072,msaa);
+    all.forEach((v,o)=>o.visible=v);
+    const propMats=new Set();
+    props.forEach(o=>{for(const m of (Array.isArray(o.material)?o.material:[o.material]))propMats.add(m);});
+    scene.background=null;renderer.setClearColor(0,0);
+    scene.traverse(o=>{if(!o.isMesh)return;orders.set(o,o.renderOrder);o.renderOrder=props.has(o)?10000:-10000;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(!matState.has(m))matState.set(m,m.colorWrite);m.colorWrite=propMats.has(m);}});
+    mat.uniforms.maskOnly.value=1;mask=pano(anchor,5120,3072,msaa);
+   }finally{
+    all.forEach((v,o)=>o.visible=v);orders.forEach((v,o)=>o.renderOrder=v);matState.forEach((v,m)=>m.colorWrite=v);
+    mat.uniforms.maskOnly.value=0;scene.background=oldBg;renderer.setClearColor(oldColor,oldAlpha);
+   }
+   return {foundation,mask,terrain,dome:domePacket,anchor:anchor.toArray(),msaa,
+    objects:[...props].map(o=>({name:o.name,instances:o.count??1})),
+    terrainMeshes:terrainMeshes.map(o=>({name:o.name,triangles:(o.geometry.index?.count??o.geometry.attributes.position.count)/3})),
+    domeMeshes:domeMeshes.map(o=>({name:o.name,triangles:(o.geometry.index?.count??o.geometry.attributes.position.count)/3}))};
+  }
   if(opts.flowerDetail){
    const flower=b.artwork.flowerRoot, original=b.legacyFlowers;
    const sources=[flower,original].filter(o=>o?.visible);
