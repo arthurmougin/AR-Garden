@@ -14,3 +14,12 @@ Next project stages, after validating visual quality: WebXR environmental lighti
 ## Lower aperture correction
 
 The exact terrain lip at source X=-58.995 measures 25.8–30.6 mm above the original aperture bottom. The former stencil extended 12 mm below the door, exposing the baked background beneath the ground. The lower edge now sits 60 mm above the original frame base (72 mm higher than before): the top/side overlap and stencil depth remain unchanged, as do the door and garden transforms. A small allowance covers close-range parallax from the 8 mm stencil-to-clipped-terrain separation. Compare with ?stencil-bottom=-0.012 (old bottom), or test a custom offset in metres (e.g. ?stencil-bottom=0.045).
+
+
+## Approved visual preset (27 December 2026)
+
+The exact exported lab configuration is versioned in experiments/grass-lab/approved-preset.js. All approved hybrid colors, prop and flower ownership, and grass ownership were recaptured from the full reference scene: 514,023 grass instances, 4,011,719 source triangles. Color and prop/flower masks are captured with 3072px cube faces, 4x MSAA, 5120px final angular textures. The grass mask is 2048px. Source time and wind are frozen for consistent captures; Mrsha and her local light are excluded. Runtime wind remains the existing inexpensive shader motion and the dedicated WebXR lighting pass is still pending.
+
+The final clean foundation is 2,629,866 bytes; the appearance crop is 2988 x 672 (341,061 bytes). Geometry uses 11,038 terrain, 14,208 dome, 2,944 prop, 2,424 flower, and 3,651 grass relief triangles. New final ownership maps are loaded only in hybrid; legacy comparison modes retain their previous bake. The final default hybrid does not request legacy textures. The full portrait flat smoke test recorded 59.99 FPS, 11 calls, 40,139 triangles at 1080 x 2400 on PC. All eight modes passed. Physical WebXR on the S22 remains to be verified.
+
+Separate preview: portal-hybrid-final/. Prior portal-hybrid/ remains untouched. Reproduce captures with node tools/bake-portal-final.mjs, then use PORTAL_WORK=.gaussian-work/portal-final, PORTAL_DEPTH=.gaussian-work/portal-depth-final, PORTAL_ASSETS=.gaussian-work/portal-final-assets with the four build scripts.

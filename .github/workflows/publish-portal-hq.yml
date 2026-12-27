@@ -2,7 +2,7 @@ name: Build and publish native terrain hybrid lab
 on:
   workflow_dispatch:
   push:
-    branches: [experiment/portal-hybrid-terrain]
+    branches: [experiment/portal-hybrid-final]
     paths:
       - "experiments/portal-25d/**"
       - "public/assets/portal-25d/**"
@@ -15,7 +15,7 @@ permissions:
   contents: write
   pages: write
 concurrency:
-  group: garden-portal-hybrid
+  group: garden-portal-hybrid-final
   cancel-in-progress: false
 jobs:
   preview:
@@ -30,7 +30,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: python tools/build-portal-25d.py
-      - name: Publish only portal-hybrid to existing gh-pages
+      - name: Publish only portal-hybrid-final to existing gh-pages
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -41,14 +41,14 @@ jobs:
           git fetch origin gh-pages
           target="$RUNNER_TEMP/portal-pages"
           git worktree add --detach "$target" origin/gh-pages
-          mkdir -p "$target/portal-hybrid"
-          cp -a .gaussian-work/build-portal-25d/. "$target/portal-hybrid/"
-          git -C "$target" add -- portal-hybrid
+          mkdir -p "$target/portal-hybrid-final"
+          cp -a .gaussian-work/build-portal-25d/. "$target/portal-hybrid-final/"
+          git -C "$target" add -- portal-hybrid-final
           if git -C "$target" diff --cached --quiet; then
             echo "Preview already current."
             exit 0
           fi
-          git -C "$target" commit -m "Publish Portal HQ R&D lab from ${GITHUB_SHA:0:8}"
+          git -C "$target" commit -m "Publish approved Portal HQ R&D lab from ${GITHUB_SHA:0:8}"
           git -C "$target" push origin HEAD:gh-pages
           # A branch push by GITHUB_TOKEN does not itself trigger the Pages build.
           gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
