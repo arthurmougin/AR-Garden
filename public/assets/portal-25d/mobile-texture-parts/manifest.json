@@ -1,0 +1,27 @@
+{
+  "full-hq.ktx2": {
+    "bytes": 2625947,
+    "sha256": "4b0ab65bba2c612e0197a6e216b708cbcf0dd3be1567c009c7b43764289ef210",
+    "parts": [
+      "full-hq.ktx2.00.part",
+      "full-hq.ktx2.01.part",
+      "full-hq.ktx2.02.part"
+    ]
+  },
+  "view-left-hq.ktx2": {
+    "bytes": 1814494,
+    "sha256": "00c4b6985e2329fa8c5fe8e8360cd5228dbd0e7db763807ce6db836f762a3362",
+    "parts": [
+      "view-left-hq.ktx2.00.part",
+      "view-left-hq.ktx2.01.part"
+    ]
+  },
+  "view-right-hq.ktx2": {
+    "bytes": 1794985,
+    "sha256": "a06ce9b2f1253f2afe0313977792fd8d80e13ca199e8df6cd39f307e83847abe",
+    "parts": [
+      "view-right-hq.ktx2.00.part",
+      "view-right-hq.ktx2.01.part"
+    ]
+  }
+}
