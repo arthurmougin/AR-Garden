@@ -1,0 +1,38 @@
+{
+  "full-hq.ktx2": {
+    "bytes": 12644813,
+    "sha256": "cab1a79d025ab3aebb2b98f0d47161f73d391a8e5d4bbbe6c31569f6d1ee9741",
+    "parts": [
+      "full-hq.ktx2.00.part",
+      "full-hq.ktx2.01.part",
+      "full-hq.ktx2.02.part",
+      "full-hq.ktx2.03.part",
+      "full-hq.ktx2.04.part",
+      "full-hq.ktx2.05.part",
+      "full-hq.ktx2.06.part",
+      "full-hq.ktx2.07.part"
+    ]
+  },
+  "view-left-hq.ktx2": {
+    "bytes": 8693004,
+    "sha256": "fd1abc805cd12b861ec364f2dcb90b664474ad31a03db8a82c400763bb39b673",
+    "parts": [
+      "view-left-hq.ktx2.00.part",
+      "view-left-hq.ktx2.01.part",
+      "view-left-hq.ktx2.02.part",
+      "view-left-hq.ktx2.03.part",
+      "view-left-hq.ktx2.04.part"
+    ]
+  },
+  "view-right-hq.ktx2": {
+    "bytes": 8621862,
+    "sha256": "0b3a6fb8a34ab8f33bb6bbf637299036ed583100ab78f5c5b884a0b6242aece0",
+    "parts": [
+      "view-right-hq.ktx2.00.part",
+      "view-right-hq.ktx2.01.part",
+      "view-right-hq.ktx2.02.part",
+      "view-right-hq.ktx2.03.part",
+      "view-right-hq.ktx2.04.part"
+    ]
+  }
+}

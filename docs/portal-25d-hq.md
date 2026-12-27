@@ -16,3 +16,5 @@ The laboratory is still a limited viewing-volume experiment. Close translation m
 
 ## Rebuild
 Run node tools/bake-portal-hq.mjs, python tools/compress-portal-hq.py, python tools/build-portal-ownership.py --hq, python tools/compress-portal-textures.py ownership-hq-4.png ownership-hq-5.png. Ownership uses the original offline depth capture from tools/bake-portal-depth.mjs. Run python tools/build-portal-25d.py then node tools/smoke-portal-25d.mjs. The workflow consumes only committed textures/geometry.
+
+On slow connections the large HQ KTX2 files are committed as 1.8 MB transport segments. The build reassembles them and verifies SHA-256; there is no further compression or loss of quality.
