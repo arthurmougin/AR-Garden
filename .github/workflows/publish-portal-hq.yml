@@ -1,8 +1,8 @@
-name: Build and publish portal relief rendering lab
+name: Build and publish native terrain hybrid lab
 on:
   workflow_dispatch:
   push:
-    branches: [experiment/portal-25d-relief]
+    branches: [experiment/portal-hybrid-terrain]
     paths:
       - "experiments/portal-25d/**"
       - "public/assets/portal-25d/**"
@@ -15,7 +15,7 @@ permissions:
   contents: write
   pages: write
 concurrency:
-  group: garden-portal-25d-relief
+  group: garden-portal-hybrid
   cancel-in-progress: false
 jobs:
   preview:
@@ -30,7 +30,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: python tools/build-portal-25d.py
-      - name: Publish only portal-25d-relief to existing gh-pages
+      - name: Publish only portal-hybrid to existing gh-pages
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -41,9 +41,9 @@ jobs:
           git fetch origin gh-pages
           target="$RUNNER_TEMP/portal-pages"
           git worktree add --detach "$target" origin/gh-pages
-          mkdir -p "$target/portal-25d-relief"
-          cp -a .gaussian-work/build-portal-25d/. "$target/portal-25d-relief/"
-          git -C "$target" add -- portal-25d-relief
+          mkdir -p "$target/portal-hybrid"
+          cp -a .gaussian-work/build-portal-25d/. "$target/portal-hybrid/"
+          git -C "$target" add -- portal-hybrid
           if git -C "$target" diff --cached --quiet; then
             echo "Preview already current."
             exit 0
