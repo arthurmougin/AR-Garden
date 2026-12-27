@@ -7,20 +7,21 @@ export async function bakePortalHQ(b, opts={}){
  const screen=new THREE.Scene(),ortho=new THREE.OrthographicCamera(-1,1,1,-1,.1,10);ortho.position.z=1;
  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));quad.frustumCulled=false;screen.add(quad);
  const vs='varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}';
- const mat=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:{f0:{value:null},f1:{value:null},f2:{value:null},f3:{value:null},f4:{value:null}},vertexShader:vs,fragmentShader:`varying vec2 vUV;uniform sampler2D f0,f1,f2,f3,f4;
+ const mat=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:{f0:{value:null},f1:{value:null},f2:{value:null},f3:{value:null},f4:{value:null},maskOnly:{value:0}},vertexShader:vs,fragmentShader:`varying vec2 vUV;uniform sampler2D f0,f1,f2,f3,f4;uniform float maskOnly;
  void main(){
   float lon=(vUV.x-.5)*3.14159265359,lat=(vUV.y-.5)*3.14159265359;
   vec3 d=vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon)),a=abs(d);
-  vec3 c;
-  if(d.x>=a.y&&d.x>=a.z)c=texture2D(f0,vec2(d.z,d.y)/d.x*.5+.5).rgb;
-  else if(a.z>=a.y){if(d.z>0.)c=texture2D(f1,vec2(-d.x,d.y)/d.z*.5+.5).rgb;else c=texture2D(f2,vec2(d.x,d.y)/(-d.z)*.5+.5).rgb;}
-  else if(d.y>0.)c=texture2D(f3,vec2(-d.z,d.x)/d.y*.5+.5).rgb;
-  else c=texture2D(f4,vec2(-d.z,-d.x)/(-d.y)*.5+.5).rgb;
-  gl_FragColor=vec4(c,1.);
+  vec4 c;
+  if(d.x>=a.y&&d.x>=a.z)c=texture2D(f0,vec2(d.z,d.y)/d.x*.5+.5);
+  else if(a.z>=a.y){if(d.z>0.)c=texture2D(f1,vec2(-d.x,d.y)/d.z*.5+.5);else c=texture2D(f2,vec2(d.x,d.y)/(-d.z)*.5+.5);}
+  else if(d.y>0.)c=texture2D(f3,vec2(-d.z,d.x)/d.y*.5+.5);
+  else c=texture2D(f4,vec2(-d.z,-d.x)/(-d.y)*.5+.5);
+  if(maskOnly>.5){gl_FragColor=vec4(vec3(c.a),1.);return;}
+  gl_FragColor=vec4(c.rgb,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`});
- const copy=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,toneMapped:false,uniforms:{src:{value:null}},vertexShader:vs,fragmentShader:'varying vec2 vUV;uniform sampler2D src;void main(){gl_FragColor=vec4(texture2D(src,vUV).rgb,1.);}'});
+ const copy=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,toneMapped:false,uniforms:{src:{value:null}},vertexShader:vs,fragmentShader:'varying vec2 vUV;uniform sampler2D src;void main(){gl_FragColor=texture2D(src,vUV);}'});
  const gl=renderer.getContext();
  const cubeSize=opts.cubeSize??3072,msaa=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);
  function pano(pos,size,face,samples){
@@ -82,6 +83,27 @@ export async function bakePortalHQ(b, opts={}){
   renderer.autoClear=true;renderer.setPixelRatio(1);scene.updateMatrixWorld(true);
   console.log('PORTAL HQ capture',cubeSize,msaa,gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE));
   if(opts.diagnostic){return {png:pano(anchor,2048,1024,msaa),msaa};}
+  if(opts.flowerDetail){
+   const flower=b.artwork.flowerRoot, original=b.legacyFlowers;
+   const sources=[flower,original].filter(o=>o?.visible);
+   if(!sources.length)throw Error('No visible authored flower layer');
+   const flowerMeshes=new Set(),flowerMats=new Set(),matState=new Map(),orders=new Map();
+   for(const root of sources)root.traverse(o=>{if(o.isMesh){flowerMeshes.add(o);for(const m of (Array.isArray(o.material)?o.material:[o.material]))flowerMats.add(m);}});
+   let clean,mask;
+   try{
+    sources.forEach(o=>o.visible=false);
+    clean=pano(anchor,5120,3072,msaa);
+    sources.forEach(o=>o.visible=true);
+    scene.background=null;renderer.setClearColor(0,0);
+    scene.traverse(o=>{if(!o.isMesh)return;orders.set(o,o.renderOrder);o.renderOrder=flowerMeshes.has(o)?10000:-10000;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(!matState.has(m))matState.set(m,m.colorWrite);m.colorWrite=flowerMats.has(m);}});
+    mat.uniforms.maskOnly.value=1;
+    mask=pano(anchor,5120,3072,msaa);
+   }finally{
+    sources.forEach(o=>o.visible=true);matState.forEach((v,m)=>m.colorWrite=v);orders.forEach((v,o)=>o.renderOrder=v);
+    mat.uniforms.maskOnly.value=0;scene.background=oldBg;renderer.setClearColor(oldColor,oldAlpha);
+   }
+   return {clean,mask,anchor:anchor.toArray(),msaa,flowers:(b.artwork.flowerAnchors??[]).map(a=>[a.x,a.y,a.z,a.h*b.params.flowerScale])};
+  }
   const ground=groundTexture();
   const near=grid(-59.53,-45.5,-14,14,.32,.035,true);
   const threshold=grid(-59.53,-56,-2.5,2.5,.10,.018,true);

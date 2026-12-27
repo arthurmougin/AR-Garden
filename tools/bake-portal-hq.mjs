@@ -14,6 +14,17 @@ try{
  if(!await p.evaluate(()=>window.gaussianGarden?.ready))throw Error('Reference scene failed');
  await p.evaluate(()=>gaussianGarden.beginCapture());
  console.log('SOURCE',JSON.stringify(await p.evaluate(()=>grassLab.stats)));
+ if(process.argv.includes('flowers')){
+  const r=await p.evaluate(()=>gaussianGarden.bakePortalHQ({flowerDetail:true}));
+  for(const name of ['clean','mask'])await fs.writeFile(path.join(work,'flowers-'+name+'.png'),Buffer.from(r[name],'base64'));
+  await fs.writeFile(path.join(work,'flowers-anchors.json'),JSON.stringify({anchor:r.anchor,flowers:r.flowers,msaa:r.msaa}));
+  console.log('FLOWER COLOR AND MASK',r.flowers.length,r.msaa);
+  const d=await p.evaluate(()=>gaussianGarden.bakePortalDepthOwnership());
+  const dw=path.join(root,'.gaussian-work','portal-depth-hq');await fs.mkdir(dw,{recursive:true});
+  for(let i=0;i<d.faces.length;i++)await fs.writeFile(path.join(dw,'face-'+i+'.bin'),Buffer.from(d.faces[i],'base64'));
+  await fs.writeFile(path.join(dw,'depth.json'),JSON.stringify({anchor:d.anchor,n:d.n,terrainTriangles:d.terrainTriangles}));
+  console.log('FLOWER HQ DEPTH READY',d.n);
+ }else{
  const direct=await p.evaluate(()=>gaussianGarden.grab({flat:true,eye:1.65,yaw:0,pitch:0,fov:55},2160,1600));
  await fs.writeFile(path.join(work,'reference-direct.png'),Buffer.from(direct.png.split(',')[1],'base64'));
  const diag=await p.evaluate(()=>gaussianGarden.bakePortalHQ({diagnostic:true}));
@@ -28,5 +39,6 @@ try{
    await fs.writeFile(path.join(work,'ground.json'),JSON.stringify({bounds:r.ground.bounds,near:r.near.triangles,threshold:r.threshold.triangles,occlusion:r.occlusion.triangles,msaa:r.msaa}));
   }
   console.log('BAKED HQ',pose,r.msaa,r.png.length);
+ }
  }
 }finally{await browser?.close();server.kill();}
