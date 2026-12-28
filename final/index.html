@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-DKYKKjHJ.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DRV7vDa7.css">
+  <script type="module" crossorigin src="./assets/index-BICTN_h2.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Ca_tC_og.css">
 </head>
 <body data-stage="warning">
   <canvas id="ar-garden-canvas" aria-label="Door placement view"></canvas>
@@ -96,7 +96,7 @@
       </div>
     </section>
     <section class="page ready" id="ready" aria-labelledby="ready-title" hidden>
-      <div class="scene-sound"><button type="button" class="icon-button" id="ready-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button><button type="button" class="icon-button" id="motion" aria-label="Motion controls" title="Motion controls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-20 12 12)"/><path d="M2 8a10 10 0 0 1 3-4m17 12a10 10 0 0 1-3 4"/><g class="motion-slash"><path d="m3 3 18 18" stroke="#101914" stroke-width="4"/><path d="m3 3 18 18"/></g></svg></button></div>
+      <div class="scene-sound"><button type="button" class="icon-button" id="ready-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button><button type="button" class="icon-button" id="motion" aria-label="Motion controls" title="Motion controls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-20 12 12)"/><path d="M2 8a10 10 0 0 1 3-4m17 12a10 10 0 0 1-3 4"/><g class="motion-slash"><path d="m3 3 18 18" stroke="#101914" stroke-width="4"/><path d="m3 3 18 18"/></g></svg></button><div class="mrsha-control" id="flat-mrsha-control" hidden><span class="mrsha-countdown" id="flat-mrsha-countdown" aria-hidden="true" hidden></span><button type="button" class="icon-button mrsha-button" id="flat-mrsha" aria-label="Mrsha animation" aria-pressed="true" title="Hide Mrsha"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#fff" d="M5.2 9.5C2.8 7.1 2.6 3.1 5 2.8c2.2-.3 3.8 3.4 4.1 4.1L12 5.2l2.9 1.7c.3-.7 1.9-4.4 4.1-4.1 2.4.3 2.2 4.3-.2 6.7l1.5 4.2-2 2.3.8 2.1-3.1-.6L12 21l-4-3.5-3.1.6.8-2.1-2-2.3z"/><path fill="#29302c" d="M7.4 11.6a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0Zm6.8 0a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0ZM10 15.1q2-1.6 4 0l-2 2.2z"/><path class="mrsha-slash-shadow" d="M3 3 21 21" fill="none" stroke="#101914" stroke-width="4" stroke-linecap="round"/><path class="mrsha-slash" d="M3 3 21 21" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></button><span id="flat-mrsha-status" class="sr-only" role="status"></span></div></div>
       <div class="placement-top">
         <h2 id="ready-title" tabindex="-1">A doorway awaits.</h2>
         <p id="entry-status" class="detail" role="status">Tap the door to open it.</p>
@@ -112,11 +112,12 @@
   <progress id="load-progress" aria-label="Garden asset download" hidden></progress>
   <div id="eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
   <div id="xr-overlay" hidden>
+    <div id="xr-dream-echo" class="page dream" aria-hidden="true" inert hidden></div>
     <div id="xr-eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
     <div class="xr-veil" aria-hidden="true"></div>
     <div id="xr-gesture" aria-label="Tap to place or open the door; drag vertically to adjust the height"></div>
     <div class="xr-instructions" id="xr-controls">
-      <div class="scene-sound"><button type="button" class="icon-button" id="xr-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button></div>
+      <div class="scene-sound"><button type="button" class="icon-button" id="xr-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button><div class="mrsha-control" id="xr-mrsha-control" hidden><span class="mrsha-countdown" id="xr-mrsha-countdown" aria-hidden="true" hidden></span><button type="button" class="icon-button mrsha-button" id="xr-mrsha" aria-label="Mrsha animation" aria-pressed="true" title="Hide Mrsha"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#fff" d="M5.2 9.5C2.8 7.1 2.6 3.1 5 2.8c2.2-.3 3.8 3.4 4.1 4.1L12 5.2l2.9 1.7c.3-.7 1.9-4.4 4.1-4.1 2.4.3 2.2 4.3-.2 6.7l1.5 4.2-2 2.3.8 2.1-3.1-.6L12 21l-4-3.5-3.1.6.8-2.1-2-2.3z"/><path fill="#29302c" d="M7.4 11.6a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0Zm6.8 0a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0ZM10 15.1q2-1.6 4 0l-2 2.2z"/><path class="mrsha-slash-shadow" d="M3 3 21 21" fill="none" stroke="#101914" stroke-width="4" stroke-linecap="round"/><path class="mrsha-slash" d="M3 3 21 21" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></button><span id="xr-mrsha-status" class="sr-only" role="status"></span></div></div>
       <div class="xr-top"><p id="xr-placement-title">Find a wall</p><p id="xr-placement-detail" role="status">Aim at a clear wall.</p></div>
       <div class="xr-bottom scene-controls">
         <button type="button" class="primary scene-primary" id="place-ar" disabled>Place door</button>
