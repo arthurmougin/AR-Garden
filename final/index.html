@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-CRMmYdrv.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-R9hEZw7a.css">
+  <script type="module" crossorigin src="./assets/index-j3Eb9p3i.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DsxzGESJ.css">
 </head>
 <body data-stage="warning">
   <canvas id="ar-garden-canvas" aria-label="Door placement view"></canvas>
@@ -86,9 +86,11 @@
       </div>
       <div class="ready-panel">
         <button type="button" class="primary" id="place-screen">Place door</button>
-        <button type="button" class="secondary-button" id="leave-tour" hidden>Back to the room</button>
+        <button type="button" class="secondary-button" id="leave-tour">Move door</button>
         <div class="motion-actions"><button type="button" class="motion-toggle" id="motion" aria-pressed="false" hidden>Enable motion</button><button type="button" class="motion-toggle" id="recenter" hidden>Recenter view</button></div>
+        <div class="mode-actions"><button type="button" class="motion-toggle" id="flat-enter-ar">Enter AR</button><button type="button" class="motion-toggle" id="flat-options">Options</button></div>
         <div class="ready-actions"><button type="button" class="text-button" id="ready-mute">Sound off</button><button type="button" class="text-button" id="restart">Replay prologue</button></div>
+        <p id="flat-status" class="load-detail" role="status"></p>
       </div>
     </section>
   </main>
@@ -97,9 +99,10 @@
   <div id="xr-overlay" hidden>
     <div id="xr-eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
     <div class="xr-veil" aria-hidden="true"></div>
+    <div id="xr-gesture" aria-label="Tap to place or open the door; drag vertically to adjust the height"></div>
     <div class="xr-instructions" id="xr-controls">
       <div class="xr-top"><p class="eyebrow">Garden of Sanctuary</p><p id="xr-placement-title">Find a wall</p><p id="xr-placement-detail" role="status">Aim at a clear wall.</p></div>
-      <div class="xr-bottom"><button type="button" class="primary" id="place-ar" disabled>Place door</button><button type="button" class="text-button" id="reset-ar" hidden>Move door</button><button type="button" class="text-button" id="exit-ar">Continue on screen</button></div>
+      <div class="xr-bottom"><button type="button" class="primary" id="place-ar" disabled>Place door</button><div class="xr-action-row"><button type="button" class="text-button" id="reset-ar">Move door</button><button type="button" class="text-button" id="auto-height">Auto height</button></div><div class="xr-action-row"><button type="button" class="text-button" id="exit-ar">Continue on screen</button><button type="button" class="text-button" id="xr-mute">Sound off</button></div><p id="height-status" class="load-detail" role="status"></p></div>
     </div>
   </div>
 </body>
