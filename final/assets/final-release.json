@@ -1,0 +1,98 @@
+{
+  "schema": "garden-final-v1",
+  "sourceCommit": "1435ef22bb49f2c1caeec352d105bf9858eb1c7e",
+  "assets": {
+    "assets/portal-25d/door-lite.glb": {
+      "bytes": 1444756,
+      "sha256": "b757ce1e5ab4338c4e0bdbf45cf1a933db9acc2af3addd353797ae3167fb669a"
+    },
+    "assets/portal-25d/metadata.json": {
+      "bytes": 431,
+      "sha256": "1962ba89c938b137a414624c71d9892f938785310687aef1976d0b27cdfd264b"
+    },
+    "assets/portal-25d/hybrid.json": {
+      "bytes": 1850,
+      "sha256": "5816a5d5f5ef7b85fa4b45188b4cc606f30462f3857509570353cedf2826560f"
+    },
+    "assets/portal-25d/hybrid-foundation.ktx2": {
+      "bytes": 2629866,
+      "sha256": "9ba0f5b0da577dec7c2a216d81401fc2f0871fd3f309496707beba0b4903bb2e"
+    },
+    "assets/portal-25d/hybrid-appearance.ktx2": {
+      "bytes": 341061,
+      "sha256": "67fe1862890a48d0872c17156603e3e18b3d481c8e29e9bf1776a84759965983"
+    },
+    "assets/portal-25d/hybrid-terrain.bin": {
+      "bytes": 168152,
+      "sha256": "ebb34c84f03112c0b94146309c7046ae5ccf5c53a9b810f54c0d7dfb03e62c01"
+    },
+    "assets/portal-25d/hybrid-dome.bin": {
+      "bytes": 256160,
+      "sha256": "901b4722ffa92b5f9b471062aaea77402f370a189d3b832b8932baad34197dc0"
+    },
+    "assets/portal-25d/hybrid-objects.bin": {
+      "bytes": 105992,
+      "sha256": "412a2b066b0188356a7508b7a5a64b96facf3c12111778fbbad1401c9e38a87e"
+    },
+    "assets/portal-25d/hybrid-grass.bin": {
+      "bytes": 75128,
+      "sha256": "843cfb19604b04e8e5b02eeac3647e93fcdac5c9816d47786cb84df7d9e33a87"
+    },
+    "assets/portal-25d/hybrid-final-grass-mask.ktx2": {
+      "bytes": 187447,
+      "sha256": "a025029a32b9d2bc5e55a21291072e9603813ec2f7126e6477910fc6a129ac96"
+    },
+    "assets/portal-25d/hybrid-final-flower-relief.json": {
+      "bytes": 308,
+      "sha256": "28254c419d66cf4c8ecd0b710e55ee160ab8daa85f9d7029f62f329524a3d8d1"
+    },
+    "assets/portal-25d/hybrid-final-flower-relief.ktx2": {
+      "bytes": 368945,
+      "sha256": "14453f0562b42976a29c8aad2cef64045c01283350a4dba93876e39c15ae3418"
+    },
+    "assets/portal-25d/hybrid-final-flower-relief.bin": {
+      "bytes": 87272,
+      "sha256": "8d7169abf7b411bd56058bbd62a81fcccc648f15b4a4969255f37c198813577a"
+    },
+    "assets/gaussian-experience/envelope.json": {
+      "bytes": 1082,
+      "sha256": "14923e041b3383a9b79d2869d6520269c8f27739c49c2befadbc494e9b5ce255"
+    },
+    "assets/gaussian-experience/mrsha/manifest.json": {
+      "bytes": 6838,
+      "sha256": "3915ad304b24ee3cc4a89beed7c317797fe2eef425524feb3bc52223a57a8481"
+    },
+    "assets/gaussian-experience/mrsha/finale-01.glb": {
+      "bytes": 490800,
+      "sha256": "81cba3e63bb8cdc63cb5e38d7e89ce0293a9a171edbaf9af81dcce0282b309f9"
+    },
+    "assets/gaussian-experience/mrsha/finale-02.glb": {
+      "bytes": 485548,
+      "sha256": "73eec811b538aace15b1fb1e271e02f0db7050901033b7025963fa48f7a993b9"
+    },
+    "assets/gaussian-experience/mrsha/finale-03.glb": {
+      "bytes": 338136,
+      "sha256": "2f22484c68e3eaf44067d81fefbc1f19184f971ac9ae6c476835284b8219ed41"
+    },
+    "assets/gaussian-experience/mrsha/finale-04.glb": {
+      "bytes": 181464,
+      "sha256": "4f52c4d26d08fd9571ec15932b4fb849c06439024d48ad4a6a0e84f8ce51f63a"
+    },
+    "assets/gaussian-experience/mrsha/finale-05.glb": {
+      "bytes": 552996,
+      "sha256": "707f450d0bd18a977c356325ebae3e84f1cbe2d4d454e15c515480f6547b9df4"
+    },
+    "assets/gaussian-experience/mrsha/finale-06.glb": {
+      "bytes": 1044052,
+      "sha256": "ca3c08b2dec75856e9fa69d8f37e6298827dd2be06f9202958636be008387cc7"
+    },
+    "basis/basis_transcoder.js": {
+      "bytes": 57529,
+      "sha256": "8478b5b6d6b74e7d3082b89f6417321d8d1dc0307f2b30d4484bb11b441696a1"
+    },
+    "basis/basis_transcoder.wasm": {
+      "bytes": 527333,
+      "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a"
+    }
+  }
+}
