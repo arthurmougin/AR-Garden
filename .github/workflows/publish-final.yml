@@ -47,7 +47,7 @@ jobs:
           target="$RUNNER_TEMP/garden-final-pages"
           git worktree add --detach "$target" origin/gh-pages
           mkdir -p "$target/final"
-          rsync -a --delete .release-work/final/ "$target/final/"
+          rsync -ac --delete .release-work/final/ "$target/final/"
           git -C "$target" add -- final
           if git -C "$target" diff --cached --quiet; then
             echo "Final build is already current."
