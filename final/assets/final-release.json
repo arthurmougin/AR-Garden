@@ -1,6 +1,6 @@
 {
   "schema": "garden-final-v1",
-  "sourceCommit": "93b0c83aab272ee5d2be17870d3f687dbdd15877",
+  "sourceCommit": "e833467bbcca749b2c2c8d2c03e88729ef4dda1a",
   "assets": {
     "assets/portal-25d/door-lite.glb": {
       "bytes": 1444756,
@@ -32,7 +32,7 @@
     },
     "assets/portal-25d/hybrid-objects.bin": {
       "bytes": 105992,
-      "sha256": "412a2b066b0188356a7508b7a5a64b96facf3c12111778fbbad1401c9e38a87e"
+      "sha256": "e3ce606eee62aa1f28fb695fcb34ad232aa3063170fe566d6980c31fd97ba5bc"
     },
     "assets/portal-25d/hybrid-grass.bin": {
       "bytes": 75128,
