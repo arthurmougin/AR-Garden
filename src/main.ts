@@ -50,13 +50,12 @@ function prepareDreamEcho(){
   copy.querySelectorAll("a").forEach(el=>el.removeAttribute("href"));
   dreamEcho.append(copy);dreamEcho.hidden=false;overlay.classList.add("wake-from-dream");
 }
-let mrshaEnabled=true;
 const mrshaModes=["flat","xr"] as const;
 for(const mode of mrshaModes){
   button(mode+"-mrsha").onclick=()=>{
     if(!garden||current!==(mode==="flat"?"ready":"xr"))return;
-    mrshaEnabled=!mrshaEnabled;
-    garden.setMrshaEnabled(mrshaEnabled);
+    const toggle=button(mode+"-mrsha");
+    garden.setMrshaEnabled(toggle.getAttribute("aria-pressed")!=="true");
   };
 }
 window.addEventListener("garden:mrsha-state",event=>{
@@ -64,22 +63,22 @@ window.addEventListener("garden:mrsha-state",event=>{
   const prefix=mode==="screen"?"flat":"xr",control=byId(prefix+"-mrsha-control"),toggle=button(prefix+"-mrsha"),counter=byId(prefix+"-mrsha-countdown"),status=byId(prefix+"-mrsha-status");
   control.hidden=remaining===null;
   toggle.setAttribute("aria-pressed",String(enabled));
-  toggle.title=enabled?"Hide Mrsha":"Show Mrsha";
+  toggle.title=enabled?"Hide Mrsha":remaining!==null&&remaining>0?"Show Mrsha now":"Show Mrsha";
   counter.hidden=remaining===null||remaining<=0;
   counter.textContent=remaining!==null&&remaining>0?String(remaining):"";
-  const message=remaining===null?"":remaining<0?"Mrsha hidden.":remaining>0?"Mrsha will appear shortly.":"Mrsha animation playing.";
+  const message=remaining===null?"":remaining<0?"Mrsha hidden.":remaining>0?"Mrsha will appear automatically. Activate now to skip the countdown.":"Mrsha animation playing.";
   if(status.textContent!==message)status.textContent=message;
 });
 const motionButton=button("motion"),recenterButton=button("recenter"),setupMotion=button("setup-motion");
 setupMotion.hidden=false;
-motionButton.hidden=!motionCapable;recenterButton.hidden=false;
+motionButton.hidden=!motionCapable;recenterButton.hidden=!motionCapable||motionStatus==="unavailable"||motionStatus==="denied";
 function syncMotion(){
   motionButton.setAttribute("aria-pressed",String(autoMotionWanted));
   motionButton.disabled=!motionCapable||motionPromptPending;
   motionButton.title=motionStatus==="denied"||motionStatus==="unavailable"?"Motion unavailable; drag to look around.":autoMotionWanted?"Disable motion controls":"Enable motion controls";
   motionButton.setAttribute("aria-label","Motion controls");
   motionButton.dataset.active=String(autoMotionWanted);
-  recenterButton.hidden=false;
+  recenterButton.hidden=!motionCapable||motionStatus==="unavailable"||motionStatus==="denied";
   setupMotion.setAttribute("aria-pressed",String(autoMotionWanted));
   setupMotion.disabled=!motionCapable||motionPromptPending;
   byId("setup-motion-detail").textContent=!motionCapable?"Not available on this device. Drag to look around.":motionPromptPending?"Requesting motion access...":autoMotionWanted?"Enabled for the on-screen experience.":motionStatus==="denied"?"Permission declined. Drag to look around instead.":"Move your phone to look around on screen.";

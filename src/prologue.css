@@ -89,14 +89,16 @@ body[data-stage=xr-waking] .xr-veil{visibility:visible;animation:wake-exposure v
 @media(max-height:680px){.dream{padding-block-end:198px}.dream-center{padding-block:8px}.dream .load-panel{padding-top:24px}.dream-lines{gap:16px}}
 
 /* Quiet controls. No extra menus or duplicated labels in the experience. */
-:root{--control-size:48px;--control-inset:12px}
+:root{--control-size:58px;--control-inset:12px}
 .icon-button{
-  box-sizing:border-box;display:inline-grid;place-items:center;flex:0 0 var(--control-size);
+  box-sizing:border-box;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:0 0 var(--control-size);
   width:var(--control-size);height:var(--control-size);min-width:44px;min-height:44px;padding:0;
   border:1px solid #d8b77967;border-radius:12px;background:#101914ed;color:#f5e6ca;
   box-shadow:0 2px 9px #0005;cursor:pointer;touch-action:manipulation;pointer-events:auto;
 }
-.icon-button svg{width:24px;height:24px;pointer-events:none}
+.icon-button svg{width:24px;height:24px;flex:none;pointer-events:none}
+.icon-label{font:600 10px/1.1 var(--ui);white-space:nowrap;pointer-events:none}
+.icon-button[aria-pressed=false] .icon-label{opacity:.94}
 .icon-button:focus-visible{outline:2px solid #ffe4a8;outline-offset:3px}
 .icon-button:disabled{opacity:.55}
 .icon-button[aria-pressed=true]{background:#263e2be8;border-color:#c1d9a0;color:#e3f0d7}
@@ -109,12 +111,12 @@ body[data-stage=xr-waking] .xr-veil{visibility:visible;animation:wake-exposure v
 .scene-sound,.dream-top{position:absolute;top:max(var(--control-inset),env(safe-area-inset-top));right:max(var(--control-inset),env(safe-area-inset-right));width:auto;z-index:3;pointer-events:none}
 .scene-sound button,.dream-top button{pointer-events:auto}
 .ready{padding:max(16px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(to bottom,#0a0a094f,transparent 16%,transparent 84%,#08090978 100%)}
-.ready .placement-top{max-width:min(100%,36rem);padding:0 58px;min-height:48px}
+.ready .placement-top{max-width:min(100%,36rem);padding:0 70px;min-height:58px}
 .ready .placement-top h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 .ready .placement-top .detail{font-size:12px;margin:6px auto;color:#f6eee1;text-shadow:0 1px 4px #000}
 .ready.portal-open .placement-top{opacity:0}
 .xr-instructions{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
-.xr-top{max-width:min(calc(100% - 112px),28rem);padding:8px 10px;border-radius:10px;background:#121711e8;border-color:#d8b77950}
+.xr-top{max-width:min(calc(100% - 132px),28rem);padding:8px 10px;border-radius:10px;background:#121711e8;border-color:#d8b77950}
 #xr-placement-title{font:600 16px/1.2 var(--ui);margin:0 0 5px}
 #xr-placement-detail{font-size:12px;line-height:1.35}
 #xr-overlay.portal-open .xr-bottom{flex-direction:column;gap:6px}
@@ -133,7 +135,7 @@ body[data-stage=xr] #xr-gesture{pointer-events:auto}
 .credit-list h3{margin:0 0 7px;font:600 15px/1.35 var(--ui);color:var(--paper)}
 .credit-list p{font:14px/1.6 var(--ui);color:var(--dim);margin:0 0 5px}
 .credits .credit-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px}
-@media(max-width:350px){.icon-bar{gap:6px}.xr-top{max-width:calc(100% - 100px);padding:7px}.ready .placement-top{padding:0 50px}}
+@media(max-width:350px){.icon-bar{gap:6px}.xr-top{max-width:calc(100% - 132px);padding:7px}.ready .placement-top{padding:0 65px}}
 
 /* Debug HUD stays clear of the sound control; normal users never see it. */
 .final-debug{left:8px;right:auto;max-width:calc(100vw - 76px)}
@@ -165,7 +167,9 @@ body[data-stage=xr-waking] #xr-dream-echo{animation:dream-dissolve var(--wake-du
   body[data-stage=waking] #entry,#xr-dream-echo{display:none!important;animation:none!important}
 }
 .mrsha-control{position:relative;display:grid;place-items:center;pointer-events:none}
-.mrsha-countdown{position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);min-width:30px;padding:5px 8px;border-radius:20px;border:1px solid #d8b77967;background:#101914ed;color:#fff;text-align:center;font:600 14px/1.2 var(--ui);font-variant-numeric:tabular-nums;pointer-events:none}
+.mrsha-countdown{position:absolute;right:-5px;top:-5px;z-index:1;display:grid;place-items:center;min-width:21px;height:21px;padding:0 4px;border-radius:50px;border:1px solid #101914;background:#e6c88c;color:#181a14;text-align:center;font:700 12px/1 var(--ui);font-variant-numeric:tabular-nums;pointer-events:none}
 .mrsha-button .mrsha-slash,.mrsha-button .mrsha-slash-shadow{display:none}
 .mrsha-button[aria-pressed=false] .mrsha-slash,.mrsha-button[aria-pressed=false] .mrsha-slash-shadow{display:block}
 .mrsha-button[aria-pressed=false] svg{opacity:.7}
+
+@media(max-height:360px) and (orientation:landscape){.scene-sound{gap:4px;--control-size:48px}.scene-sound .icon-button svg{width:20px;height:20px}.scene-sound .icon-label{font-size:9px}}

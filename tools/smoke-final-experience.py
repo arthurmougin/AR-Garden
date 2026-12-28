@@ -52,9 +52,18 @@ try:
         assert page.locator('#flat-mrsha').is_visible()
         assert page.locator('#flat-mrsha-countdown').is_visible()
         assert 1<=int(page.locator('#flat-mrsha-countdown').inner_text())<=5
+        assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='false'
+        assert not in_d['screen']['avatarEnabled']
+        badge=page.locator('#flat-mrsha-countdown').bounding_box();icon=page.locator('#flat-mrsha').bounding_box()
+        assert icon['x']+icon['width']-badge['width']<badge['x']<icon['x']+icon['width'] and badge['y']<icon['y']<badge['y']+badge['height'],(icon,badge)
+        assert page.locator('#flat-share').bounding_box()['y']>=icon['y']+icon['height']
+        assert 79.9<=in_d['flatCamera']['verticalFov']<=80.01 and in_d['flatCamera']['horizontalFov']<45,in_d
+        print('PORTRAIT FOV + BADGE PASS',flush=True)
         page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible",timeout=6000)
         delay=page.evaluate("performance.now()-window.doorOpenedAt")
         assert 4950<=delay<=5650,delay
+        assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='true'
+        assert page.locator('#flat-mrsha-countdown').is_hidden()
         print('MRSHA DELAY PASS',round(delay,1),'ms',flush=True)
         assert in_d['poseHold']==2 and abs(in_d['writingDuration']-10.9)<.01
         first=page.evaluate('performance.now()');page.wait_for_function('gardenFinal.diagnostics.frame===1',timeout=4000)
@@ -78,18 +87,35 @@ try:
         page.wait_for_function("!gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower===0")
         assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='false'
         assert not page.locator('#flat-mrsha-countdown').is_visible()
-        # Start and cancel a fresh countdown, then wait beyond its deadline.
+        # Manual on/off must never schedule a countdown.
         page.locator('#flat-mrsha').click()
-        assert page.locator('#flat-mrsha-countdown').inner_text()=='5'
+        assert page.locator('#flat-mrsha-countdown').is_hidden()
+        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower>0",timeout=1000)
+        assert page.evaluate("gardenFinal.diagnostics.frame===0")
+        assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='true'
         page.locator('#flat-mrsha').click()
         page.wait_for_timeout(5300)
         assert page.evaluate("!gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower===0")
-        # A fresh countdown starts at frame zero and restores the moving light.
+        assert page.locator('#flat-mrsha-countdown').is_hidden()
+        # The explicit off preference survives reopening the door.
+        page.locator('#leave-tour').click()
+        page.wait_for_function("!document.querySelector('#place-screen').disabled")
+        page.locator('#place-screen').click()
+        page.locator('#flat-mrsha').wait_for(timeout=15000)
+        assert page.locator('#flat-mrsha-countdown').is_hidden()
+        assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='false'
         page.locator('#flat-mrsha').click()
-        assert page.locator('#flat-mrsha-countdown').inner_text()=='5'
-        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower>0",timeout=7000)
-        assert page.evaluate("gardenFinal.diagnostics.frame===0")
-        assert not page.locator('#flat-mrsha-countdown').is_visible()
+        assert page.locator('#flat-mrsha-countdown').is_hidden()
+        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower>0",timeout=1000)
+        # Reopening with Mrsha allowed starts the one automatic countdown.
+        page.locator('#leave-tour').click()
+        page.wait_for_function("!document.querySelector('#place-screen').disabled")
+        page.locator('#place-screen').click()
+        page.locator('#flat-mrsha-countdown').wait_for(timeout=15000)
+        assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='false'
+        page.locator('#flat-mrsha').click()
+        assert page.locator('#flat-mrsha-countdown').is_hidden()
+        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower>0",timeout=1000)
         print('MRSHA TOGGLE + SHADER LIGHT PASS',flush=True)
         page.locator('#leave-tour').click()
         page.wait_for_function("document.querySelector('#place-screen').disabled === false")

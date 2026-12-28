@@ -62,13 +62,13 @@ try:
   pose(18,103)
   before=diag();assert abs(before['flatCamera']['yaw'])>.15 and abs(before['flatCamera']['pitch'])>.15,before
   assert before['screen']['openness']==0
-  page.get_by_role('button',name='Recenter view').click();pose(0,180)
+  page.get_by_role('button',name='Recenter orientation').click();pose(0,180)
   d=diag();assert d['flatCamera']['posture']=='reclined' and abs(d['flatCamera']['pitch'])<.03,d
   pose(22.918,180)
   d=diag();assert abs(d['flatCamera']['roll']+.4)<.035 and abs(d['flatCamera']['yaw'])<.035 and abs(d['flatCamera']['pitch'])<.035,d
   pose(0,180);assert abs(diag()['flatCamera']['roll'])<.035
   pose(0,165);d=diag();assert abs(d['flatCamera']['pitch'])>.15,d
-  page.get_by_role('button',name='Recenter view').click();pose(0,180)
+  page.get_by_role('button',name='Recenter orientation').click();pose(0,180)
   pose(0,165)
   before=diag()
   page.mouse.move(180,390);page.mouse.down();page.mouse.move(240,390,steps=6);page.mouse.up()
@@ -88,11 +88,12 @@ try:
   page.wait_for_function("gardenFinal.diagnostics.phase==='inside'",timeout=20000)
   d=diag();cam=d['flatCamera']
   assert cam['doorLocal'][2]>=cam['apertureZ']+.062,d
+  assert 79.9<=cam['verticalFov']<=80.01 and cam['horizontalFov']<45,cam
   assert abs(cam['doorLocal'][0])>.025,d
   assert abs(cam['yaw']-initialYaw)<.05 and abs(cam['pitch']-expectedPitch)<.05,d
   assert cam['motionStatus']=='active' and cam['posture']=='reclined',d
   page.screenshot(path=str(out/'threshold-turned.png'))
-  page.get_by_role('button',name='Recenter view').click();pose(0,180)
+  page.get_by_role('button',name='Recenter orientation').click();pose(0,180)
   d=diag();assert abs(d['flatCamera']['yaw'])<.03 and abs(d['flatCamera']['pitch'])<.03,d
   assert abs(d['flatCamera']['doorLocal'][2]-(d['flatCamera']['apertureZ']+.065))<.004,d
   # Turning the phone around the optical axis at the threshold rotates only
@@ -102,7 +103,7 @@ try:
   assert abs(rolled['roll']+.4)<.035 and abs(rolled['yaw'])<.035 and abs(rolled['pitch'])<.035,rolled
   assert all(abs(a-b)<.005 for a,b in zip(before_roll['position'],rolled['position'])),rolled
   page.screenshot(path=str(out/'threshold-rolled.png'))
-  page.get_by_role('button',name='Recenter view').click();pose(22.918,180)
+  page.get_by_role('button',name='Recenter orientation').click();pose(22.918,180)
   assert abs(diag()['flatCamera']['roll'])<.035
   motion=page.get_by_role('button',name='Motion controls');assert motion.get_attribute('aria-pressed')=='true'
   motion.click();assert motion.get_attribute('aria-pressed')=='false'

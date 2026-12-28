@@ -122,9 +122,12 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
      " | "+(floor.confirmed?"confirmed":floor.source??"no estimate");
    }
   }
-  // Preserve a useful horizontal view of the meadow and Mrsha even in portrait.
-  // AR itself always keeps the headset's/phone's real projection.
-  const gardenFov=()=>Math.min(112,Math.max(64,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(29))/camera.aspect))));
+  // Keep the rectilinear projection comfortable in portrait and landscape.
+  // Prior 112-degree vertical cap caused exaggerated stretching near edges.
+  // Preserve the 58-degree horizontal target where possible, but cap the
+  // vertical and horizontal angles. AR keeps the device's real projection.
+  const verticalForHorizontal=(degrees:number)=>THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(degrees/2))/camera.aspect));
+  const gardenFov=()=>Math.min(80,verticalForHorizontal(86),Math.max(50,verticalForHorizontal(58)));
   function queue(){if(!raf&&flatActive&&!renderer.xr.isPresenting)raf=requestAnimationFrame(t=>{raf=0;drawPreview(t);});}
   function pauseFlat(){if(flatActive)pausedAt=performance.now();flatActive=false;if(raf){cancelAnimationFrame(raf);raf=0;}room.suspend();}
   function limits(){
@@ -372,9 +375,12 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    startScreenPlacement:startScreen,resumeScreenPlacement:resumeScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:()=>{const placed=room.place();if(placed)drawPreview();return placed;},resetScreenDoor:()=>startScreen(true),openScreenDoor,exitScreenTour:()=>startScreen(true),
    enterAR,tapAR,adjustARHeight:(delta:number)=>!arPortal.isOpening&&!arPortal.isOpen&&placementAR.adjustHeight(delta),autoARHeight:()=>{if(!arPortal.isOpening&&!arPortal.isOpen)placementAR.autoHeight();},activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
-   setMrshaEnabled:(enabled:boolean)=>{screenPortal.setAvatarEnabled(enabled);arPortal.setAvatarEnabled(enabled);},
+   setMrshaEnabled:(enabled:boolean)=>{
+    const active=session?arPortal:screenPortal,idle=session?screenPortal:arPortal;
+    idle.setAvatarPreference(enabled);active.setAvatarEnabled(enabled);
+   },
    setDiagnosticSpill:(enabled:boolean)=>{if(debugEnabled){garden.setDoorSpillEnabled(enabled);drawPreview();}},
-   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,roll:cameraRoll,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,mrshaLightPower:garden.uniforms.powerA.value+garden.uniforms.powerB.value,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
+   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,verticalFov:camera.fov,horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect)),yaw:cameraYaw,pitch:cameraPitch,roll:cameraRoll,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,mrshaLightPower:garden.uniforms.powerA.value+garden.uniforms.powerB.value,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
   };
   if(debugEnabled)Object.assign(window,{gardenFinal:api});
   return api;

@@ -20,7 +20,7 @@ try:
   def icons(ids):
    for id in ids:
     el=page.locator("#"+id);b=el.bounding_box()
-    assert b and b["width"]>=44 and b["height"]>=44 and el.get_attribute("aria-label") and el.locator("svg").count()==1,(id,b)
+    assert b and b["width"]>=44 and b["height"]>=44 and el.get_attribute("aria-label") and el.locator("svg").count()==1 and el.locator(".icon-label").is_visible(),(id,b)
     assert b["x"]>=0 and b["y"]>=0 and b["x"]+b["width"]<=page.viewport_size["width"]+1 and b["y"]+b["height"]<=page.viewport_size["height"]+1,(id,b)
   def mock_ar():
    page.evaluate("""()=>{window.mock={height:0,taps:0,moves:0,auto:0,mrsha:true};const g=gardenFinal;
@@ -32,7 +32,7 @@ try:
     g.autoARHeight=()=>{mock.auto++};
     const mrshaState=(remaining,enabled)=>window.dispatchEvent(new CustomEvent('garden:mrsha-state',{detail:{mode:'ar',remaining,enabled}}));
     window.mockMrshaState=mrshaState;
-    g.setMrshaEnabled=enabled=>{mock.mrsha=enabled;mrshaState(enabled?5:-1,enabled)};
+    g.setMrshaEnabled=enabled=>{mock.mrsha=enabled;mrshaState(enabled?0:-1,enabled)};
     g.resetARDoor=()=>{mock.moves++;mrshaState(null,mock.mrsha);state('candidate')};
     g.openARDoor=()=>{window.dispatchEvent(new Event('garden:door-opening'));return true};
     g.exitAR=async()=>window.dispatchEvent(new Event('garden:ar-ended'));}""")
@@ -70,6 +70,8 @@ try:
   page.set_viewport_size({"width":360,"height":800})
   sound=page.locator("#ready-mute").bounding_box();motion=page.locator("#motion").bounding_box()
   assert abs(sound["x"]-motion["x"])<1 and motion["y"]>=sound["y"]+sound["height"]
+  share=page.locator("#flat-share").bounding_box()
+  assert abs(share["x"]-motion["x"])<1 and share["y"]>=motion["y"]+motion["height"]
   page.evaluate("""()=>{window.copied=[];Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(url)=>copied.push(url)}})}""")
   page.locator("#flat-share").click()
   assert page.evaluate("copied[0]==='https://arthurmougin.github.io/AR-Garden/final/'")
@@ -81,15 +83,21 @@ try:
   assert page.locator("#xr-mute").get_attribute("aria-pressed")=="true"
   page.locator("#motion").click();assert page.locator("#ready-mute").get_attribute("aria-pressed")=="true"
   assert page.locator("#recenter").is_visible() and page.locator("#flat-enter-ar").is_visible()
+  page.wait_for_function("gardenFinal.diagnostics.flatCamera.motionStatus==='waiting' || gardenFinal.diagnostics.flatCamera.motionStatus==='active'")
+  page.evaluate("window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:90,gamma:0}))")
+  page.wait_for_function("gardenFinal.diagnostics.flatCamera.motionStatus==='active'")
   page.locator("#place-screen").click();page.wait_for_function("gardenFinal.diagnostics.screen.openness>0")
   assert page.locator("#leave-tour").is_visible()
   page.locator("#leave-tour").click()
   page.wait_for_function("!document.querySelector('#place-screen').disabled")
+  # A reset requests a fresh base pose; emulate the real device's next sample.
+  page.evaluate("window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:90,gamma:0}))")
+  page.wait_for_function("gardenFinal.diagnostics.flatCamera.motionStatus==='active'")
   assert page.locator("#place-screen").inner_text()=="Open door"
   assert not page.locator("#leave-tour").is_visible()
   page.locator("#place-screen").click()
   page.wait_for_function("gardenFinal.diagnostics.phase==='inside'",timeout=20000)
-  icons(["ready-mute","flat-home","flat-share","leave-tour","motion","recenter","flat-enter-ar"])
+  icons(["ready-mute","flat-home","flat-share","leave-tour","motion","recenter","flat-enter-ar","flat-mrsha"])
   assert page.locator("#ready .placement-top").evaluate("(el)=>getComputedStyle(el).opacity")=="1"
   page.wait_for_timeout(3000)
   assert page.locator("#ready .placement-top").evaluate("(el)=>getComputedStyle(el).opacity")=="1"
@@ -134,15 +142,18 @@ try:
   assert not page.locator("#auto-height").is_visible()
   page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,300,steps=6);page.mouse.up()
   assert page.evaluate("mock.height")==h
-  page.evaluate("window.dispatchEvent(new Event('garden:door-opened'));mockMrshaState(5,true)")
+  page.evaluate("window.dispatchEvent(new Event('garden:door-opened'));mockMrshaState(5,false)")
   icons(["xr-mrsha"])
   assert page.locator("#xr-mrsha-countdown").inner_text()=="5"
+  assert page.locator("#xr-mrsha").get_attribute("aria-pressed")=="false"
+  assert page.locator("#xr-share").bounding_box()["y"]>=page.locator("#xr-mrsha").bounding_box()["y"]+page.locator("#xr-mrsha").bounding_box()["height"]
+  page.locator("#xr-mrsha").click()
+  assert page.evaluate("mock.mrsha===true") and page.locator("#xr-mrsha-countdown").is_hidden()
+  assert page.locator("#xr-mrsha").get_attribute("aria-pressed")=="true"
   page.locator("#xr-mrsha").click()
   assert page.evaluate("mock.mrsha===false") and page.locator("#xr-mrsha-countdown").is_hidden()
-  assert page.locator("#xr-mrsha").get_attribute("aria-pressed")=="false"
   page.locator("#xr-mrsha").click()
-  assert page.evaluate("mock.mrsha===true") and page.locator("#xr-mrsha-countdown").inner_text()=="5"
-  page.evaluate("mockMrshaState(0,true)")
+  assert page.evaluate("mock.mrsha===true") and page.locator("#xr-mrsha-countdown").is_hidden()
   assert not page.locator("#xr-overlay").evaluate("(el)=>el.classList.contains('portal-open')")
   page.wait_for_timeout(3000)
   assert not page.locator("#xr-overlay").evaluate("(el)=>el.classList.contains('portal-open')")
@@ -196,6 +207,15 @@ try:
   page.evaluate("finishEnd()");page.locator("#warning").wait_for()
   assert page.locator("#xr-overlay").is_hidden()
   page.locator("#credits-link").click();page.locator("#credits").wait_for()
+  # Unsupported capabilities must not expose dead navigation/sensor controls.
+  unsupported=browser.new_page(viewport={"width":360,"height":800},reduced_motion="reduce")
+  unsupported.add_init_script("Object.defineProperty(navigator,'xr',{configurable:true,value:undefined});Object.defineProperty(window,'DeviceOrientationEvent',{configurable:true,value:undefined})")
+  unsupported.goto(base,wait_until="domcontentloaded")
+  unsupported.locator("#accept").click();unsupported.locator("#begin").click();unsupported.locator("#skip").click()
+  unsupported.locator("#wake").wait_for(timeout=90000);unsupported.locator("#wake").click()
+  unsupported.locator("#ready").wait_for(timeout=12000)
+  assert unsupported.locator("#flat-enter-ar").is_hidden() and unsupported.locator("#recenter").is_hidden() and unsupported.locator("#motion").is_hidden()
+  unsupported.close()
   assert not errors,errors
   print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset, flat return, Home from flat and XR, retained assets/consent, safe session-end failure, sharing, motion button location, delayed hints, locked open AR placement, XR dream dissolve and Mrsha toggle",flush=True)
   browser.close()

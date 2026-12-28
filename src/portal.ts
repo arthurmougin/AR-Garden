@@ -45,25 +45,30 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  if(!hinge)throw Error("Missing hinge pivot");
  const rest=hinge.quaternion.clone();
  let opened=false,opening=false,lastTime:number|undefined,appearanceMode:"screen"|"ar"|null=null;
- let openedAt:number|undefined,avatarStarted=false,avatarEnabled=showAvatar;
- let previousCountdown:number|null=null,previousEnabled=avatarEnabled;
+ // The automatic schedule is armed on opening, not on manually enabling
+ // Mrsha. Keep the actual visible/pressed state independent of preference.
+ let openedAt:number|undefined,avatarStarted=false,avatarAllowed=showAvatar;
+ let previousCountdown:number|null=null,previousEnabled=false;
  function countdown():number|null{
   if(!showAvatar||!opened)return null;
-  if(!avatarEnabled)return -1;
   if(avatarStarted)return 0;
-  return Math.max(1,Math.ceil(MRSHA_START_DELAY_SECONDS-(openedAt===undefined?0:Math.max(0,((lastTime??openedAt)-openedAt)/1000))));
+  if(openedAt===undefined)return -1;
+  return Math.max(1,Math.ceil(MRSHA_START_DELAY_SECONDS-Math.max(0,((lastTime??openedAt)-openedAt)/1000)));
  }
  function publishAvatarState(){
   const remaining=countdown();
-  if(remaining===previousCountdown&&avatarEnabled===previousEnabled)return;
-  previousCountdown=remaining;previousEnabled=avatarEnabled;
-  window.dispatchEvent(new CustomEvent("garden:mrsha-state",{detail:{mode,remaining,enabled:avatarEnabled}}));
+  if(remaining===previousCountdown&&avatarStarted===previousEnabled)return;
+  previousCountdown=remaining;previousEnabled=avatarStarted;
+  window.dispatchEvent(new CustomEvent("garden:mrsha-state",{detail:{mode,remaining,enabled:avatarStarted}}));
  }
+ // Updating the idle portal must never mutate its shared avatar or light.
+ function setAvatarPreference(enabled:boolean){avatarAllowed=showAvatar&&enabled;}
  function setAvatarEnabled(enabled:boolean){
-  const next=showAvatar&&enabled;
-  if(next===avatarEnabled)return;
-  avatarEnabled=next;
-  if(opened)resetAvatar();
+  setAvatarPreference(enabled);
+  if(!opened||!showAvatar)return;
+  if(avatarStarted===avatarAllowed&&openedAt===undefined)return;
+  resetAvatar();
+  if(avatarAllowed){avatarStarted=true;avatar.root.visible=true;}
   publishAvatarState();
  }
  let lastPose=-1,blend=1,sourcePower=0,targetPower=0;
@@ -76,7 +81,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   if(!root.quaternion.equals(door.quaternion))root.quaternion.copy(door.quaternion);
   if(!root.scale.equals(door.scale))root.scale.copy(door.scale);
   if(garden.world.parent!==root)root.add(garden.world);
-  avatar.root.visible=avatarEnabled&&avatarStarted;
+  avatar.root.visible=avatarStarted;
  }
  function appear(mode:"screen"|"ar"){
   if(!door.visible)return;appearanceMode=mode;materialization.begin();
@@ -95,7 +100,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   const dt=lastTime===undefined?0:Math.min(.10,Math.max(0,(time-lastTime)/1000));lastTime=Math.max(lastTime??time,time);
   const wasAppearing=materialization.isActive;materialization.update(dt);if(wasAppearing)materialization.updateMatrix();
   if(wasAppearing&&!materialization.isActive&&appearanceMode){window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));appearanceMode=null;}
-  if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;openedAt=avatarEnabled?time:undefined;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}
+  if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;openedAt=avatarAllowed?time:undefined;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}
   openness=opened?1:THREE.MathUtils.clamp(hinge!.quaternion.angleTo(rest)/(Math.PI*2/3),0,1);
   const showing=opening||opened;root.visible=showing;aperture.visible=showing&&!inside;
   if(light.active){
@@ -126,12 +131,13 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   spillPower=base*openness;
   color.copy(light.active?light.color:FALLBACK_COLOR);
   garden.setDoorLight(spillPower,color,projection,lightAperture);
-  if(opened&&avatarEnabled&&openedAt===undefined)openedAt=time;
-  if(!avatarEnabled||!opened||openedAt===undefined||time-openedAt<MRSHA_START_DELAY_SECONDS*1000){
-   avatar.root.visible=false;publishAvatarState();return;
-  }
-  if(!avatarStarted){avatarStarted=true;avatar.root.visible=true;}
-  else avatar.tick(dt);
+  if(!opened){avatar.root.visible=false;publishAvatarState();return;}
+  if(!avatarStarted){
+   if(openedAt===undefined||time-openedAt<MRSHA_START_DELAY_SECONDS*1000){
+    avatar.root.visible=false;publishAvatarState();return;
+   }
+   openedAt=undefined;avatarStarted=true;avatar.root.visible=true;
+  }else avatar.tick(dt);
   publishAvatarState();
   const strength=2*(posePower[avatar.frame]??1)*.35; // approved strength, calibrated to baked radiance
   posePoint.copy(avatar.root.position);posePoint.y+=.62;
@@ -170,8 +176,8 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
    door.visible=was;root.visible=false;aperture.visible=false;
   }
  }
- return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,setFrontOrder,setAvatarEnabled,
+ return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,setFrontOrder,setAvatarEnabled,setAvatarPreference,
   get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return materialization.isActive;},
-  get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatarStarted?avatar.frame:-1,avatarVisible:avatarStarted,avatarEnabled,avatarCountdown:countdown(),openingDuration:clip!.duration/openingSpeed,avatarDelay:MRSHA_START_DELAY_SECONDS,apertureBottom:stencilBottom,doorCalls:stats.calls};}
+  get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatarStarted?avatar.frame:-1,avatarVisible:avatarStarted,avatarEnabled:avatarStarted,avatarAllowed,avatarCountdown:countdown(),openingDuration:clip!.duration/openingSpeed,avatarDelay:MRSHA_START_DELAY_SECONDS,apertureBottom:stencilBottom,doorCalls:stats.calls};}
  };
 }
