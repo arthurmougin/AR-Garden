@@ -1,0 +1,54 @@
+import {createRequire} from "node:module";
+import assert from "node:assert/strict";
+import {unlink} from "node:fs/promises";
+import {join} from "node:path";
+const require=createRequire(import.meta.url);
+let playwright;try{playwright=require("playwright");}catch{playwright=require("../AR-Garden-gaussian/node_modules/playwright");}const {chromium}=playwright;
+const browser=await chromium.launch({headless:true,args:["--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+let filePath;
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:940}});
+ const errors=[];page.on("pageerror",e=>errors.push(String(e)));
+ page.on("console",m=>{if(m.type()==="error")console.log("console",m.text().slice(0,200));});
+ await page.goto("http://127.0.0.1:5197/sound-lab.html");await page.locator(".cue").first().waitFor();
+ assert.equal(await page.locator(".cue").count(),51);
+ await page.waitForFunction(()=>document.querySelector("#asset-status").textContent==="Local folder connected");
+ assert.match(await page.locator("#asset-folder").inputValue(),/sound-library$/);
+ assert.equal(await page.locator("#inspector input[type=range]:visible").count(),1);
+ assert.equal(await page.locator(".advanced-settings").getAttribute("open"),null);
+ console.log("51 cues, correct disk folder, simple inspector verified");
+ // A non-musical silent test fixture, removed from Arthur's library after the test.
+ const sampleRate=22050,n=sampleRate*2,wav=Buffer.alloc(44+n*2);wav.write("RIFF",0);wav.writeUInt32LE(36+n*2,4);wav.write("WAVEfmt ",8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(sampleRate,24);wav.writeUInt32LE(sampleRate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(n*2,40);
+ const name="__sound_lab_test_"+Date.now()+".wav";filePath=join(await page.locator("#asset-folder").inputValue(),"inbox",name);
+ await page.locator("#asset-files").setInputFiles({name,mimeType:"audio/wav",buffer:wav});
+ const assign=page.getByRole("button",{name:"Assign "+name+" to selected cue",exact:true});
+ await assign.waitFor({timeout:15000});
+ await page.getByRole("button",{name:"Preview "+name,exact:true}).click();
+ await page.waitForFunction(()=>!document.querySelector("#asset-player").paused);
+ await assign.click();await page.waitForFunction(()=>document.querySelector("#assigned").textContent.startsWith("1 /"));
+ await page.locator(".cue").filter({hasText:"Dream ambience"}).click();
+ await assign.click();await page.waitForFunction(()=>document.querySelector("#assigned").textContent.startsWith("2 /"));
+ let cfg=await page.evaluate(()=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1")));
+ assert.equal(cfg.cues.menu.asset,cfg.cues.dream.asset);
+ await page.locator("#num-fadeIn").fill("0.3");await page.locator("#num-fadeIn").press("Tab");
+ cfg=await page.evaluate(()=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1")));assert.equal(cfg.cues.dream.fadeIn,.3);
+ await page.locator(".advanced-settings summary").click();assert.equal(await page.locator("#num-trim:visible").count(),1);
+ await page.locator(".advanced-settings summary").click();await page.screenshot({path:"sound-lab-smoke.png"});
+ console.log("disk import, preview, same-file reuse, timing persistence and advanced controls verified");
+ await page.locator("#timeline-tab").click();await page.locator("#scene").selectOption("Writing");assert.equal(await page.locator(".track").count(),18);await page.locator("#play").click();await page.waitForTimeout(500);await page.locator("#stop").click();
+ await page.locator("#live-tab").click();await page.locator("#load-app").click();const app=page.frameLocator("iframe");
+ await page.waitForFunction(()=>document.querySelector("#event-log").textContent.includes("Preview")&&document.querySelector("#event-log").textContent.includes("connected"),null,{timeout:15000});
+ await page.locator('[data-jump="prologue"]').click();await app.locator("#dream").waitFor({state:"visible",timeout:10000});
+ await app.locator("#mute").click();await page.waitForFunction(()=>document.querySelector("#event-log").textContent.includes("Dream ambience")&&document.querySelector("#event-log").textContent.includes("trigger"),null,{timeout:10000});
+ console.log("real prologue and assigned audio trigger verified");
+ await page.locator('[data-jump="door"]').click();
+ try{await app.locator("#ready").waitFor({state:"visible",timeout:35000});
+ await page.waitForFunction(()=>document.querySelector("#event-log").textContent.includes("Door solidifies"),null,{timeout:22000});
+ await page.locator('[data-jump="open"]').click();await page.waitForFunction(()=>document.querySelector("#event-log").textContent.includes("Door reaches open position"),null,{timeout:22000});
+ await page.locator('[data-jump="mrsha"]').click();await page.waitForFunction(()=>document.querySelector("#event-log").textContent.includes("Pawsteps / running"),null,{timeout:15000});
+ console.log("real door and Mrsha audio triggers verified");
+ await page.locator("#assets-tab").click();await page.locator(".cue").filter({hasText:"Default brush stroke"}).click();await assign.click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1")).cues["write.base"].asset!=="");await page.locator(".cue").filter({hasText:"Stroke 01"}).first().click();await page.getByRole("button",{name:"Replay related visual",exact:true}).click();await page.waitForFunction(()=>[...document.querySelectorAll(".log-entry")].some(el=>el.textContent.includes("Stroke 01")&&el.textContent.includes("trigger")),null,{timeout:15000});console.log("Individual writing stroke replay and shared brush recording verified");
+ await page.screenshot({path:"sound-lab-live-smoke.png"});
+ }catch(e){console.log("live garden check limitation",e.message.slice(0,220));throw e;}
+ console.log("page errors",errors);assert.equal(errors.length,0);
+}finally{await browser.close();if(filePath)await unlink(filePath).catch(()=>{});}

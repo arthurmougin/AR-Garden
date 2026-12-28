@@ -1,5 +1,6 @@
 import "./style.css";
 import "./prologue.css";
+import * as soundPreview from "./sound/sound-preview.js";
 import type { GardenScene, LoadUpdate } from "./createScene";
 import type { PlacementMode, PlacementState } from "./placement";
 
@@ -136,6 +137,11 @@ function syncSound() {
 
 }
 function toggleSound() {
+  if(soundPreview.enabled){
+    if(soundEnabled){soundEnabled=false;soundPreview.deactivate();syncSound();}
+    else {soundEnabled=true;syncSound();void soundPreview.activate().catch(()=>{soundEnabled=false;syncSound();});}
+    return;
+  }
   if (soundEnabled) {
     soundEnabled = false;
     void audio?.suspend().catch(() => {});
@@ -154,6 +160,7 @@ function toggleSound() {
   }
 }
 function chime(index: number) {
+  if(soundPreview.enabled){soundPreview.line(index);return;}
   if (!soundEnabled || audio?.state !== "running") return;
   const ctx = audio;
   const now = ctx.currentTime;
@@ -591,3 +598,26 @@ window.addEventListener("garden:door-appeared",event=>{
     byId("xr-placement-detail").textContent="Tap the door to open it. Drag vertically to adjust height.";
   }
 });
+
+/** Sound Lab-only shortcuts, deliberately unavailable during ordinary visits. */
+if(soundPreview.enabled){
+  let pendingAction="",pendingSeconds=0,jumpGeneration=0;
+  const result=(message:string)=>window.parent.postMessage({type:"garden-sound-event",id:"Preview",state:message},location.origin);
+  const jump=(action:string,seconds=0)=>{
+    const generation=++jumpGeneration;
+    if(action==="home"){showHome();return;}
+    if(action==="prologue"){begin();return;}
+    if(!garden||!loaded){pendingAction=action;pendingSeconds=seconds;result("Loading experience; shortcut queued.");return;}
+    if(action==="door"){storyTimers.forEach(clearTimeout);storyTimers=[];showScreen();return;}
+    if(action==="open"||action==="mrsha"){
+      if(action==="mrsha"&&current==="ready"&&garden.seekSoundLabAvatar(seconds))return;
+      const afterOpen=()=>{if(generation===jumpGeneration&&action==="mrsha")garden?.seekSoundLabAvatar(seconds);};
+      const open=()=>{if(generation!==jumpGeneration)return;window.addEventListener("garden:door-opened",afterOpen,{once:true});garden?.openScreenDoor();};
+      if(current==="ready"&&!garden.diagnostics.screen.avatarCountdown&&garden.openScreenDoor()){window.addEventListener("garden:door-opened",afterOpen,{once:true});return;}
+      window.addEventListener("garden:door-appeared",open,{once:true});storyTimers.forEach(clearTimeout);storyTimers=[];showScreen();return;
+    }
+  };
+  window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window.parent)return;if(e.data?.type==="garden-sound-jump")jump(e.data.action,Number(e.data.seconds)||0);else if(e.data?.type==="garden-sound-preview-mute"&&soundEnabled){if(e.data.muted)soundPreview.deactivate();else void soundPreview.activate().catch(()=>{});}});
+  window.addEventListener("garden:assets-ready",()=>{if(pendingAction){const a=pendingAction;pendingAction="";jump(a,pendingSeconds);}});
+  window.parent.postMessage({type:"garden-sound-ready"},location.origin);
+}

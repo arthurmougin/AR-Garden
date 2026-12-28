@@ -379,6 +379,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     const active=session?arPortal:screenPortal,idle=session?screenPortal:arPortal;
     idle.setAvatarPreference(enabled);active.setAvatarEnabled(enabled);
    },
+   seekSoundLabAvatar:(seconds:number)=>(session?arPortal:screenPortal).seekSoundLabAvatar(seconds),
    setDiagnosticSpill:(enabled:boolean)=>{if(debugEnabled){garden.setDoorSpillEnabled(enabled);drawPreview();}},
    get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,verticalFov:camera.fov,horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect)),yaw:cameraYaw,pitch:cameraPitch,roll:cameraRoll,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,mrshaLightPower:garden.uniforms.powerA.value+garden.uniforms.powerB.value,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
   };

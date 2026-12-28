@@ -1,0 +1,62 @@
+// Opt-in bridge for the real production scene. Ordinary visits remain unchanged.
+import {SoundEngine} from "./sound-engine.js";
+import {loadSettings,STORAGE,STROKES,WRITING_START,WRITING_DURATION} from "./sound-catalog.js";
+export const enabled=new URLSearchParams(location.search).get("soundLab")==="1";
+export const engine=enabled?new SoundEngine():null;
+const stage=()=>document.body.dataset.stage||"warning";
+const activeMode=()=>stage()==="xr"||stage()==="xr-waking"||stage()==="xr-requesting"?"ar":"screen";
+const play=(id,options)=>void engine?.play(id,options);
+let lastStage="",lastMode="",lastDoor=0,lastAvatar=-1,lastWriting=-1,finished=false,lastUpdate=0,ambience=false;
+const gardenCues=["garden","garden.wind","garden.birds","garden.pond","garden.leaves","garden.mushrooms"];
+const mrshaCues=["mrsha.run","mrsha.grass","mrsha.stumble","mrsha.tumble","mrsha.land","mrsha.shake","mrsha.react"];
+function send(id,state){if(window.parent!==window)window.parent.postMessage({type:"garden-sound-event",id,state},location.origin);}
+function resetMrsha(){engine?.stopGroup("Mrsha");engine?.stopGroup("Writing");lastAvatar=-1;lastWriting=-1;finished=false;}
+function resetGarden(){engine?.stopGroup("Garden");engine?.stopGroup("Door");resetMrsha();lastDoor=0;ambience=false;}
+function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!force&&s===lastStage)return;const previous=lastStage;lastStage=s;
+ if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAll();resetGarden();play("menu");}}
+ else if(s==="dream"){engine.stopAll();resetGarden();play("dream");}
+ else if(s==="waking"||s==="xr-waking"){engine.stop("dream");engine.stop("menu");play("wake",{duration:4.8});}
+ else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}play("room");}
+}
+export async function activate(){if(!engine)return;await engine.unlock();engine.update(loadSettings());syncStage(true);void engine.warm();}
+export function deactivate(){void engine?.mute();lastStage="";resetGarden();}
+export function line(index){if(enabled)play("dream.line."+index);}
+let cameraPoint,worldPoint;
+function relative(camera,obj,point){worldPoint??=obj.position.clone();cameraPoint??=obj.position.clone();worldPoint.set(...point);obj.localToWorld(worldPoint);cameraPoint.copy(worldPoint);camera.worldToLocal(cameraPoint);return cameraPoint.toArray();}
+function cross(t,last,n){return t>=n&&last<n;}
+export function portal({mode,camera,door,world,avatar,avatarTime,openness,doorTime,doorSpeed,opened,opening,appearing,now}){
+ if(!engine?.running||activeMode()!==mode||!["ready","waking","xr","xr-waking"].includes(stage()))return;
+ if(lastMode!==mode){resetGarden();lastMode=mode;}
+ if(now-lastUpdate>45||lastUpdate===0){camera.updateWorldMatrix(true,false);door.updateWorldMatrix(true,false);world.updateWorldMatrix(true,false);avatar.updateWorldMatrix(true,false);
+ const positions={door:relative(camera,door,[0,1.05,0]),mrsha:relative(camera,avatar,[0,.25,0]),writing:relative(camera,avatar,[0,1.1,0])};
+ for(const id of ["garden.pond","garden.leaves","garden.mushrooms"])positions[id]=relative(camera,world,engine.config.cues[id].position);
+ engine.setSpatial(positions,openness);lastUpdate=now;}
+ if(opening||opened){
+ if(!ambience){ambience=true;engine.stop("room");for(const id of gardenCues)play(id);}
+ if(cross(doorTime,lastDoor,.35))play("door.latch");
+ if(cross(doorTime,lastDoor,.85))play("door.hinge");
+ lastDoor=doorTime;
+ } else if(!appearing&&ambience){resetGarden();play("room");}
+ if(avatarTime<0){if(lastAvatar>=0)resetMrsha();return;}
+ if(lastAvatar<0||avatarTime<lastAvatar){resetMrsha();if(avatarTime<4){play("mrsha.run",{duration:4-avatarTime});play("mrsha.grass",{duration:4-avatarTime});}if(avatarTime>.2)lastAvatar=avatarTime-.01;}
+ for(const [at,id] of [[4,"mrsha.stumble"],[6,"mrsha.tumble"],[8,"mrsha.land"],[10,"mrsha.shake"],[10,"mrsha.react"]])if(cross(avatarTime,lastAvatar,at))play(id);
+ if(avatarTime>=4&&lastAvatar<4){engine.stop("mrsha.run");engine.stop("mrsha.grass");}
+ let start=WRITING_START;
+ for(let i=0;i<STROKES.length;i++){const [id,duration]=STROKES[i];if(cross(avatarTime,lastAvatar,start)){if(lastWriting>=0)engine.stop("write."+STROKES[lastWriting][0],.025);lastWriting=i;play("write."+id,{duration:Math.min(duration,start+duration-avatarTime)});}start+=duration;}
+ if(!finished&&avatarTime>=WRITING_START+WRITING_DURATION){finished=true;play("write.finish");}
+ lastAvatar=avatarTime;
+}
+export function seek(mode,seconds){if(enabled&&activeMode()===mode){resetMrsha();lastAvatar=seconds-.01;if(seconds===0)lastAvatar=-1;}}
+export function close(mode){if(enabled&&activeMode()===mode)resetGarden();}
+if(engine){engine.onEvent=send;engine.onError=(id,message)=>{send(id,"error: "+message);console.warn("Sound Lab",id,message);};
+ new MutationObserver(()=>syncStage()).observe(document.body,{attributes:true,attributeFilter:["data-stage"]});
+ window.addEventListener("storage",event=>{if(event.key===STORAGE){engine.update(loadSettings());void engine.warm();}});
+ window.addEventListener("garden:door-appearing",()=>{syncStage();lastMode=activeMode();play("door.place");play("door.materialize",{duration:2.4});});
+ window.addEventListener("garden:door-appeared",()=>play("door.solid"));
+ window.addEventListener("garden:door-opening",()=>play("door.knob"));
+ window.addEventListener("garden:door-opened",()=>play("door.open"));
+ window.addEventListener("garden:screen-approaching",()=>play("door.approach"));
+ window.addEventListener("garden:screen-tour-ended",()=>{resetGarden();if(stage()==="ready")play("room");});
+ document.addEventListener("click",event=>{const target=event.target.closest?.("button");if(!target||target.disabled||["sound","mute","ready-mute","xr-mute"].includes(target.id))return;const id=target.id;play(/home|back|reset|leave|exit|skip/.test(id)?"ui.back":/motion|mrsha|height/.test(id)?"ui.toggle":/begin|wake|place|enter|continue/.test(id)?"ui.confirm":"ui.click");},true);
+ window.addEventListener("pagehide",()=>deactivate());
+}

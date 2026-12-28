@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import * as soundPreview from "./sound/sound-preview.js";
 import {createDoorMaterialization} from "./doorMaterialization";
 import {withDoorOpeningPause} from "./doorOpeningTiming";
 import {simplifyDoor} from "./optimizedDoor";
@@ -93,6 +94,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   window.dispatchEvent(new CustomEvent("garden:door-opening"));return true;
  }
  function close(){
+  soundPreview.close(mode);
   materialization.reset();appearanceMode=null;action.stop();mixer.stopAllAction();mixer.setTime(0);
   opening=false;opened=false;lastTime=undefined;openness=0;inside=false;aperture.visible=false;root.visible=false;gardenBounce.intensity=0;resetAvatar();publishAvatarState();
  }
@@ -146,6 +148,10 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   blend=Math.min(1,blend+dt/.22);const ease=blend*blend*(3-2*blend);
   garden.setMrsha(from,to,sourcePower*(1-ease),targetPower*ease);
  }
+ function audioTick(camera:THREE.Camera,time:number){
+  if(!soundPreview.enabled)return;
+  soundPreview.portal({mode,camera,door,world:garden.world,avatar:avatar.root,avatarTime:avatarStarted?avatar.elapsed:-1,openness,doorTime:action.time,doorSpeed:openingSpeed,opened,opening,appearing:materialization.isActive,now:time});
+ }
  function render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true,standalone=false,view:"garden"|"door"|"camera"="garden"){
   if(!door.visible)return;
   inside=false;tick(time,light,wind);
@@ -154,12 +160,13 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   if(view==="camera")door.visible=false;
   if(!standalone){renderer.autoClear=false;renderer.clear(false,true,true);}
   renderer.render(scene,camera);
+  audioTick(renderer.xr.isPresenting?renderer.xr.getCamera():camera,time);
   door.visible=true;root.visible=wasRoot;aperture.visible=wasAperture;renderer.autoClear=previous;
  }
  function renderInside(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true){
   inside=true;tick(time,light,wind);aperture.visible=false;
   const oldVisible=door.visible,oldClear=renderer.getClearColor(new THREE.Color()),oldAlpha=renderer.getClearAlpha();
-  door.visible=false;renderer.setClearColor(0x161b13,1);renderer.render(scene,camera);door.visible=oldVisible;renderer.setClearColor(oldClear,oldAlpha);
+  door.visible=false;renderer.setClearColor(0x161b13,1);renderer.render(scene,camera);audioTick(camera,time);door.visible=oldVisible;renderer.setClearColor(oldClear,oldAlpha);
  }
  async function prepare(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
   const was=door.visible;door.visible=true;root.visible=true;aperture.visible=true;syncRoot();
@@ -176,7 +183,11 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
    door.visible=was;root.visible=false;aperture.visible=false;
   }
  }
- return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,setFrontOrder,setAvatarEnabled,setAvatarPreference,
+ function seekSoundLabAvatar(seconds:number){
+  if(!soundPreview.enabled||!opened||!showAvatar)return false;
+  setAvatarEnabled(true);avatar.seek(seconds);soundPreview.seek(mode,seconds);return true;
+ }
+ return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,setFrontOrder,setAvatarEnabled,setAvatarPreference,seekSoundLabAvatar,
   get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return materialization.isActive;},
   get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatarStarted?avatar.frame:-1,avatarVisible:avatarStarted,avatarEnabled:avatarStarted,avatarAllowed,avatarCountdown:countdown(),openingDuration:clip!.duration/openingSpeed,avatarDelay:MRSHA_START_DELAY_SECONDS,apertureBottom:stencilBottom,doorCalls:stats.calls};}
  };

@@ -127,6 +127,7 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
    }
  }
  function reset(){time=0;choose(0,0);}
+ function seek(seconds:number){time=Math.max(0,Math.min(seconds,(frames.length-1)*2+writingDelay+writingDuration+2.99));const elapsed=Math.max(0,time-(frames.length-1)*2-writingDelay);choose(Math.min(frames.length-1,Math.floor(time/2)),Math.min(writingDuration,elapsed));}
  function tick(dt:number){
    time+=dt;const hold=2,finalStart=(frames.length-1)*hold;
    const elapsed=Math.max(0,time-finalStart-writingDelay);
@@ -161,10 +162,10 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
    }
  }
  function setFrontOrder(front:boolean){for(const group of frames)group.traverse(o=>{if(o instanceof THREE.Mesh)o.renderOrder=front?-75:0;});}
- reset();return {root,materials,reset,tick,prewarm,setFrontOrder,points,get frame(){return frame;},get poseHold(){return 2;},get writingDuration(){return writingDuration;},get batchedWriting(){return !!writingBatch;}};
+ reset();return {root,materials,reset,tick,seek,prewarm,setFrontOrder,points,get frame(){return frame;},get elapsed(){return time;},get poseHold(){return 2;},get writingDuration(){return writingDuration;},get batchedWriting(){return !!writingBatch;}};
 }
 
 
 export async function loadAvatar(loader:GLTFLoader,bundle:Bundle){const meta=getJSON<EnvelopeMeta>(bundle,A+"envelope.json");meta.mrsha.grassBrightness=.8;meta.mrsha.flowerBrightness=1;const avatar=await makeAvatar(loader,meta,bundle);for(const mat of avatar.materials)stencil(mat,true);let stencilEnabled=true;
- return {...avatar,get frame(){return avatar.frame;},setStencil(enabled:boolean){if(stencilEnabled===enabled)return;stencilEnabled=enabled;for(const mat of avatar.materials)stencil(mat,enabled);}};}
+ return {...avatar,get frame(){return avatar.frame;},get elapsed(){return avatar.elapsed;},setStencil(enabled:boolean){if(stencilEnabled===enabled)return;stencilEnabled=enabled;for(const mat of avatar.materials)stencil(mat,enabled);}};}
 export type Avatar=Awaited<ReturnType<typeof loadAvatar>>;
