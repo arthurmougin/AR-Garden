@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {FlatPose} from "../src/flatPose.ts";
+const p=new FlatPose();
+const near=(a,b,tol=.03)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`);
+assert.equal(p.sample(null,90,0),false);
+p.sample(0,90,0);assert.equal(p.posture,"upright");near(p.pitch,0);near(p.yaw,0);
+p.sample(20,105,0);near(p.pitch,Math.PI/12);near(Math.abs(p.yaw),Math.PI/9);
+p.reset();p.sample(42,180,0);assert.equal(p.posture,"reclined");near(p.yaw,0);near(p.pitch,0);
+p.sample(42,165,0);near(Math.abs(p.pitch),Math.PI/12);
+p.reset();p.sample(71,75,0);assert.equal(p.posture,"upright");near(p.pitch,-Math.PI/12);
+p.sample(71,75,0,90);near(p.yaw,0);
+console.log("Flat pose tests passed: standing gravity, relative yaw, reclining neutral, tilt and screen rotation.");

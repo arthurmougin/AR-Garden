@@ -17,6 +17,10 @@ let failed = false;
 let xrSupported = false;
 let audio: AudioContext | undefined;
 let soundEnabled = false;
+let latestLoad:LoadUpdate|null=null,lastLoadPaint=0;
+let motionStatus="off",autoMotionWanted=true;
+const motionCapable=typeof window.DeviceOrientationEvent!=="undefined"&&
+  (navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches);
 let storyTimers: number[] = [];
 let wakeGeneration=0;
 let screenState:PlacementState="candidate", xrState:PlacementState="scan-wall";
@@ -26,6 +30,30 @@ document.documentElement.style.setProperty("--wake-duration", `${WAKE_DURATION_M
 const lines = [...document.querySelectorAll<HTMLElement>(".dream-lines .line")];
 const progress = byId<HTMLProgressElement>("load-progress");
 const overlay=byId("xr-overlay");
+const motionButton=button("motion"),recenterButton=button("recenter");
+motionButton.hidden=!motionCapable;recenterButton.hidden=true;
+function syncMotion(){
+  motionButton.setAttribute("aria-pressed",String(motionStatus==="active"||motionStatus==="waiting"));
+  motionButton.textContent=motionStatus==="active"?"Motion on":motionStatus==="waiting"?"Motion connecting...":"Enable motion";
+  motionButton.title=motionStatus==="denied"||motionStatus==="unavailable"?"Motion unavailable; drag to look around.":"Toggle motion controls";
+  recenterButton.hidden=false;
+}
+window.addEventListener("garden:motion-status",event=>{
+  motionStatus=(event as CustomEvent<{status:string}>).detail.status;
+  if(motionStatus==="denied")autoMotionWanted=false;
+  syncMotion();
+  if(current==="ready"&&!button("leave-tour").hidden)
+    byId("entry-status").textContent=motionStatus==="active"?"Move your phone or drag to look around.":"Drag to look around. Arrow keys also work.";
+});
+function autoEnableMotion(){if(garden&&motionCapable&&autoMotionWanted)void garden.enableMotion();}
+motionButton.onclick=()=>{
+  if(!garden||current!=="ready")return;
+  if(motionStatus==="active"||motionStatus==="waiting"){
+    autoMotionWanted=false;garden.disableMotion();
+  }else{autoMotionWanted=true;void garden.enableMotion();}
+};
+recenterButton.onclick=()=>garden?.recenterScreen();
+syncMotion();
 
 function show(page: Page) {
   current = page;
@@ -97,12 +125,15 @@ function syncReady() {
   button("wake").textContent = xrSupported ? "Wake up on screen" : "Wake up";
   button("wake").classList.toggle("secondary-button",xrSupported);
   button("skip").hidden = storyDone;
-  button("retry").hidden = !failed;
-  if (loaded) {
-    progress.value = 1;
-    byId("load-status").textContent = "The garden is ready.";
-    byId("load-detail").textContent = "";
-  }
+  button("retry").hidden = !(failed&&storyDone);
+  // Let the prologue carry the waiting time. Only reveal loading feedback
+  // if the reader actually reaches the end before the environment is ready.
+  const waiting=storyDone&&!loaded;
+  byId("load-status").hidden=!waiting;
+  progress.hidden=!waiting||failed;
+  byId("load-detail").hidden=!waiting||(!failed&&!new URLSearchParams(location.search).has("debug"));
+  if(loaded){progress.value=1;byId("load-detail").textContent="";}
+  else if(waiting&&!failed&&latestLoad)paintLoad(latestLoad);
 }
 function finishStory() {
   storyTimers.forEach(clearTimeout);
@@ -125,7 +156,7 @@ function runStory() {
   });
   storyTimers.push(window.setTimeout(finishStory, 8400));
 }
-function reportLoad(p: LoadUpdate) {
+function paintLoad(p: LoadUpdate) {
   const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
   if (p.phase === "download") {
     byId("load-status").textContent = "Loading the garden…";
@@ -146,12 +177,21 @@ function reportLoad(p: LoadUpdate) {
     byId("load-detail").textContent = "";
   }
 }
+function reportLoad(p:LoadUpdate){
+  const phaseChanged=latestLoad?.phase!==p.phase;
+  latestLoad=p;
+  const now=performance.now();
+  // Downloads can emit thousands of chunks; do not repaint hidden UI.
+  if(current==="dream"&&storyDone&&(phaseChanged||now-lastLoadPaint>150)){
+    lastLoadPaint=now;paintLoad(p);
+  }
+}
 async function startLoad() {
   if (loading || loaded) return;
   loading = true;
   failed = false;
+  latestLoad=null;lastLoadPaint=0;
   const token = ++loadAttempt;
-  progress.hidden = false;
   progress.removeAttribute("value");
   byId("load-status").textContent = "Preparing the garden…";
   byId("load-detail").textContent = "";
@@ -182,6 +222,9 @@ function begin() {
 button("begin").onclick = begin;
 button("skip").onclick = finishStory;
 button("retry").onclick = () => { void startLoad(); };
+// Begin after the first menu paint, with no camera or motion permission.
+// begin() only joins the existing attempt; it never duplicates downloads.
+requestAnimationFrame(()=>window.setTimeout(()=>void startLoad(),0));
 
 function drawVisibleRoom(){
   garden?.drawPreview();
@@ -201,6 +244,8 @@ button("wake").onclick=()=>{
   overlay.hidden=true;
   const generation=++wakeGeneration;
   current="waking";document.body.dataset.stage="waking";
+  // This is a real user gesture, required by permission-gated motion APIs.
+  autoEnableMotion();
   garden.startScreenPlacement();button("place-screen").hidden=false;drawVisibleRoom();
   const complete=()=>{if(generation===wakeGeneration&&current==="waking"){show("ready");drawVisibleRoom();window.dispatchEvent(new CustomEvent("garden:preview-ready",{detail:garden}));}};
   if(reduceMotion.matches)complete();else window.setTimeout(complete,WAKE_DURATION_MS);
@@ -276,7 +321,7 @@ button("enter-ar").onclick=async()=>{
   }
 };
 button("reset-ar").onclick=()=>{if(current==="xr"){garden?.resetARDoor();button("place-ar").hidden=false;button("reset-ar").hidden=true;overlay.classList.remove("portal-open");}};
-button("exit-ar").onclick=()=>{void garden?.exitAR()?.catch(console.warn);};
+button("exit-ar").onclick=()=>{autoEnableMotion();void garden?.exitAR()?.catch(console.warn);};
 window.addEventListener("garden:ar-ended",()=>{
   wakeGeneration++;
   overlay.hidden=true;overlay.classList.remove("portal-open");
@@ -297,14 +342,14 @@ window.addEventListener("garden:door-opened",()=>{
 });
 window.addEventListener("garden:screen-approaching",()=>{
   if(current!=="ready")return;
-  byId("ready-title").textContent="Entering the garden…";
-  byId("entry-status").textContent="Step through the doorway.";
+  byId("ready-title").textContent="Approaching the garden...";
+  byId("entry-status").textContent="Look around as you approach the threshold.";
   button("leave-tour").hidden=true;
 });
 window.addEventListener("garden:screen-exploring",()=>{
   if(current!=="ready")return;
   byId("ready-title").textContent="Garden of Sanctuary";
-  byId("entry-status").textContent="Drag to look around · arrow keys also work.";
+  byId("entry-status").textContent=motionStatus==="active"?"Move your phone or drag to look around.":"Drag to look around. Arrow keys also work.";
   button("place-screen").hidden=true;
   button("leave-tour").hidden=false;
 });
@@ -330,7 +375,7 @@ window.addEventListener("garden:door-appeared",event=>{
   if(mode==="screen"){
     button("place-screen").disabled=false;
     byId("ready-title").textContent="A doorway awaits.";
-    byId("entry-status").textContent="Tap the door to open it.";
+    byId("entry-status").textContent="Tap the door to open it. Drag to look around.";
   }else{
     button("place-ar").disabled=false;
     byId("xr-placement-title").textContent="A doorway awaits.";

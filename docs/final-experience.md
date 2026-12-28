@@ -93,3 +93,30 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
   multiplicative leaf response and the original path response. Illumination
   retains the green pigment rather than adding neutral white to dark leaves.
   The door aperture, far garden and draw calls remain unchanged.
+
+## Flat experience and background preload
+- The camera approaches the authored aperture and stops 3.5 cm on its garden
+  side (rather than 1.15 m into the projected terrain). FOV changes are eased,
+  and the reference look quaternion is interpolated while preserving touch and
+  sensor offsets. The end view stays in the captured hemisphere at the threshold.
+- Flat touch dragging and arrow keys work before the door opens, during the
+  approach, and afterward. A drag cannot trigger a door tap. Motion controls
+  request permission only from a user click; denied or unsupported sensors
+  fall back to touch. On the first valid pose looking upward toward the ceiling,
+  use that pose as neutral. Otherwise use gravity for pitch and relative heading
+  for yaw. Recenter re-detects the starting posture; touch offsets layer on top.
+  No absolute magnetic heading, camera feed or motion telemetry is sent.
+- Start the single asset preparation attempt immediately after the first menu
+  paint. The menus and paced prologue are uninterrupted. Show download progress
+  only when the story has finished but the garden is still preparing, plus an
+  explicit retry on failure. Skipping and replay do not duplicate a live load.
+- Verification: node tools/test-flat-pose.mjs exercises relative orientation
+  and gravity; python tools/smoke-flat-controls.py checks prefetch before
+  consent, motion permission in a gesture, upright and reclined test poses,
+  touch before opening, motion during approach and threshold position.
+  Physical Safari/Android sensor behaviour still needs device testing.
+
+- python tools/smoke-preload-slow.py simulates 450 kB/s download throughput and
+  120 ms latency. It checks that the loading panel stays hidden until the user
+  skips the prologue, then reports progress until ready, and requests each
+  runtime asset just once.

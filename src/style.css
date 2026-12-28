@@ -138,3 +138,10 @@ body[data-stage=xr] .xr-instructions{visibility:visible}
 
 .perf-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;pointer-events:auto;}
 .perf-controls select{font-size:11px;max-width:100%;}
+
+/* Quiet motion hints, available both before and after the door opens. */
+.motion-actions{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.motion-actions:has(button:not([hidden])){min-height:32px}
+.motion-actions:not(:has(button:not([hidden]))){display:none}
+.motion-actions .text-button{font-size:12px;padding:8px 10px}
+.motion-actions .text-button[aria-pressed="true"]{color:#d7e5cd}
