@@ -11,7 +11,7 @@ The previous /experience/ and R&D lab URLs remain unchanged.
 - Single shared garden and six authored Mrsha frames. Finale writing: 10.9 seconds of original timed strokes, 3-second hold.
 - Aperture bottom raised 0.06 m, approved entrance adjusted 0.5 m from original training placement.
 - Native device pixel ratio, no expensive MSAA, 2 compressed texture workers. The flat interior view preserves useful horizontal FOV in portrait and limits rotation to the captured hemisphere; XR uses native projection.
-- XR light-estimation is optional: smoothly filtered RGB, primary direction, spherical harmonics. The door is Lambert-lit; localized near-entrance light on the first 3.2 m of baked garden; far environment is unchanged. Mrsha's light crossfades locally by pose (radius 5 m). No per-frame reflection cubemap; fallback lighting for incompatible devices. Screen demo lighting is not an XR measurement.
+- XR light-estimation is optional: smoothly filtered RGB, primary direction, spherical harmonics. The door is Lambert-lit; localized projected entrance light on the first 4.2 m of the terrain and grass; far environment is unchanged. Mrsha's light crossfades locally by pose (radius 5 m). No per-frame reflection cubemap; fallback lighting for incompatible devices. Screen demo lighting is not an XR measurement.
 
 ## Build and verification
 Run npm ci, then python tools/build-final-experience.py. It reconstructs the approved KTX2 from hashed parts, type-checks, and copies only the runtime allowlist. Rejects LFS pointer contents and builds over 15 MiB. Output: .release-work/final.
@@ -24,8 +24,7 @@ The finalized payload is small ordinary Git objects already deduplicated by cont
 
 ## Frame-pacing revision
 Native framebuffer scaling, 5K textures, aperture and scene geometry unchanged.
-The entrance directional light is evaluated at vertices and interpolated; the
-exact local Mrsha light falloff is skipped outside each 5 m influence sphere.
+The exact local Mrsha light falloff is skipped outside each 5 m influence sphere.
 The door reveal skips its fragment noise after materialization. All six poses
 and hidden lettering indices are uploaded on the loading screen; compatible
 opaque RGBA marker primitives are batched, and the 17 handwriting strokes are
@@ -66,3 +65,26 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
 - First direct connected S22 sampling while running no-estimation found Android
   thermal status 3, so avoid interpreting its hot-session FPS as cold-device
   capacity. Repeat at a lower thermal status and use in-session controls.
+
+## Projected door footprint and adaptive estimation
+- Keep the dome, distant baked garden, flowers, props and Mrsha's light unchanged.
+  Project the actual rectangular door aperture onto only the terrain and grass
+  in garden coordinates. The pixel shader resolves the soft edges even on large
+  sparse floor triangles. The opening controls brightness and the cast ends
+  within 4.2 m. The color and power follow the live room measurement, and the
+  direction uses a bounded projection so an ambient room still casts a readable
+  patch. Fallback room lighting also casts the same style of patch. This is a
+  cheap artistic approximation, not reconstruction of real light positions.
+- No new draw calls, textures, geometry, target resizing or global exposure.
+  The extra calculations are limited to the near entrance of the garden.
+- The production XR callback runs a no-allocation pacing detector based on
+  performance.now(), independently of debug logging. It learns a stable cadence
+  (or uses XRSession.frameRate where available). Two consecutive poor 2-second
+  windows reduce room-light JS sampling from 5 Hz to 1 Hz; three healthy windows
+  restore 5 Hz. The debug cadence is also measured against the wall clock.
+- diagnostic=1 now exposes Light sampling (adaptive/5 Hz/1 Hz) and Door spill
+  (on/off). Flags light=live, light=slow, spill=off override defaults.
+  The detector measures callback pacing, not GPU temperature or compositor
+  presentation. A WebXR session that requested the light-estimation feature may
+  still incur native light-estimation cost even at a lower JS sampling rate.
+  profile=no-estimation is the comparison that actually omits the feature.

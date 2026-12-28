@@ -9,7 +9,7 @@ import type {RoomLight} from "./roomLighting";
 const posePower=[.86,1,1.12,1.35,2.4,2.8];
 const FAR=new THREE.Vector3(10000,0,0);
 const FALLBACK_COLOR=new THREE.Color(1,.88,.65);
-const DEFAULT_DIRECTION=new THREE.Vector3(-1,0,0);
+const DEFAULT_PROJECTION=new THREE.Vector2(0,.55);
 export const STENCIL_BOTTOM=.06;
 export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avatar,showAvatar=true,useRealLighting=true){
  const scene=new THREE.Scene();
@@ -20,6 +20,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  door.parent?.remove(door);scene.add(door);
  const materialization=createDoorMaterialization(door);
  const stencilTop=a.top+overlap,stencilBottom=a.bottom+STENCIL_BOTTOM;
+ const lightAperture=new THREE.Vector4(a.left,a.right,a.bottom,a.top);
  const aperture=new THREE.Mesh(new THREE.PlaneGeometry(a.right-a.left+2*overlap,stencilTop-stencilBottom),new THREE.MeshBasicMaterial({
    colorWrite:false,depthWrite:false,depthTest:false,side:THREE.DoubleSide,
    stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.ReplaceStencilOp
@@ -45,7 +46,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  let opened=false,opening=false,lastTime:number|undefined,appearanceMode:"screen"|"ar"|null=null;
  let lastPose=-1,blend=1,sourcePower=0,targetPower=0;
  const from=new THREE.Vector3(),to=new THREE.Vector3(),posePoint=new THREE.Vector3();
- const invRotation=new THREE.Quaternion(),localDirection=new THREE.Vector3(),color=new THREE.Color();
+ const invRotation=new THREE.Quaternion(),localDirection=new THREE.Vector3(),color=new THREE.Color(),projection=new THREE.Vector2();
  let openness=0,spillPower=0,lightingMode:RoomLight["mode"]="fallback",inside=false;
  function resetAvatar(){avatar.reset();lastPose=-1;blend=1;sourcePower=targetPower=0;garden.setMrsha(FAR,FAR,0,0);}
  function syncRoot(){
@@ -87,16 +88,22 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   gardenBounce.intensity=.23*openness;lightingMode=light.mode;
   if(!showing){spillPower=0;return;}
   syncRoot();garden.setFrame(time/1000,wind);garden.setStencil(!inside);avatar.setStencil(!inside);
-  // For a real-room light source, transform the direction into garden space.
-  // A positive source X is behind the opening and cannot shine directly through it.
+  // Keep the artistic garden lighting baked. Only the door material and the
+  // near-ground footprint receive real-room light. Use a sensible diffuse-room
+  // direction when the primary estimate points away from the aperture.
   invRotation.copy(root.quaternion).multiply(garden.world.quaternion).invert();
   localDirection.copy(light.direction).applyQuaternion(invRotation).normalize();
   const incidence=Math.max(0,-localDirection.x);
-  const direct=light.active?THREE.MathUtils.smoothstep(incidence,.12,.65)*.8:0;
-  const base=light.active?Math.min(.75,.11*light.ambient+.23*light.intensity*incidence):.10;
+  projection.copy(DEFAULT_PROJECTION);
+  if(light.active&&incidence>.15&&localDirection.y>0){
+   const blend=THREE.MathUtils.smoothstep(incidence,.15,.65);
+   projection.set(THREE.MathUtils.clamp(localDirection.z/incidence,-.52,.52),
+    THREE.MathUtils.clamp(localDirection.y/incidence,.35,.95)).lerp(DEFAULT_PROJECTION,1-blend);
+  }
+  const base=light.active?THREE.MathUtils.clamp(.12+.32*light.ambient+.54*light.intensity,.12,1.5):.88;
   spillPower=base*openness;
   color.copy(light.active?light.color:FALLBACK_COLOR);
-  garden.setDoorLight(spillPower,color,light.active?localDirection:DEFAULT_DIRECTION,direct);
+  garden.setDoorLight(spillPower,color,projection,lightAperture);
   if(!showAvatar)return;
   if(opened)avatar.tick(dt);
   const strength=2*(posePower[avatar.frame]??1)*.35; // approved strength, calibrated to baked radiance

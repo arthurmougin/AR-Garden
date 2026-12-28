@@ -53,12 +53,12 @@ export class RoomLighting {
   for(let i=0;i<9;i++)this.targetSH.coefficients[i].set(clamp(sh[3*i],-4,4),clamp(sh[3*i+1],-4,4),clamp(sh[3*i+2],-4,4));
   this.latest=now;
  }
- update(now:number,dt:number,frame?:XRFrame){
+ update(now:number,dt:number,frame?:XRFrame,sampleInterval=200){
   if(!this.demo&&this.probe&&frame&&now>=this.nextSample){
-   this.nextSample=now+200;
+   this.nextSample=now+sampleInterval;
    try{const estimate=(frame as LightingFrame).getLightEstimate?.(this.probe);if(estimate)this.accept(estimate,now);}catch{/* fallback on loss */}
   }
-  const active=now-this.latest<2000;
+  const active=now-this.latest<Math.max(2000,sampleInterval*2.5);
   if(!active&&!this.demo)this.fallback();
   this.state.active=active||!!this.demo;this.state.mode=this.demo?"demo":active?"estimated":"fallback";
   const alpha=1-Math.exp(-Math.max(0,dt)*5);
