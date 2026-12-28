@@ -1,5 +1,5 @@
 # AR-Garden
-fan-made AR experience of the garden of sanctuary, from The Wandering Inn by Pirateaba
+Fan-made AR experience created by Arthur Mougin, inspired by The Wandering Inn by pirateaba. [Credits and AI collaboration](https://arthurmougin.github.io/AR-Garden/final/#credits).
 
 ## 3D assets
 

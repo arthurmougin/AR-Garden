@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#111313" />
+  <meta name="author" content="Arthur Mougin" />
   <title>AR Garden · The Wandering Inn</title>
   <link rel="icon" href="data:," />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -29,7 +30,21 @@
           <a class="secondary" href="https://wanderinginn.com/2020/02/16/7-07/" target="_blank" rel="noopener noreferrer">Read Chapter 7.07</a>
         </div>
       </div>
-      <footer data-reveal="3">An unofficial fan project inspired by <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">pirateaba's The Wandering Inn</a>.</footer>
+      <footer data-reveal="3"><p>Created by <a href="https://github.com/arthurmougin" target="_blank" rel="noopener noreferrer">Arthur Mougin</a> &middot; <a href="#credits" id="credits-link">Credits</a></p><p>An unofficial fan experience inspired by <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> by pirateaba.</p></footer>
+    </section>
+    <section class="page introduction credits" id="credits" aria-labelledby="credits-title" hidden>
+      <div class="page-inner">
+        <h2 id="credits-title" class="project-title" tabindex="-1">Credits</h2>
+        <p class="project-subtitle">Garden of Sanctuary</p>
+        <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        <div class="credit-list">
+          <section><h3>Created by <a href="https://github.com/arthurmougin" target="_blank" rel="noopener noreferrer">Arthur Mougin</a></h3><p>Concept, artistic direction, environment and interaction design, original 3D artwork, hand-authored Mrsha animation, creative iteration and device testing.</p></section>
+          <section><h3>Original world &amp; story</h3><p><a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> by pirateaba. The world, story and characters belong to their respective rights holders. This is an unofficial fan experience, not affiliated with the author.</p></section>
+          <section><h3>AI collaboration</h3><p>ChatGPT (OpenAI) wrote the application code and developed the WebXR and on-screen rendering, asset optimization, shader work, testing and deployment pipeline. AI also assisted with design exploration and asset preparation. Arthur led the creative process, authored artwork and animation, and made the final artistic decisions.</p></section>
+          <section><h3>Tools &amp; source</h3><p>Built with <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js</a>, WebXR and Vite. Artwork workflows included Open Brush and Gravity Sketch. Typefaces: <a href="https://fonts.google.com/specimen/Cinzel" target="_blank" rel="noopener noreferrer">Cinzel</a> and <a href="https://fonts.google.com/specimen/Cormorant+Garamond" target="_blank" rel="noopener noreferrer">Cormorant Garamond</a>.</p><p><a href="https://github.com/arthurmougin/AR-Garden" target="_blank" rel="noopener noreferrer">Project repository</a></p></section>
+        </div>
+        <a class="secondary credit-back" href="#warning" id="credits-back">Back to AR Garden</a>
+      </div>
     </section>
     <section class="page introduction" id="setup" aria-labelledby="setup-title" hidden>
       <div class="page-inner">
@@ -54,7 +69,7 @@
       </div>
     </section>
     <section class="page dream" id="dream" aria-labelledby="dream-title" hidden>
-      <div class="dream-top"><button type="button" class="text-button" id="mute">Sound off</button></div>
+      <div class="dream-top"><button type="button" class="icon-button" id="mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button></div>
       <div class="dream-center">
         <h2 class="sr-only" id="dream-title" tabindex="-1">The prologue</h2>
         <div class="dream-lines" aria-live="polite">
@@ -77,17 +92,14 @@
       </div>
     </section>
     <section class="page ready" id="ready" aria-labelledby="ready-title" hidden>
+      <div class="scene-sound"><button type="button" class="icon-button" id="ready-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button></div>
       <div class="placement-top">
-        <p class="eyebrow">Garden of Sanctuary</p>
-        <h2 id="ready-title" tabindex="-1">Choose a spot on the wall.</h2>
-        <p id="entry-status" class="detail" role="status">Move the golden outline to position the doorway.</p>
+        <h2 id="ready-title" tabindex="-1">A doorway awaits.</h2>
+        <p id="entry-status" class="detail" role="status">Tap the door to open it.</p>
       </div>
-      <div class="ready-panel">
-        <button type="button" class="primary" id="place-screen">Place door</button>
-        <button type="button" class="secondary-button" id="leave-tour">Move door</button>
-        <div class="motion-actions"><button type="button" class="motion-toggle" id="motion" aria-pressed="false" hidden>Enable motion</button><button type="button" class="motion-toggle" id="recenter" hidden>Recenter view</button></div>
-        <div class="mode-actions"><button type="button" class="motion-toggle" id="flat-enter-ar">Enter AR</button><button type="button" class="motion-toggle" id="flat-options">Options</button></div>
-        <div class="ready-actions"><button type="button" class="text-button" id="ready-mute">Sound off</button><button type="button" class="text-button" id="restart">Replay prologue</button></div>
+      <div class="ready-panel scene-controls">
+        <button type="button" class="primary scene-primary" id="place-screen" disabled>Open door</button>
+        <div class="icon-bar" role="group" aria-label="Garden controls"><button type="button" class="icon-button" id="leave-tour" aria-label="Reset door" title="Reset door" hidden ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2.7 6.4M3 5v6h6"/></svg></button><button type="button" class="icon-button" id="motion" aria-label="Motion controls" title="Motion controls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-20 12 12)"/><path d="M2 8a10 10 0 0 1 3-4m17 12a10 10 0 0 1-3 4"/><g class="motion-slash"><path d="m3 3 18 18" stroke="#101914" stroke-width="4"/><path d="m3 3 18 18"/></g></svg></button><button type="button" class="icon-button" id="recenter" aria-label="Recenter view" title="Recenter view" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1.5"/></svg></button><button type="button" class="icon-button" id="flat-enter-ar" aria-label="Enter augmented reality" title="Enter augmented reality" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4M3 16v4a1 1 0 0 0 1 1h4"/><path d="m12 7 5 2.8v5.5L12 18l-5-2.7V9.8L12 7Zm0 5 5-2.2M12 12 7 9.8m5 2.2v6"/></svg></button></div>
         <p id="flat-status" class="load-detail" role="status"></p>
       </div>
     </section>
@@ -99,8 +111,13 @@
     <div class="xr-veil" aria-hidden="true"></div>
     <div id="xr-gesture" aria-label="Tap to place or open the door; drag vertically to adjust the height"></div>
     <div class="xr-instructions" id="xr-controls">
-      <div class="xr-top"><p class="eyebrow">Garden of Sanctuary</p><p id="xr-placement-title">Find a wall</p><p id="xr-placement-detail" role="status">Aim at a clear wall.</p></div>
-      <div class="xr-bottom"><button type="button" class="primary" id="place-ar" disabled>Place door</button><div class="xr-action-row"><button type="button" class="text-button" id="reset-ar">Move door</button><button type="button" class="text-button" id="auto-height">Auto height</button></div><div class="xr-action-row"><button type="button" class="text-button" id="exit-ar">Continue on screen</button><button type="button" class="text-button" id="xr-mute">Sound off</button></div><p id="height-status" class="load-detail" role="status"></p></div>
+      <div class="scene-sound"><button type="button" class="icon-button" id="xr-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button></div>
+      <div class="xr-top"><p id="xr-placement-title">Find a wall</p><p id="xr-placement-detail" role="status">Aim at a clear wall.</p></div>
+      <div class="xr-bottom scene-controls">
+        <button type="button" class="primary scene-primary" id="place-ar" disabled>Place door</button>
+        <div class="icon-bar" role="group" aria-label="Garden controls"><button type="button" class="icon-button" id="reset-ar" aria-label="Move door" title="Move door" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2.7 6.4M3 5v6h6"/></svg></button><button type="button" class="icon-button" id="auto-height" aria-label="Restore automatic floor height" title="Restore automatic floor height" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h16M12 3v12m-5-5 5 5 5-5"/></svg></button><button type="button" class="icon-button" id="exit-ar" aria-label="Continue on screen" title="Continue on screen" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 5h4m-3 13.5h2"/></svg></button></div>
+        <p id="height-status" class="load-detail" role="status"></p>
+      </div>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>

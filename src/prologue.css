@@ -87,17 +87,53 @@ body[data-stage=xr-waking] .xr-veil{visibility:visible;animation:wake-exposure v
 .motion-actions #motion[aria-pressed="true"]{border-color:#b4d193;color:#d7e5cd;background:#243a29e8}
 @media(max-height:680px){.dream{padding-block-end:198px}.dream-center{padding-block:8px}.dream .load-panel{padding-top:24px}.dream-lines{gap:16px}}
 
-/* Independent, persistent controls. Touch gesture surface sits behind controls. */
-.mode-actions{display:flex;justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap}
-.mode-actions .motion-toggle{font:600 13px/1.2 var(--ui);min-height:44px;padding:10px 15px;border:1px solid #d8b77999;border-radius:8px;color:#eddfc5;background:#141914de}
-.ready-panel #leave-tour{min-height:44px;padding:8px 14px;font:600 13px var(--ui);border-radius:8px;margin-left:4px}
+/* Quiet controls. No extra menus or duplicated labels in the experience. */
+:root{--control-size:48px;--control-inset:12px}
+.icon-button{
+  box-sizing:border-box;display:inline-grid;place-items:center;flex:0 0 var(--control-size);
+  width:var(--control-size);height:var(--control-size);min-width:44px;min-height:44px;padding:0;
+  border:1px solid #d8b77967;border-radius:12px;background:#101914ed;color:#f5e6ca;
+  box-shadow:0 2px 9px #0005;cursor:pointer;touch-action:manipulation;pointer-events:auto;
+}
+.icon-button svg{width:24px;height:24px;pointer-events:none}
+.icon-button:focus-visible{outline:2px solid #ffe4a8;outline-offset:3px}
+.icon-button:disabled{opacity:.55}
+.icon-button[aria-pressed=true]{background:#263e2be8;border-color:#c1d9a0;color:#e3f0d7}
+.icon-button:active:not(:disabled){background:#374432}
+@media (hover:hover){.icon-button:hover:not(:disabled){border-color:#e4c389;background:#253327}}
+.icon-bar{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;pointer-events:none}
+.scene-controls{display:flex;flex-direction:column;align-items:center;gap:9px;width:min(100%,360px);padding:0;pointer-events:none!important}
+.scene-controls button{pointer-events:auto}
+.scene-controls .scene-primary{min-width:unset;min-height:44px;padding:10px 24px;border-radius:9px;font-size:14px}
+.scene-sound,.dream-top{position:absolute;top:max(var(--control-inset),env(safe-area-inset-top));right:max(var(--control-inset),env(safe-area-inset-right));width:auto;z-index:3;pointer-events:none}
+.scene-sound button,.dream-top button{pointer-events:auto}
+.ready{padding:max(16px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(to bottom,#0a0a094f,transparent 16%,transparent 84%,#08090978 100%)}
+.ready .placement-top{max-width:min(100%,36rem);padding:0 58px;min-height:48px}
+.ready .placement-top h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+.ready .placement-top .detail{font-size:12px;margin:6px auto;color:#f6eee1;text-shadow:0 1px 4px #000}
+.ready.portal-open .placement-top{opacity:0}
+.xr-instructions{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.xr-top{max-width:min(calc(100% - 112px),28rem);padding:8px 10px;border-radius:10px;background:#121711e8;border-color:#d8b77950}
+#xr-placement-title{font:600 16px/1.2 var(--ui);margin:0 0 5px}
+#xr-placement-detail{font-size:12px;line-height:1.35}
+#xr-overlay.portal-open .xr-bottom{flex-direction:column;gap:6px}
 #xr-gesture{position:absolute;inset:0;pointer-events:none;touch-action:none}
 body[data-stage=xr] #xr-gesture{pointer-events:auto}
-.xr-bottom{max-width:100%;width:min(100%,360px);pointer-events:none}
-.xr-bottom button{pointer-events:auto}
-.xr-action-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-.xr-action-row button{min-height:44px;border:1px solid #d8b77965;border-radius:8px;padding:9px 13px}
-#xr-overlay.portal-open .xr-bottom{flex-direction:column;gap:6px}
-#height-status{min-height:0;color:#f0e2c4;text-shadow:0 1px 3px #000;background:#141511b0;border-radius:4px;padding:0 6px}
+#height-status,#flat-status{min-height:0;color:#f0e2c4;text-shadow:0 1px 3px #000;background:#141511e8;border-radius:5px;padding:3px 8px;max-width:100%;font:12px/1.4 var(--ui)}
 #height-status:empty,#flat-status:empty{display:none}
 #setup .setting{min-height:60px}
+#motion .motion-slash{display:none}
+#motion[aria-pressed=false] .motion-slash{display:block}
+#warning footer p+p{margin-top:5px}
+.credits .page-inner{width:min(100%,38rem)}
+.credits .credit-list{text-align:left;display:grid;gap:18px;margin:22px auto 28px}
+.credit-list section{border-top:1px solid var(--line);padding-top:15px}
+.credit-list h3{margin:0 0 7px;font:600 15px/1.35 var(--ui);color:var(--paper)}
+.credit-list p{font:14px/1.6 var(--ui);color:var(--dim);margin:0 0 5px}
+.credits .credit-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px}
+@media(max-width:350px){.icon-bar{gap:6px}.xr-top{max-width:calc(100% - 100px);padding:7px}.ready .placement-top{padding:0 50px}}
+
+/* Debug HUD stays clear of the sound control; normal users never see it. */
+.final-debug{left:8px;right:auto;max-width:calc(100vw - 76px)}
+body:not([data-stage=ready]):not([data-stage=xr]) .final-debug{visibility:hidden}
+body:has(.final-debug) .ready .placement-top,body:has(.final-debug) .xr-top{margin-top:110px}

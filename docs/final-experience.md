@@ -155,16 +155,24 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
 - Flat pointer dragging now uses opposite X and Y directions; sensor
   orientation and keyboard arrows are unchanged.
 
-## Mode switching and placement controls
-- Flat mode exposes Move door, Options and Enter AR (disabled when not
-  supported). Options can be changed and closed without replaying the story.
-  A denied XR request returns to the same flat scene.
-- AR mode exposes Move door, Auto height, Sound and Continue on screen in
-  the DOM overlay. Vertical dragging changes the door height independently of
-  the automatic floor estimate; tapping places or opens the door. Auto
-  height restores floor following, and Move door resets manual height.
-- The setup options remain visible when focus changes or capabilities are
-  unavailable. Unsupported settings are disabled rather than removed.
+## Minimal experience UI and credits
+- Consent remains in setup; after it, sound is a single shared speaker toggle
+  with a visible muted/unmuted icon, a stable accessible name and aria-pressed.
+- The flat door always appears in front of the viewer, including after reset.
+  No flat placement step, separate options menu or replay button. Tap the door
+  or use Open door. Once opening begins, a reset icon becomes available.
+- Both modes have a compact, icon-only toolbar with 48px touch targets,
+  accessible names and focus states. Sound is at top right in both modes.
+  Cameras switch using the AR/phone icons; flat controls include motion and
+  recentering, AR controls include Move door and the contextual automatic-floor
+  restore (only when manual height was adjusted). Unsupported features are
+  omitted from the experience but remain explained in setup. Opening a portal
+  clears the top instruction area so the view is unobstructed.
+- The title screen credits creator Arthur Mougin and links to a dedicated
+  credits view (#credits). Credit pirateaba for the source story and Arthur
+  for creative direction/design/artwork; distinguish ChatGPT's implementation,
+  rendering/optimization, testing and AI-assisted exploration.
 - python tools/smoke-navigation.py checks the flat renderer and navigation
-  across successful/refused mock XR sessions, persistent options, placement
-  and vertical gesture handling. Real AR touch delivery requires device testing.
+  across successful/refused mock XR sessions, persistent setup, shared mute,
+  responsive 44px+ targets, reset, credits and vertical gesture handling.
+  Physical AR requires device testing.

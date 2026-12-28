@@ -4,64 +4,103 @@ from functools import partial
 from threading import Thread
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
+out=root/".release-work/minimal-ux";out.mkdir(parents=True,exist_ok=True)
 class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(root/".release-work/final")))
 Thread(target=server.serve_forever,daemon=True).start()
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe",headless=True,args=["--enable-webgl","--ignore-gpu-blocklist","--use-angle=d3d11"])
+  chrome=Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+  browser=p.chromium.launch(executable_path=str(chrome) if chrome.exists() else None,headless=True,args=["--enable-webgl","--ignore-gpu-blocklist","--use-angle=d3d11"])
   page=browser.new_page(viewport={"width":360,"height":800},device_scale_factor=3,has_touch=True,is_mobile=True,reduced_motion="no-preference")
   errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
   page.add_init_script("""Object.defineProperty(navigator,'xr',{configurable:true,value:{isSessionSupported:async()=>true}});if(window.DeviceOrientationEvent)Object.defineProperty(DeviceOrientationEvent,'requestPermission',{configurable:true,value:async()=> 'granted'});""")
-  page.goto(f"http://127.0.0.1:{server.server_port}/?debug=1",wait_until="domcontentloaded")
+  base=f"http://127.0.0.1:{server.server_port}/?debug=1"
+  def icons(ids):
+   for id in ids:
+    el=page.locator("#"+id);b=el.bounding_box()
+    assert b and b["width"]>=44 and b["height"]>=44 and el.get_attribute("aria-label") and el.locator("svg").count()==1,(id,b)
+    assert b["x"]>=0 and b["y"]>=0 and b["x"]+b["width"]<=page.viewport_size["width"]+1 and b["y"]+b["height"]<=page.viewport_size["height"]+1,(id,b)
+  def mock_ar():
+   page.evaluate("""()=>{window.mock={height:0,taps:0,moves:0,auto:0};const g=gardenFinal;
+    const state=(state)=>window.dispatchEvent(new CustomEvent('garden:placement-state',{detail:{mode:'ar',state}}));
+    g.enterAR=async()=>{g.suspendScreenPlacement();return {hasOverlay:true}};
+    g.activateARPlacement=()=>state('candidate');
+    g.tapAR=()=>{mock.taps++;state('placed');return true};
+    g.adjustARHeight=d=>{mock.height+=d;return true};
+    g.autoARHeight=()=>{mock.auto++};
+    g.resetARDoor=()=>{mock.moves++;state('candidate')};
+    g.openARDoor=()=>{window.dispatchEvent(new Event('garden:door-opening'));return true};
+    g.exitAR=async()=>window.dispatchEvent(new Event('garden:ar-ended'));}""")
+  page.goto(base,wait_until="domcontentloaded")
+  page.locator("#credits-link").click();page.locator("#credits").wait_for()
+  assert "Arthur Mougin" in page.locator("#credits").inner_text() and "ChatGPT (OpenAI)" in page.locator("#credits").inner_text()
+  assert page.locator('#credits a[href="https://wanderinginn.com/"]').is_visible()
+  page.screenshot(path=str(out/"credits.png"))
+  page.locator("#credits-back").click();page.locator("#warning").wait_for()
   page.locator("#accept").click()
-  # Every option stays visible and opaque even while focus moves between controls.
   for ident in ["sound","setup-motion","sound","setup-motion"]:
    page.locator("#"+ident).click();page.wait_for_timeout(80)
    assert page.locator("#sound").evaluate("(e)=>getComputedStyle(e).opacity")== "1"
    assert page.locator("#setup-motion").evaluate("(e)=>getComputedStyle(e).opacity")== "1"
    assert page.locator("#xr-status").is_visible()
-  page.locator("#begin").click();page.locator("#skip").click();page.locator("#wake").wait_for(timeout=90000);page.locator("#wake").click()
+  page.locator("#begin").click();icons(["mute"]);page.locator("#skip").click()
+  page.locator("#wake").wait_for(timeout=90000);page.locator("#wake").click()
   page.locator("#ready").wait_for(timeout=15000)
   page.wait_for_function("!document.querySelector('#place-screen').disabled")
-  assert page.locator("#flat-enter-ar").is_enabled() and page.locator("#leave-tour").is_visible()
-  page.locator("#place-screen").click()
-  page.wait_for_function("gardenFinal.diagnostics.screen.openness>0")
-  # Reposition during animation, not just after opening.
-  page.locator("#leave-tour").click();assert page.locator("#place-screen").inner_text()=="Place door"
-  page.locator("#place-screen").click();page.wait_for_function("!document.querySelector('#place-screen').disabled")
-  page.locator("#flat-options").click();page.locator("#setup").wait_for()
-  page.locator("#sound").click();page.locator("#back").click();page.locator("#ready").wait_for()
   assert page.locator("#place-screen").inner_text()=="Open door"
-  # Refused XR request leaves the on-screen experience usable, no prologue replay.
+  assert page.locator("#flat-enter-ar").is_enabled() and not page.locator("#leave-tour").is_visible()
+  assert page.locator("#flat-options").count()==0 and page.locator("#restart").count()==0
+  for width in [320,360,412]:
+   page.set_viewport_size({"width":width,"height":800})
+   icons(["ready-mute","motion","recenter","flat-enter-ar"])
+  page.set_viewport_size({"width":360,"height":800})
+  page.screenshot(path=str(out/"flat-closed.png"))
+  assert page.locator("#ready-mute").get_attribute("aria-pressed")=="false"
+  page.locator("#ready-mute").click()
+  assert page.locator("#ready-mute").get_attribute("aria-pressed")=="true"
+  assert page.locator("#xr-mute").get_attribute("aria-pressed")=="true"
+  page.locator("#motion").click();assert page.locator("#ready-mute").get_attribute("aria-pressed")=="true"
+  assert page.locator("#recenter").is_visible() and page.locator("#flat-enter-ar").is_visible()
+  page.locator("#place-screen").click();page.wait_for_function("gardenFinal.diagnostics.screen.openness>0")
+  assert page.locator("#leave-tour").is_visible()
+  page.locator("#leave-tour").click()
+  page.wait_for_function("!document.querySelector('#place-screen').disabled")
+  assert page.locator("#place-screen").inner_text()=="Open door"
+  assert not page.locator("#leave-tour").is_visible()
+  page.locator("#place-screen").click()
+  page.wait_for_function("gardenFinal.diagnostics.phase==='inside'",timeout=20000)
+  icons(["ready-mute","leave-tour","motion","recenter","flat-enter-ar"])
+  page.screenshot(path=str(out/"flat-open.png"))
   page.evaluate("()=>{gardenFinal.enterAR=async()=>{throw Error('test refusal')}}")
   page.locator("#flat-enter-ar").click();page.locator("#flat-status").wait_for()
   page.wait_for_function("document.body.dataset.stage==='ready' && !document.querySelector('#flat-enter-ar').disabled")
   assert page.locator("#leave-tour").is_visible()
-  page.evaluate("""()=>{window.mock={height:0,taps:0,moves:0,auto:0};const g=gardenFinal;
-   const state=(state)=>window.dispatchEvent(new CustomEvent('garden:placement-state',{detail:{mode:'ar',state}}));
-   g.enterAR=async()=>{g.suspendScreenPlacement();return {hasOverlay:true}};
-   g.activateARPlacement=()=>state('candidate');
-   g.tapAR=()=>{mock.taps++;state('placed');return true};
-   g.adjustARHeight=d=>{mock.height+=d;return true};
-   g.autoARHeight=()=>{mock.auto++};
-   g.resetARDoor=()=>{mock.moves++;state('candidate')};
-   g.openARDoor=()=>{window.dispatchEvent(new Event('garden:door-opening'));return true};
-   g.exitAR=async()=>window.dispatchEvent(new Event('garden:ar-ended'));}""")
+  mock_ar()
   page.locator("#flat-enter-ar").click();page.wait_for_function("document.body.dataset.stage==='xr'")
-  assert page.locator("#reset-ar").is_visible() and page.locator("#exit-ar").is_visible()
+  assert not page.locator("#auto-height").is_visible()
+  icons(["xr-mute","reset-ar","exit-ar"])
+  page.screenshot(path=str(out/"ar-placement.png"))
   page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,310,steps=6);page.mouse.up()
   assert page.evaluate("mock.height>.12 && mock.taps===0")
+  icons(["auto-height"]);page.locator("#auto-height").click()
+  assert page.evaluate("mock.auto===1") and not page.locator("#auto-height").is_visible()
   page.mouse.click(180,400);assert page.evaluate("mock.taps===1")
   page.locator("#place-ar").click();assert page.locator("#reset-ar").is_visible()
+  page.evaluate("window.dispatchEvent(new Event('garden:door-opened'))")
+  icons(["xr-mute","reset-ar","exit-ar"])
+  page.screenshot(path=str(out/"ar-open.png"))
   page.locator("#reset-ar").click();assert page.evaluate("mock.moves===1")
-  page.locator("#auto-height").click();assert page.evaluate("mock.auto===1")
+  assert not page.locator("#auto-height").is_visible()
   page.locator("#xr-mute").click();page.locator("#exit-ar").click()
   page.locator("#ready").wait_for();assert page.locator("#flat-enter-ar").is_enabled()
-  # Check the prologue's own AR path, including refusal and then acceptance.
-  page.locator("#restart").click();page.locator("#skip").click()
-  page.locator("#enter-ar").wait_for()
+  assert page.locator("#ready-mute").get_attribute("aria-pressed")=="false"
+  # Check direct prologue path, including refusal and then acceptance.
+  page.goto(base+"&direct=1",wait_until="domcontentloaded")
+  page.locator("#accept").click();page.locator("#begin").click();page.locator("#skip").click()
+  page.locator("#enter-ar").wait_for(timeout=90000)
+  mock_ar()
   page.evaluate("()=>{window.acceptAR=gardenFinal.enterAR;gardenFinal.enterAR=async()=>{throw Error('test initial refusal')}}")
   page.locator("#enter-ar").click()
   page.wait_for_function("document.body.dataset.stage==='dream' && !document.querySelector('#enter-ar').disabled")
@@ -69,10 +108,9 @@ try:
   page.evaluate("()=>{gardenFinal.enterAR=window.acceptAR}")
   page.locator("#enter-ar").click()
   page.wait_for_function("document.body.dataset.stage==='xr'",timeout=15000)
-  page.locator("#exit-ar").click()
-  page.locator("#ready").wait_for()
+  page.locator("#exit-ar").click();page.locator("#ready").wait_for()
   assert page.locator("#flat-enter-ar").is_enabled()
   assert not errors,errors
-  print("NAVIGATION PASS: stable options, re-place during opening, options return, flat/direct to AR denial/success, vertical swipe no tap, AR reset and flat return",flush=True)
+  print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset and flat return",flush=True)
   browser.close()
 finally:server.shutdown()

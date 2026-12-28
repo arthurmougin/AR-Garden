@@ -85,7 +85,8 @@ try:
   page.get_by_role('button',name='Recenter view').click();pose(0,180)
   d=diag();assert abs(d['flatCamera']['yaw'])<.03 and abs(d['flatCamera']['pitch'])<.03,d
   assert abs(d['flatCamera']['doorLocal'][2]-(d['flatCamera']['apertureZ']+.065))<.004,d
-  page.get_by_role('button',name='Motion on').click()
+  motion=page.get_by_role('button',name='Motion controls');assert motion.get_attribute('aria-pressed')=='true'
+  motion.click();assert motion.get_attribute('aria-pressed')=='false'
   page.screenshot(path=str(out/'threshold-centered.png'))
   page.locator('#leave-tour').click();page.wait_for_function("gardenFinal.diagnostics.phase==='door'")
   assert not errors,errors
