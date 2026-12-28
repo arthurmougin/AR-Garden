@@ -89,9 +89,17 @@ void main(){
  // Mrsha is independent of the light entering from the real room.
  float mrsha=localLight(lightA,powerA)+localLight(lightB,powerB);
  col.rgb+=(col.rgb*.85+vec3(.025))*vec3(1.,.88,.65)*mrsha;`:''}
- ${doorSpill?`// Preserve the baked albedo and grass texture under the projected light.
+ ${doorSpill?`// Preserve leaf chroma: reflected light scales the original pigment
+ // instead of mixing white radiance into dark green grass. The existing
+ // grass mask also protects the painted vegetation on the ground mesh.
  float footprint=entranceLight();
- col.rgb+=(col.rgb*1.25+vec3(.035))*doorTint*doorPower*footprint;`:''}
+ if(footprint>0.){
+  float vegetation=${grassOnly?'1.':'smoothstep(.10,.55,grassMask)'};
+  vec3 plantTint=mix(vec3(1.),doorTint,.18)*vec3(.90,1.08,.90);
+  vec3 plantResponse=(col.rgb*2.15+vec3(.003,.012,.002))*plantTint;
+  vec3 pathResponse=(col.rgb*1.25+vec3(.035))*doorTint;
+  col.rgb+=mix(pathResponse,plantResponse,vegetation)*doorPower*footprint;
+ }`:''}
  gl_FragColor=vec4(col.rgb,1.);
  #include <colorspace_fragment>
  }`});

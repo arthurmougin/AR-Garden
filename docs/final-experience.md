@@ -88,3 +88,8 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
   presentation. A WebXR session that requested the light-estimation feature may
   still incur native light-estimation cost even at a lower JS sampling rate.
   profile=no-estimation is the comparison that actually omits the feature.
+
+- Grass chroma revision: the existing grass mask blends between a lightly tinted
+  multiplicative leaf response and the original path response. Illumination
+  retains the green pigment rather than adding neutral white to dark leaves.
+  The door aperture, far garden and draw calls remain unchanged.
