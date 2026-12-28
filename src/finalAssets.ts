@@ -13,7 +13,13 @@ export const finalFiles=[
   P+"hybrid-final-flower-relief.ktx2",P+"hybrid-final-flower-relief.bin",
   A+"envelope.json",A+"mrsha/manifest.json",...Array.from({length:6},(_,i)=>A+"mrsha/finale-0"+(i+1)+".glb")
 ];
-export const assetURL=(path:string)=>new URL(import.meta.env.BASE_URL+path,location.href).href;
+export const assetURL=(path:string)=>{
+ const url=new URL(import.meta.env.BASE_URL+path,location.href);
+ // The card buffer is deliberately not content-named. Bust the old cached
+ // mushroom geometry only; all approved textures and other assets are reused.
+ if(path===P+"hybrid-objects.bin")url.searchParams.set("v","e3ce606e");
+ return url.href;
+};
 export type Bundle=Map<string,ArrayBuffer>;
 export const getBuffer=(bundle:Bundle,path:string)=>{
  const b=bundle.get(path);if(!b)throw Error("Missing runtime asset "+path);return b;
