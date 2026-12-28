@@ -11,7 +11,8 @@ const FAR=new THREE.Vector3(10000,0,0);
 const FALLBACK_COLOR=new THREE.Color(1,.88,.65);
 const DEFAULT_PROJECTION=new THREE.Vector2(0,.55);
 export const STENCIL_BOTTOM=.06;
-export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avatar,showAvatar=true,useRealLighting=true){
+export const MRSHA_START_DELAY_SECONDS=5;
+export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avatar,showAvatar=true,useRealLighting=true,openingSpeed=1){
  const scene=new THREE.Scene();
  // The same exact draw batching and aperture measurements as the approved lab.
  const stats=simplifyDoor(door),a=stats.aperture,overlap=.012;
@@ -39,22 +40,23 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  const gardenBounce=new THREE.PointLight(0xe4c888,0,2.5,2);gardenBounce.position.set(0,1.1,-.60);door.add(gardenBounce);
  const clip=door.userData.openClip?withDoorOpeningPause(door.userData.openClip):null;
  if(!clip)throw Error("Missing authored OpenDoor animation");
- const mixer=new THREE.AnimationMixer(door),action=mixer.clipAction(clip);action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;
+ const mixer=new THREE.AnimationMixer(door),action=mixer.clipAction(clip);action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.setEffectiveTimeScale(openingSpeed);
  const hinge=door.getObjectByName("Hinge_Pivot__opens_outward_120deg");
  if(!hinge)throw Error("Missing hinge pivot");
  const rest=hinge.quaternion.clone();
  let opened=false,opening=false,lastTime:number|undefined,appearanceMode:"screen"|"ar"|null=null;
+ let openedAt:number|undefined,avatarStarted=false;
  let lastPose=-1,blend=1,sourcePower=0,targetPower=0;
  const from=new THREE.Vector3(),to=new THREE.Vector3(),posePoint=new THREE.Vector3();
  const invRotation=new THREE.Quaternion(),localDirection=new THREE.Vector3(),color=new THREE.Color(),projection=new THREE.Vector2();
  let openness=0,spillPower=0,lightingMode:RoomLight["mode"]="fallback",inside=false;
- function resetAvatar(){avatar.reset();lastPose=-1;blend=1;sourcePower=targetPower=0;garden.setMrsha(FAR,FAR,0,0);}
+ function resetAvatar(){avatar.reset();avatar.root.visible=false;avatarStarted=false;openedAt=undefined;lastPose=-1;blend=1;sourcePower=targetPower=0;garden.setMrsha(FAR,FAR,0,0);}
  function syncRoot(){
   if(!root.position.equals(door.position))root.position.copy(door.position);
   if(!root.quaternion.equals(door.quaternion))root.quaternion.copy(door.quaternion);
   if(!root.scale.equals(door.scale))root.scale.copy(door.scale);
   if(garden.world.parent!==root)root.add(garden.world);
-  avatar.root.visible=showAvatar;
+  avatar.root.visible=showAvatar&&avatarStarted;
  }
  function appear(mode:"screen"|"ar"){
   if(!door.visible)return;appearanceMode=mode;materialization.begin();
@@ -73,7 +75,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   const dt=lastTime===undefined?0:Math.min(.10,Math.max(0,(time-lastTime)/1000));lastTime=time;
   const wasAppearing=materialization.isActive;materialization.update(dt);if(wasAppearing)materialization.updateMatrix();
   if(wasAppearing&&!materialization.isActive&&appearanceMode){window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));appearanceMode=null;}
-  if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}
+  if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;openedAt=time;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}
   openness=opened?1:THREE.MathUtils.clamp(hinge!.quaternion.angleTo(rest)/(Math.PI*2/3),0,1);
   const showing=opening||opened;root.visible=showing;aperture.visible=showing&&!inside;
   if(light.active){
@@ -104,8 +106,11 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   spillPower=base*openness;
   color.copy(light.active?light.color:FALLBACK_COLOR);
   garden.setDoorLight(spillPower,color,projection,lightAperture);
-  if(!showAvatar)return;
-  if(opened)avatar.tick(dt);
+  if(!showAvatar||!opened||openedAt===undefined||time-openedAt<MRSHA_START_DELAY_SECONDS*1000){
+   avatar.root.visible=false;return;
+  }
+  if(!avatarStarted){avatarStarted=true;avatar.root.visible=true;}
+  else avatar.tick(dt);
   const strength=2*(posePower[avatar.frame]??1)*.35; // approved strength, calibrated to baked radiance
   posePoint.copy(avatar.root.position);posePoint.y+=.62;
   if(lastPose<0){from.copy(posePoint);to.copy(posePoint);sourcePower=targetPower=strength;blend=1;lastPose=avatar.frame;}
@@ -145,6 +150,6 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  }
  return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,setFrontOrder,
   get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return materialization.isActive;},
-  get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatar.frame,apertureBottom:stencilBottom,doorCalls:stats.calls};}
+  get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatarStarted?avatar.frame:-1,avatarVisible:avatarStarted,openingDuration:clip!.duration/openingSpeed,avatarDelay:MRSHA_START_DELAY_SECONDS,apertureBottom:stencilBottom,doorCalls:stats.calls};}
  };
 }

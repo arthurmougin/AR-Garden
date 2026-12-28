@@ -94,29 +94,37 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
   retains the green pigment rather than adding neutral white to dark leaves.
   The door aperture, far garden and draw calls remain unchanged.
 
-## Flat experience and background preload
-- The camera approaches the authored aperture and stops 3.5 cm on its garden
-  side (rather than 1.15 m into the projected terrain). FOV changes are eased,
-  and the reference look quaternion is interpolated while preserving touch and
-  sensor offsets. The end view stays in the captured hemisphere at the threshold.
+## Flat experience, entry pacing and background preload
+- The camera approaches the authored aperture and stops 6.5 cm on its room
+  side (10 cm farther back). FOV changes are eased, and the reference look
+  quaternion is interpolated while preserving touch and sensor offsets.
+  Exploration uses a shallow lateral arc (up to 25 cm) without crossing
+  the portal. The stencil stays active; when all four viewport corners are
+  covered by the aperture, the fully obscured room pass is skipped.
 - Flat touch dragging and arrow keys work before the door opens, during the
-  approach, and afterward. A drag cannot trigger a door tap. Motion controls
-  request permission only from a user click; denied or unsupported sensors
-  fall back to touch. On the first valid pose looking upward toward the ceiling,
-  use that pose as neutral. Otherwise use gravity for pitch and relative heading
-  for yaw. Recenter re-detects the starting posture; touch offsets layer on top.
-  No absolute magnetic heading, camera feed or motion telemetry is sent.
-- Start the single asset preparation attempt immediately after the first menu
-  paint. The menus and paced prologue are uninterrupted. Show download progress
-  only when the story has finished but the garden is still preparing, plus an
-  explicit retry on failure. Skipping and replay do not duplicate a live load.
+  approach, and afterward. A drag cannot trigger a door tap. The setup menu
+  offers explicit motion opt-in alongside sound, regardless of AR availability
+  on a motion-capable device. Permission is requested in that gesture and does
+  not depend on asset readiness. Motion can be toggled or recentered in flat
+  mode; refusal or unsupported sensors leaves touch controls available.
+  The first upward-looking pose is neutral for a reclining user; otherwise use
+  gravity for pitch and relative heading for yaw. No sensor telemetry is sent.
+- Start a single asset load immediately after the first menu paint. A thin
+  bottom-edge progress bar indicates preparation across menus and prologue.
+  Detailed status appears after the story if needed, with retry on failure.
+  The prologue's text and attribution have fixed layout independent of
+  the bottom button overlay. Skipping and replay do not duplicate downloads.
+- XR door opening runs at 65% of the authored speed (about 3.54 seconds,
+  compared with 2.3 seconds in flat). Both portal modes wait five seconds
+  after the opening completes before showing Mrsha or emitting her light.
+  The authored animation timing and repeating finale hold remain unchanged.
 - Verification: node tools/test-flat-pose.mjs exercises relative orientation
   and gravity; python tools/smoke-flat-controls.py checks prefetch before
   consent, motion permission in a gesture, upright and reclined test poses,
-  touch before opening, motion during approach and threshold position.
-  Physical Safari/Android sensor behaviour still needs device testing.
-
+  touch before opening, motion during approach, threshold orbit and stable
+  prologue text. Physical Safari/Android sensor behaviour still needs testing.
 - python tools/smoke-preload-slow.py simulates 450 kB/s download throughput and
-  120 ms latency. It checks that the loading panel stays hidden until the user
-  skips the prologue, then reports progress until ready, and requests each
-  runtime asset just once.
+  120 ms latency. It checks the visible bottom indicator throughout loading
+  and requests each runtime asset just once.
+- python tools/smoke-final-experience.py verifies five-second avatar delay,
+  lighting, finale writing and loop, as well as return to the room.

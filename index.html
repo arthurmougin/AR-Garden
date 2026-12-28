@@ -41,6 +41,9 @@
           <button type="button" class="setting" id="sound" aria-pressed="false" data-reveal="1">
             <span><strong>Sound</strong><small>Gentle sounds during the dream.</small></span><span class="switch" aria-hidden="true"><i></i></span>
           </button>
+          <button type="button" class="setting" id="setup-motion" aria-pressed="false" data-reveal="1" hidden>
+            <span><strong>Motion controls</strong><small id="setup-motion-detail">Move your phone to look around on screen.</small></span><span class="switch" aria-hidden="true"><i></i></span>
+          </button>
           <div class="setting static" data-reveal="2"><span><strong>Augmented reality</strong><small id="xr-status">Checking this device…</small></span><span id="xr-indicator" class="status-dot" aria-hidden="true"></span></div>
         </div>
         <p class="detail" id="setup-hint" data-reveal="2">Camera access is requested only if you choose AR.</p>
@@ -63,7 +66,6 @@
       </div>
       <div class="load-panel">
         <div id="load-status" role="status" aria-live="polite" hidden>Preparing the garden…</div>
-        <progress id="load-progress" aria-label="Garden asset download" hidden></progress>
         <p id="load-detail" class="load-detail" hidden></p>
         <div class="dream-actions">
           <button type="button" class="text-button" id="skip">Skip the prologue</button>
@@ -83,11 +85,12 @@
       <div class="ready-panel">
         <button type="button" class="primary" id="place-screen">Place door</button>
         <button type="button" class="secondary-button" id="leave-tour" hidden>Back to the room</button>
-        <div class="motion-actions"><button type="button" class="text-button" id="motion" aria-pressed="false" hidden>Enable motion</button><button type="button" class="text-button" id="recenter" hidden>Recenter view</button></div>
+        <div class="motion-actions"><button type="button" class="motion-toggle" id="motion" aria-pressed="false" hidden>Enable motion</button><button type="button" class="motion-toggle" id="recenter" hidden>Recenter view</button></div>
         <div class="ready-actions"><button type="button" class="text-button" id="ready-mute">Sound off</button><button type="button" class="text-button" id="restart">Replay prologue</button></div>
       </div>
     </section>
   </main>
+  <progress id="load-progress" aria-label="Garden asset download" hidden></progress>
   <div id="eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
   <div id="xr-overlay" hidden>
     <div id="xr-eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>

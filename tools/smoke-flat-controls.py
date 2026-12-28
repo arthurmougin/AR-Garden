@@ -33,9 +33,16 @@ try:
   assert page.evaluate('motionPermissionCalls.length')==0
   assert any('hybrid-' in r for r in requests)
   print('PREFETCH before consent',flush=True)
-  page.locator('#accept').click();page.locator('#begin').click()
-  assert page.locator('#load-progress').is_hidden()
-  page.locator('#skip').click();page.locator('#wake').wait_for(timeout=120000);page.locator('#wake').click()
+  page.locator('#accept').click();page.locator('#setup-motion').click()
+  assert page.evaluate('motionPermissionCalls.length===1 && motionPermissionCalls[0]===true')
+  page.locator('#begin').click()
+  page.evaluate('document.fonts.ready')
+  before_story=page.locator('.dream-lines').bounding_box()
+  page.locator('#skip').click();page.locator('#wake').wait_for(timeout=120000)
+  after_story=page.locator('.dream-lines').bounding_box()
+  assert abs(before_story['y']-after_story['y'])<.5,(before_story,after_story)
+  page.screenshot(path=str(out/'prologue-complete.png'))
+  page.locator('#wake').click()
   page.locator('#ready').wait_for(timeout=15000)
   page.wait_for_function("!document.querySelector('#place-screen').disabled && !document.querySelector('#place-screen').hidden",timeout=25000)
   assert page.evaluate('motionPermissionCalls.length===1 && motionPermissionCalls[0]===true')
@@ -67,12 +74,14 @@ try:
   expectedPitch=diag()['flatCamera']['pitch']
   page.wait_for_function("gardenFinal.diagnostics.phase==='inside'",timeout=20000)
   d=diag();cam=d['flatCamera']
-  assert abs(cam['doorLocal'][2]-(cam['apertureZ']-.035))<.003,d
+  assert cam['doorLocal'][2]>=cam['apertureZ']+.062,d
+  assert abs(cam['doorLocal'][0])>.025,d
   assert abs(cam['yaw']-initialYaw)<.05 and abs(cam['pitch']-expectedPitch)<.05,d
   assert cam['motionStatus']=='active' and cam['posture']=='reclined',d
   page.screenshot(path=str(out/'threshold-turned.png'))
   page.get_by_role('button',name='Recenter view').click();pose(0,180)
   d=diag();assert abs(d['flatCamera']['yaw'])<.03 and abs(d['flatCamera']['pitch'])<.03,d
+  assert abs(d['flatCamera']['doorLocal'][2]-(d['flatCamera']['apertureZ']+.065))<.004,d
   page.get_by_role('button',name='Motion on').click()
   page.screenshot(path=str(out/'threshold-centered.png'))
   page.locator('#leave-tour').click();page.wait_for_function("gardenFinal.diagnostics.phase==='door'")

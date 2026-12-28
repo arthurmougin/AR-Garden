@@ -18,7 +18,7 @@ let xrSupported = false;
 let audio: AudioContext | undefined;
 let soundEnabled = false;
 let latestLoad:LoadUpdate|null=null,lastLoadPaint=0;
-let motionStatus="off",autoMotionWanted=true;
+let motionStatus="off",autoMotionWanted=false,motionPermissionGranted=false,motionPromptPending=false;
 const motionCapable=typeof window.DeviceOrientationEvent!=="undefined"&&
   (navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches);
 let storyTimers: number[] = [];
@@ -30,13 +30,17 @@ document.documentElement.style.setProperty("--wake-duration", `${WAKE_DURATION_M
 const lines = [...document.querySelectorAll<HTMLElement>(".dream-lines .line")];
 const progress = byId<HTMLProgressElement>("load-progress");
 const overlay=byId("xr-overlay");
-const motionButton=button("motion"),recenterButton=button("recenter");
+const motionButton=button("motion"),recenterButton=button("recenter"),setupMotion=button("setup-motion");
+setupMotion.hidden=!motionCapable;
 motionButton.hidden=!motionCapable;recenterButton.hidden=true;
 function syncMotion(){
   motionButton.setAttribute("aria-pressed",String(motionStatus==="active"||motionStatus==="waiting"));
   motionButton.textContent=motionStatus==="active"?"Motion on":motionStatus==="waiting"?"Motion connecting...":"Enable motion";
   motionButton.title=motionStatus==="denied"||motionStatus==="unavailable"?"Motion unavailable; drag to look around.":"Toggle motion controls";
   recenterButton.hidden=false;
+  setupMotion.setAttribute("aria-pressed",String(autoMotionWanted));
+  setupMotion.disabled=motionPromptPending;
+  byId("setup-motion-detail").textContent=motionPromptPending?"Requesting motion access...":autoMotionWanted?"Enabled for the on-screen experience.":motionStatus==="denied"?"Permission declined. Drag to look around instead.":"Move your phone to look around on screen.";
 }
 window.addEventListener("garden:motion-status",event=>{
   motionStatus=(event as CustomEvent<{status:string}>).detail.status;
@@ -45,12 +49,30 @@ window.addEventListener("garden:motion-status",event=>{
   if(current==="ready"&&!button("leave-tour").hidden)
     byId("entry-status").textContent=motionStatus==="active"?"Move your phone or drag to look around.":"Drag to look around. Arrow keys also work.";
 });
-function autoEnableMotion(){if(garden&&motionCapable&&autoMotionWanted)void garden.enableMotion();}
+function autoEnableMotion(){if(garden&&motionCapable&&autoMotionWanted)void garden.enableMotion(motionPermissionGranted);}
+// Request permission directly from the setup gesture, independently of asset loading
+// or XR support. Remember the choice until the user actually enters flat mode.
+async function requestMotion(){
+  if(!motionCapable||motionPromptPending)return;
+  motionPromptPending=true;syncMotion();
+  try{
+    const ctor=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};
+    motionPermissionGranted=!ctor.requestPermission||await ctor.requestPermission()==="granted";
+    autoMotionWanted=motionPermissionGranted;
+    if(!motionPermissionGranted)motionStatus="denied";
+    else{motionStatus="off";if(current==="ready")autoEnableMotion();}
+  }catch{motionPermissionGranted=autoMotionWanted=false;motionStatus="denied";}
+  finally{motionPromptPending=false;syncMotion();}
+}
+setupMotion.onclick=()=>{
+  if(autoMotionWanted){autoMotionWanted=false;garden?.disableMotion();syncMotion();}
+  else void requestMotion();
+};
 motionButton.onclick=()=>{
   if(!garden||current!=="ready")return;
   if(motionStatus==="active"||motionStatus==="waiting"){
     autoMotionWanted=false;garden.disableMotion();
-  }else{autoMotionWanted=true;void garden.enableMotion();}
+  }else void requestMotion();
 };
 recenterButton.onclick=()=>garden?.recenterScreen();
 syncMotion();
@@ -126,14 +148,14 @@ function syncReady() {
   button("wake").classList.toggle("secondary-button",xrSupported);
   button("skip").hidden = storyDone;
   button("retry").hidden = !(failed&&storyDone);
-  // Let the prologue carry the waiting time. Only reveal loading feedback
-  // if the reader actually reaches the end before the environment is ready.
+  // The thin screen-edge progress bar is visible throughout the preload.
+  // Detailed status appears only after the prologue if loading is unfinished.
   const waiting=storyDone&&!loaded;
   byId("load-status").hidden=!waiting;
-  progress.hidden=!waiting||failed;
+  progress.hidden=loaded||failed;
   byId("load-detail").hidden=!waiting||(!failed&&!new URLSearchParams(location.search).has("debug"));
   if(loaded){progress.value=1;byId("load-detail").textContent="";}
-  else if(waiting&&!failed&&latestLoad)paintLoad(latestLoad);
+  else if(!failed&&latestLoad)paintLoad(latestLoad);
 }
 function finishStory() {
   storyTimers.forEach(clearTimeout);
@@ -181,8 +203,8 @@ function reportLoad(p:LoadUpdate){
   const phaseChanged=latestLoad?.phase!==p.phase;
   latestLoad=p;
   const now=performance.now();
-  // Downloads can emit thousands of chunks; do not repaint hidden UI.
-  if(current==="dream"&&storyDone&&(phaseChanged||now-lastLoadPaint>150)){
+  // Downloads can emit thousands of chunks; throttle the screen-edge indicator.
+  if(!loaded&&!failed&&(phaseChanged||now-lastLoadPaint>150)){
     lastLoadPaint=now;paintLoad(p);
   }
 }
@@ -233,6 +255,7 @@ function drawVisibleRoom(){
 }
 function showScreen(){
   show("ready");
+  autoEnableMotion();
   garden?.startScreenPlacement();
   button("place-screen").hidden=false;
   button("place-ar").hidden=false;

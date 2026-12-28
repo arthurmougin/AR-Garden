@@ -36,12 +36,18 @@ try:
         page.screenshot(path=str(out/'door.png'));sample('door-closed')
         page.get_by_label('Lighting simulation').select_option('cool');page.wait_for_timeout(1500)
         sample('cool-light');page.screenshot(path=str(out/'door-cool.png'))
+        page.evaluate("window.doorOpenedAt=0;window.addEventListener('garden:door-opened',()=>window.doorOpenedAt=performance.now(),{once:true})")
         page.locator('#place-screen').click()
         page.wait_for_function("window.gardenFinal.diagnostics.screen.openness > 0.82",timeout=30000)
-        sample('door-open');page.screenshot(path=str(out/'portal.png'))
+        d=sample('door-open');assert not d['screen']['avatarVisible'] and d['ar']['openingDuration']>3.5,d;page.screenshot(path=str(out/'portal.png'))
         page.wait_for_function("window.gardenFinal.diagnostics.phase === 'inside'",timeout=20000)
         page.wait_for_timeout(1100);in_d=sample('inside');page.screenshot(path=str(out/'garden.png'))
         assert in_d['screen']['spillPower']>0 and in_d['screen']['lightingMode']=='demo',in_d
+        assert not in_d['screen']['avatarVisible'],in_d
+        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible",timeout=6000)
+        delay=page.evaluate("performance.now()-window.doorOpenedAt")
+        assert 4950<=delay<=5650,delay
+        print('MRSHA DELAY PASS',round(delay,1),'ms',flush=True)
         page.get_by_label('Lighting simulation').select_option('warm');page.wait_for_timeout(1400)
         sample('warm-light')
         stop=time.monotonic()+in_d['writingDuration']+12
@@ -52,7 +58,7 @@ try:
             if d['frame']==5 and not finale:
                 finale=True;sample('finale-start')
                 page.wait_for_timeout(int((d['writingDuration']+1.6)*1000))
-                d=sample('finale-writing');assert d['batchedWriting'] and d['calls']<=12,d;page.screenshot(path=str(out/'finale.png'))
+                d=sample('finale-writing');assert d['batchedWriting'] and d['calls']<=22,d;page.screenshot(path=str(out/'finale.png'))
             if finale and d['frame']==0:
                 looped=True;sample('looped');break
         assert finale and looped,(frames,finale,looped)

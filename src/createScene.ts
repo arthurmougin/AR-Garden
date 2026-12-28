@@ -36,7 +36,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   files.clear();
   const room=makePlacementRoom(doorGLTF.scene,renderer,camera,doorGLTF.animations);
   const xrScene=new THREE.Scene(),placementAR=makeARPlacement(doorGLTF.scene,xrScene,doorGLTF.animations);
-  const screenPortal=makeFinalPortal(room.door,garden,avatar),arPortal=makeFinalPortal(placementAR.door,garden,avatar,xrAvatar,xrEstimate);
+  const screenPortal=makeFinalPortal(room.door,garden,avatar),arPortal=makeFinalPortal(placementAR.door,garden,avatar,xrAvatar,xrEstimate,.65);
   const screenLighting=new RoomLighting(),arLighting=new RoomLighting();
   const gpu=new GpuPacing(renderer.getContext() as WebGL2RenderingContext,debugEnabled&&query.has("gpu"));
   let xrView:"garden"|"door"|"camera"="garden";
@@ -58,6 +58,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   let screenPhase:ScreenTourPhase="door",flatActive=false,raf=0,approachStart=0,lastScreen=0,lastXR=0;
   const approachFrom=new THREE.Vector3(),approachTo=new THREE.Vector3(),approachQuaternion=new THREE.Quaternion();
   const baseQuaternion=new THREE.Quaternion(),approachFromQuaternion=new THREE.Quaternion();
+  const orbitPoint=new THREE.Vector3();
+  const thresholdOffset=.065,orbitRadius=.25;
   const lookQuaternion=new THREE.Quaternion(),lookEuler=new THREE.Euler();
   const pose=new FlatPose();
   type MotionStatus="off"|"waiting"|"active"|"denied"|"unavailable";
@@ -130,6 +132,40 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    lookEuler.set(cameraPitch,cameraYaw,0,"YXZ");
    camera.quaternion.copy(baseQuaternion).multiply(lookQuaternion.setFromEuler(lookEuler));
   }
+  // The camera follows a shallow viewing arc outside the frame, never crosses
+  // the aperture, and looks diagonally through it instead of walking inside.
+  function updateThresholdOrbit(weight=1){
+   const yaw=cameraYaw,pitch=cameraPitch;
+   orbitPoint.set(orbitRadius*Math.sin(yaw),1.58-.08*Math.sin(pitch),
+    screenPortal.stats.aperture.z+thresholdOffset+.24*(1-Math.cos(yaw)));
+   room.door.localToWorld(orbitPoint);
+   camera.position.lerp(orbitPoint,weight);
+  }
+  const apertureInverse=new THREE.Matrix4(),apertureOrigin=new THREE.Vector3(),apertureRay=new THREE.Vector3();
+  // Avoid drawing the virtual room under an entirely covered viewport. The
+  // conservative four-corner test retains the room as soon as the frame edge
+  // can enter view, with the same native-resolution stencil in either case.
+  function apertureCoversScreen(){
+   if(!screenPortal.isOpen)return false;
+   camera.updateWorldMatrix(true,false);room.door.updateWorldMatrix(true,false);
+   apertureInverse.copy(room.door.matrixWorld).invert();
+   apertureOrigin.copy(camera.position).applyMatrix4(apertureInverse);
+   const a=screenPortal.stats.aperture;
+   for(let y=-1;y<=1;y+=2)for(let x=-1;x<=1;x+=2){
+    apertureRay.set(x,y,-1).unproject(camera).applyMatrix4(apertureInverse).sub(apertureOrigin);
+    if(apertureRay.z>=0)return false;
+    const t=(a.z-apertureOrigin.z)/apertureRay.z;
+    if(t<1.01)return false;
+    apertureRay.multiplyScalar(t).add(apertureOrigin);
+    if(apertureRay.x<a.left+.005||apertureRay.x>a.right-.005||apertureRay.y<a.bottom+.07||apertureRay.y>a.top-.005)return false;
+   }
+   return true;
+  }
+  function drawScreenPortal(time:number,light:ReturnType<RoomLighting["update"]>){
+   const full=apertureCoversScreen();
+   if(!full)room.draw();
+   screenPortal.render(renderer,camera,time,light,!reduced.matches,full);
+  }
   function emitMotion(status:MotionStatus){
    if(motionStatus===status)return;
    motionStatus=status;
@@ -142,14 +178,14 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    if(pose.posture!=="pending"){clearTimeout(motionTimer);emitMotion("active");}
    if(changed)queue();
   }
-  async function enableMotion(){
+  async function enableMotion(permissionGranted=false){
    if(motionListening&&motionStatus==="active")return true;
    const ctor=window.DeviceOrientationEvent as (typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>})|undefined;
    if(!ctor){emitMotion("unavailable");return false;}
    const token=++motionRequest;
    try{
     // Called directly from the Wake / Motion button gesture for iOS permission.
-    if(ctor.requestPermission&&await ctor.requestPermission()!=="granted"){
+    if(!permissionGranted&&ctor.requestPermission&&await ctor.requestPermission()!=="granted"){
      if(token===motionRequest)emitMotion("denied");return false;
     }
     if(token!==motionRequest)return false;
@@ -180,31 +216,29 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    gpu.begin();
    if(screenPhase==="door"){
     if(flatActive)applyScreenLook();
-    room.draw();screenPortal.render(renderer,camera,time,light,!reduced.matches);
+    drawScreenPortal(time,light);
     if(screenPortal.isOpening||screenPortal.isAppearing){gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;metrics(time,screenPortal);queue();return;}
     if(screenPortal.isOpen){
       screenPhase="approach";approachStart=time;approachFrom.copy(camera.position);
       room.door.updateWorldMatrix(true,false);
-      // Stop on the garden side of the actual aperture, rather than moving
-      // 1.15 m into a view-dependent baked meadow.
-      approachTo.copy(room.door.localToWorld(new THREE.Vector3(0,1.58,screenPortal.stats.aperture.z-.035)));
+      // Stop 6.5 cm outside the actual aperture (10 cm farther back).
+      approachTo.copy(room.door.localToWorld(new THREE.Vector3(0,1.58,screenPortal.stats.aperture.z+thresholdOffset)));
       approachFromQuaternion.copy(baseQuaternion);room.door.getWorldQuaternion(approachQuaternion);window.dispatchEvent(new Event("garden:screen-approaching"));queue();
     }else if(demo.value&&flatActive){queue();}
    }else if(screenPhase==="approach"){
     const duration=reduced.matches?0:2800,t=duration?THREE.MathUtils.clamp((time-approachStart)/duration,0,1):1,eased=t*t*(3-2*t);
     camera.position.copy(approachFrom).lerp(approachTo,eased);
     baseQuaternion.slerpQuaternions(approachFromQuaternion,approachQuaternion,eased);
-    const positionInDoor=room.door.worldToLocal(camera.position.clone());
     // Ease the field of view during the approach, never snap it at the end.
     const expanded=THREE.MathUtils.smoothstep(t,.25,.98);
     camera.fov=THREE.MathUtils.lerp(43,gardenFov(),expanded);camera.updateProjectionMatrix();
     applyScreenLook();
-    if(positionInDoor.z>screenPortal.stats.aperture.z+.025){room.draw();screenPortal.render(renderer,camera,time,light,!reduced.matches);}
-    else screenPortal.renderInside(renderer,camera,time,light,!reduced.matches);
+    updateThresholdOrbit(eased);
+    drawScreenPortal(time,light);
     if(t>=1){screenPhase="inside";window.dispatchEvent(new Event("garden:screen-exploring"));}
     queue();
    }else{
-    applyScreenLook();screenPortal.renderInside(renderer,camera,time,light,!reduced.matches);queue();
+    applyScreenLook();updateThresholdOrbit();drawScreenPortal(time,light);queue();
    }
    gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;
    metrics(time,screenPortal);

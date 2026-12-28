@@ -72,3 +72,17 @@ body[data-stage=xr-waking] .xr-veil{visibility:visible;animation:wake-exposure v
   .introduction [data-reveal]{animation:none!important;opacity:1;transform:none}
   .eyelids,.xr-veil{display:none!important}
 }
+
+/* Independent bottom overlay: revealing source or wake controls must never move
+   the story text. Reserve its maximum control area even before the first line. */
+.dream{justify-content:center;padding-block-start:max(64px,env(safe-area-inset-top));padding-block-end:210px}
+.dream-top{position:absolute;top:max(14px,env(safe-area-inset-top));right:clamp(15px,5vw,45px);width:auto;z-index:2}
+.dream-center{flex:0 0 auto;padding:12px 0}
+#source[hidden]{display:block!important;visibility:hidden}
+.dream .load-panel{position:absolute;bottom:0;left:0;width:100%;max-width:none;margin:0;padding:40px 18px max(16px,env(safe-area-inset-bottom));background:linear-gradient(to top,#050606 0%,#050606ed 62%,transparent);pointer-events:none}
+.dream .load-panel button{pointer-events:auto}
+.dream .dream-actions,.dream .load-detail,.dream #load-status{max-width:23rem;margin-inline:auto}
+#load-progress{position:fixed;z-index:5;inset:auto 0 0;width:100%;height:3px;margin:0;border-radius:0;pointer-events:none}
+.motion-actions .motion-toggle{font:600 13px/1.2 var(--ui);min-height:44px;padding:10px 15px;border:1px solid #d8b77999;border-radius:8px;color:#eddfc5;background:#141914de;box-shadow:0 2px 8px #0005}
+.motion-actions #motion[aria-pressed="true"]{border-color:#b4d193;color:#d7e5cd;background:#243a29e8}
+@media(max-height:680px){.dream{padding-block-end:198px}.dream-center{padding-block:8px}.dream .load-panel{padding-top:24px}.dream-lines{gap:16px}}
