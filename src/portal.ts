@@ -1,260 +1,124 @@
 import * as THREE from "three";
-import type { XREstimatedLight } from "three/addons/webxr/XREstimatedLight.js";
-import { DOOR } from "./placement";
-import { createDoorMaterialization } from "./doorMaterialization";
-import { withDoorOpeningPause } from "./doorOpeningTiming";
+import {createDoorMaterialization} from "./doorMaterialization";
+import {withDoorOpeningPause} from "./doorOpeningTiming";
+import {simplifyDoor} from "./optimizedDoor";
+import type {HybridGarden} from "./hybridGarden";
+import type {Avatar} from "./avatar";
+import type {RoomLight} from "./roomLighting";
 
-/**
- * Fixed rectangular aperture inside the physical frame. The garden is
- * rendered only after the stencil silhouette is written in this aperture.
- * Never move this stencil with the door leaf: the frame stays on the wall.
- */
-export const PORTAL_CONFIG = {
-  sourceEntrance: new THREE.Vector3(-59.5,-1.809,0),
-  gardenYaw: Math.PI / 2,
-  openingInset: .035,
-  // Extend 12 mm under the inner edge of the frame on each side.
-  // This hides hairline gaps caused by AR tracking / depth precision.
-  frameOverlap: .012,
-} as const;
-
-const maskMaterial = new THREE.MeshBasicMaterial({
-  colorWrite:false,
-  depthWrite:false,
-  depthTest:false,
-  side:THREE.DoubleSide,
-  stencilWrite:true,
-  stencilRef:1,
-  stencilFunc:THREE.AlwaysStencilFunc,
-  stencilFail:THREE.KeepStencilOp,
-  stencilZFail:THREE.KeepStencilOp,
-  stencilZPass:THREE.ReplaceStencilOp,
-});
-
-function clipToAperture(mat: THREE.Material):THREE.Material {
-  const result=mat.clone();
-  result.stencilWrite=true;
-  result.stencilRef=1;
-  result.stencilFunc=THREE.EqualStencilFunc;
-  result.stencilFail=THREE.KeepStencilOp;
-  result.stencilZFail=THREE.KeepStencilOp;
-  result.stencilZPass=THREE.KeepStencilOp;
-  return result;
-}
-
-export function makePortal(
-  assets:{garden:THREE.Group;sky:THREE.Group},
-  door:THREE.Group,
-  options:{sourceEntrance:THREE.Vector3;gardenYaw:number;fallbackEnvironment?:THREE.Texture}={
-    sourceEntrance:PORTAL_CONFIG.sourceEntrance,gardenYaw:PORTAL_CONFIG.gardenYaw,
-  },
-){
-  const stencilScene=new THREE.Scene();
-  const gardenScene=new THREE.Scene();
-  const doorScene=new THREE.Scene();
-  doorScene.environment=options.fallbackEnvironment??null;
-  doorScene.environmentIntensity=.85;
-
-  const aperture=new THREE.Group();
-  const shape=new THREE.Mesh(
-    new THREE.PlaneGeometry(DOOR.width+2*PORTAL_CONFIG.frameOverlap,DOOR.height+2*PORTAL_CONFIG.frameOverlap),
-    maskMaterial,
-  );
-  shape.position.set(0,DOOR.height/2,-PORTAL_CONFIG.openingInset);
-  shape.frustumCulled=false;
-  aperture.add(shape);
-  stencilScene.add(aperture);
-
-  const worldRoot=new THREE.Group();
-  const originalSpace=new THREE.Group();
-  originalSpace.rotation.y=options.gardenYaw;
-  originalSpace.position.copy(options.sourceEntrance)
-    .applyAxisAngle(new THREE.Vector3(0,1,0),options.gardenYaw)
-    .negate();
-  const gardenModel=assets.garden.clone(true);
-  const skyModel=assets.sky.clone(true);
-  // The simplified shell overlaps the entrance in its exported geometry.
-  // Draw it as a backdrop, never as a depth occluder for the foreground.
-  skyModel.traverse(node=>{
-    if(!(node instanceof THREE.Mesh))return;
-    node.renderOrder=-100;
-    node.material=Array.isArray(node.material)
-      ? node.material.map(m=>{const c=m.clone();c.depthWrite=false;return c;})
-      : node.material.clone();
-    if(!Array.isArray(node.material))node.material.depthWrite=false;
-  });
-  originalSpace.add(skyModel,gardenModel);
-  originalSpace.traverse(node=>{
-    if(!(node instanceof THREE.Mesh))return;
-    node.material=Array.isArray(node.material)
-      ? node.material.map(clipToAperture):clipToAperture(node.material);
-    node.frustumCulled=false;
-  });
-  worldRoot.add(originalSpace);
-  gardenScene.add(worldRoot);
-
-  // The garden is lit independently of the real room: do not add the XR
-  // light probe to gardenScene or replace its interior atmosphere.
-  // Use the Lab's validated baseline (hill preset, azimuth 1°, tilt
-  // 35°, ambient 2.9). Lab's custom fog / shadow shaders remain separate
-  // and will require the full lab-runtime export to reproduce exactly.
-  const gardenBounce=new THREE.HemisphereLight(0xc3cbb0,0x7d7155,.66*2.9);
-  const gardenSun=new THREE.DirectionalLight(0xffe6bd,3.45);
-  const a=THREE.MathUtils.degToRad(1),tilt=THREE.MathUtils.degToRad(35);
-  gardenSun.position.set(-Math.cos(a)*Math.sin(tilt),Math.cos(tilt),-Math.sin(a)*Math.sin(tilt)).multiplyScalar(100);
-  originalSpace.add(gardenBounce,gardenSun);
-
-  // A subtle spill only within ~2 metres of the doorway.
-  const entranceFill=new THREE.PointLight(0xffe6cc,0,2.2,2);
-  gardenScene.add(entranceFill);
-
-  // Keep the frame and swinging door in front of the portal.
-  door.parent?.remove(door);
-  doorScene.add(door);
-  const materialization=createDoorMaterialization(door);
-  let appearanceMode:"screen"|"ar"|null=null;
-  const fallbackHemi=new THREE.HemisphereLight(0xffe8d2,0x665c4c,1.6);
-  const fallbackSun=new THREE.DirectionalLight(0xffeed9,1.3);
-  fallbackSun.position.set(-2,3,3);
-  doorScene.add(fallbackHemi,fallbackSun);
-  let estimated:XREstimatedLight|null=null;
-
-  function setEstimatedLight(light:XREstimatedLight|null){
-    if(estimated===light)return;
-    if(estimated)doorScene.remove(estimated);
-    estimated=light;
-    if(estimated)doorScene.add(estimated);
-    // Keep minimal fallback illumination if estimates are unavailable/low.
-    fallbackHemi.intensity=estimated?.lightProbe? .25 : 1.6;
-    fallbackSun.intensity=estimated?.lightProbe? .20 : 1.3;
-    doorScene.environment=estimated?.environment??options.fallbackEnvironment??null;
-    entranceFill.intensity=estimated?.lightProbe?.intensity ? .18 : 0;
+const posePower=[.86,1,1.12,1.35,2.4,2.8];
+const FAR=new THREE.Vector3(10000,0,0);
+const FALLBACK_COLOR=new THREE.Color(1,.88,.65);
+const DEFAULT_DIRECTION=new THREE.Vector3(-1,0,0);
+export const STENCIL_BOTTOM=.06;
+export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avatar){
+ const scene=new THREE.Scene();
+ // The same exact draw batching and aperture measurements as the approved lab.
+ const stats=simplifyDoor(door),a=stats.aperture,overlap=.012;
+ door.parent?.remove(door);scene.add(door);
+ const materialization=createDoorMaterialization(door);
+ const stencilTop=a.top+overlap,stencilBottom=a.bottom+STENCIL_BOTTOM;
+ const aperture=new THREE.Mesh(new THREE.PlaneGeometry(a.right-a.left+2*overlap,stencilTop-stencilBottom),new THREE.MeshBasicMaterial({
+   colorWrite:false,depthWrite:false,depthTest:false,side:THREE.DoubleSide,
+   stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.ReplaceStencilOp
+ }));
+ aperture.name="Exact frame aperture";aperture.position.set((a.left+a.right)/2,(stencilBottom+stencilTop)/2,a.z);
+ aperture.renderOrder=-100;aperture.frustumCulled=false;aperture.visible=false;door.add(aperture);
+ const root=new THREE.Group();scene.add(root);
+ // The garden and avatar are shared by flat and AR. Reparent when the active
+ // mode changes; never duplicate its large GPU textures or pose geometries.
+ garden.world.rotation.y=Math.PI/2;
+ garden.world.position.copy(garden.entrance).applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2).negate();garden.world.position.z+=a.z-.003;
+ if(avatar.root.parent!==garden.world)garden.world.add(avatar.root);
+ const hemi=new THREE.HemisphereLight(0xffe6c6,0x776b56,1.18),sun=new THREE.DirectionalLight(0xfff0df,.75);
+ sun.position.set(-2,3,4);scene.add(hemi,sun);
+ const probe=new THREE.LightProbe();probe.intensity=0;scene.add(probe);
+ const gardenBounce=new THREE.PointLight(0xe4c888,0,2.5,2);gardenBounce.position.set(0,1.1,-.60);door.add(gardenBounce);
+ const clip=door.userData.openClip?withDoorOpeningPause(door.userData.openClip):null;
+ if(!clip)throw Error("Missing authored OpenDoor animation");
+ const mixer=new THREE.AnimationMixer(door),action=mixer.clipAction(clip);action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;
+ const hinge=door.getObjectByName("Hinge_Pivot__opens_outward_120deg");
+ if(!hinge)throw Error("Missing hinge pivot");
+ const rest=hinge.quaternion.clone();
+ let opened=false,opening=false,lastTime:number|undefined,appearanceMode:"screen"|"ar"|null=null;
+ let lastPose=-1,blend=1,sourcePower=0,targetPower=0;
+ const from=new THREE.Vector3(),to=new THREE.Vector3(),posePoint=new THREE.Vector3();
+ const invRotation=new THREE.Quaternion(),localDirection=new THREE.Vector3(),color=new THREE.Color();
+ let openness=0,spillPower=0,lightingMode:RoomLight["mode"]="fallback",inside=false;
+ function resetAvatar(){avatar.reset();lastPose=-1;blend=1;sourcePower=targetPower=0;garden.setMrsha(FAR,FAR,0,0);}
+ function syncRoot(){
+  root.position.copy(door.position);root.quaternion.copy(door.quaternion);root.scale.copy(door.scale);
+  if(garden.world.parent!==root)root.add(garden.world);
+  root.updateMatrixWorld(true);
+ }
+ function appear(mode:"screen"|"ar"){
+  if(!door.visible)return;appearanceMode=mode;materialization.begin();
+  window.dispatchEvent(new CustomEvent("garden:door-appearing",{detail:{mode}}));
+ }
+ function open(){
+  if(!door.visible||materialization.isActive||opening||opened)return false;
+  action.reset().play();opening=true;lastTime=undefined;resetAvatar();
+  window.dispatchEvent(new CustomEvent("garden:door-opening"));return true;
+ }
+ function close(){
+  materialization.reset();appearanceMode=null;action.stop();mixer.stopAllAction();mixer.setTime(0);
+  opening=false;opened=false;lastTime=undefined;openness=0;inside=false;aperture.visible=false;root.visible=false;gardenBounce.intensity=0;resetAvatar();
+ }
+ function tick(time:number,light:RoomLight,wind:boolean){
+  const dt=lastTime===undefined?0:Math.min(.10,Math.max(0,(time-lastTime)/1000));lastTime=time;
+  const wasAppearing=materialization.isActive;materialization.update(dt);materialization.updateMatrix();
+  if(wasAppearing&&!materialization.isActive&&appearanceMode){window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));appearanceMode=null;}
+  if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}
+  openness=opened?1:THREE.MathUtils.clamp(hinge!.quaternion.angleTo(rest)/(Math.PI*2/3),0,1);
+  const showing=opening||opened;root.visible=showing;aperture.visible=showing&&!inside;
+  if(light.active){
+   // Directional intensity and real SH drive the lightweight Lambert door.
+   hemi.intensity=light.mode==="demo"?Math.max(.09,light.ambient*.8):.24;
+   hemi.color.copy(light.color);
+   sun.color.copy(light.color);sun.intensity=Math.min(2.2,light.intensity*.78);sun.position.copy(light.direction).multiplyScalar(5);
+   probe.sh.copy(light.sh);probe.intensity=light.mode==="estimated"?.42:0;
+  }else{
+   hemi.color.set(0xffe6c6);hemi.intensity=1.18;sun.color.set(0xfff0df);sun.intensity=.75;sun.position.set(-2,3,4);probe.intensity=0;
   }
-
-  const sourceClip=door.userData.openClip as THREE.AnimationClip|undefined;
-  const clip=sourceClip?withDoorOpeningPause(sourceClip):undefined;
-  if(!clip)console.warn("Animated door clip OpenDoor not found in loaded GLB");
-  const mixer=new THREE.AnimationMixer(door);
-  const action=clip?mixer.clipAction(clip):null;
-  if(action){
-    action.loop=THREE.LoopOnce;
-    action.clampWhenFinished=true;
-  }
-  let opened=false,opening=false,lastTime:number|undefined;
-  let stencilEnabled=true;
-  function enableStencil(enabled:boolean){
-    if(stencilEnabled===enabled)return;
-    stencilEnabled=enabled;
-    originalSpace.traverse(node=>{
-      if(!(node instanceof THREE.Mesh))return;
-      const materials=Array.isArray(node.material)?node.material:[node.material];
-      for(const material of materials)material.stencilWrite=enabled;
-    });
-  }
-  function renderInside(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
-    // Once the visitor crosses the threshold, the garden fills the viewport.
-    // No room, door, or stencil is drawn in first-person exploration.
-    enableStencil(false);
-    const previous=renderer.getClearColor(new THREE.Color());
-    const alpha=renderer.getClearAlpha();
-    renderer.setClearColor(0x161b13,1);
-    renderer.render(gardenScene,camera);
-    renderer.setClearColor(previous,alpha);
-  }
-
-  function appear(mode:"screen"|"ar"){
-    if(!door.visible)return;
-    appearanceMode=mode;
-    materialization.begin();
-    window.dispatchEvent(new CustomEvent("garden:door-appearing",{detail:{mode}}));
-  }
-  function open(){
-    if(!door.visible||materialization.isActive||opening||opened||!action)return false;
-    action.reset();
-    action.play();
-    opening=true;
-    lastTime=undefined;
-    window.dispatchEvent(new CustomEvent("garden:door-opening"));
-    return true;
-  }
-  function close(){
-    materialization.reset();
-    appearanceMode=null;
-    action?.stop();
-    mixer.stopAllAction();
-    // Return the authored hinges and knob to the closed rest pose.
-    if(clip){
-      mixer.setTime(0);
-      door.traverse(node=>{
-        if(node.name==="Hinge_Pivot__opens_outward_120deg"||node.name==="Knob_Pivot__turn_30deg")
-          node.quaternion.identity();
-      });
-    }
-    opening=false;opened=false;lastTime=undefined;
-  }
-  function animate(now:number){
-    if(lastTime===undefined)lastTime=now;
-    const dt=Math.max(0,Math.min(.10,(now-lastTime)/1000));
-    lastTime=now;
-    const wasAppearing=materialization.isActive;
-    materialization.update(dt);
-    if(wasAppearing&&!materialization.isActive && appearanceMode){
-      window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));
-      appearanceMode=null;
-    }
-    if(!opening||!action||!clip)return;
-    mixer.update(dt);
-    if(action.time>=clip.duration-0.001){
-      opening=false;opened=true;
-      window.dispatchEvent(new CustomEvent("garden:door-opened"));
-    }
-  }
-
-  function render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number){
-    animate(time);
-    if(!door.visible)return;
-
-    door.updateMatrixWorld(true);
-    materialization.updateMatrix();
-    aperture.position.copy(door.position);
-    aperture.quaternion.copy(door.quaternion);
-    aperture.scale.copy(door.scale);
-
-    worldRoot.position.copy(door.position);
-    worldRoot.quaternion.copy(door.quaternion);
-    worldRoot.scale.copy(door.scale);
-    worldRoot.translateZ(-PORTAL_CONFIG.openingInset);
-
-    if(estimated){
-      // Three.js updates the estimates each XR frame. Limit their influence
-      // to the door + a short-range glow, not the garden's distant scenery.
-      const estimateIntensity=Math.max(0,Math.min(estimated.directionalLight.intensity,2));
-      entranceFill.color.copy(estimated.directionalLight.color);
-      entranceFill.intensity=estimateIntensity*.18;
-      entranceFill.position.copy(door.position);
-      entranceFill.quaternion.copy(door.quaternion);
-      entranceFill.translateZ(-.2);
-    }
-
-    enableStencil(true);
-    const oldAutoClear=renderer.autoClear;
-    renderer.autoClear=false;
-    if(opening||opened){
-      // Keep the camera/room colour intact, clearing only depth and stencil.
-      // No garden pixel can be drawn where the aperture stencil is zero.
-      renderer.clear(false,true,true);
-      renderer.render(stencilScene,camera);
-      renderer.render(gardenScene,camera);
-    }
-    renderer.clearDepth();
-    renderer.render(doorScene,camera);
-    renderer.autoClear=oldAutoClear;
-  }
-  return {
-    render,renderInside,appear,open,close,setEstimatedLight,
-    get isOpen(){return opened;},
-    get isOpening(){return opening;},
-    get isAppearing(){return materialization.isActive;},
-    get progress(){return action&&clip?action.time/clip.duration:0;},
-  };
+  gardenBounce.intensity=.23*openness;lightingMode=light.mode;
+  if(!showing){spillPower=0;return;}
+  syncRoot();garden.setFrame(time/1000,wind);garden.setStencil(!inside);avatar.setStencil(!inside);
+  // For a real-room light source, transform the direction into garden space.
+  // A positive source X is behind the opening and cannot shine directly through it.
+  garden.world.getWorldQuaternion(invRotation).invert();
+  localDirection.copy(light.direction).applyQuaternion(invRotation).normalize();
+  const incidence=Math.max(0,-localDirection.x);
+  const direct=light.active?THREE.MathUtils.smoothstep(incidence,.12,.65)*.8:0;
+  const base=light.active?Math.min(.75,.11*light.ambient+.23*light.intensity*incidence):.10;
+  spillPower=base*openness;
+  color.copy(light.active?light.color:FALLBACK_COLOR);
+  garden.setDoorLight(spillPower,color,light.active?localDirection:DEFAULT_DIRECTION,direct);
+  if(opened)avatar.tick(dt);
+  const strength=2*(posePower[avatar.frame]??1)*.35; // approved strength, calibrated to baked radiance
+  posePoint.copy(avatar.root.position);posePoint.y+=.62;
+  if(lastPose<0){from.copy(posePoint);to.copy(posePoint);sourcePower=targetPower=strength;blend=1;lastPose=avatar.frame;}
+  else if(lastPose!==avatar.frame){from.copy(to);to.copy(posePoint);sourcePower=targetPower;targetPower=strength;blend=0;lastPose=avatar.frame;}
+  blend=Math.min(1,blend+dt/.22);const ease=blend*blend*(3-2*blend);
+  garden.setMrsha(from,to,sourcePower*(1-ease),targetPower*ease);
+ }
+ function render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true,standalone=false){
+  if(!door.visible)return;
+  inside=false;tick(time,light,wind);
+  const previous=renderer.autoClear;
+  if(!standalone){renderer.autoClear=false;renderer.clear(false,true,true);}
+  renderer.render(scene,camera);renderer.autoClear=previous;
+ }
+ function renderInside(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true){
+  inside=true;tick(time,light,wind);aperture.visible=false;
+  const oldVisible=door.visible,oldClear=renderer.getClearColor(new THREE.Color()),oldAlpha=renderer.getClearAlpha();
+  door.visible=false;renderer.setClearColor(0x161b13,1);renderer.render(scene,camera);door.visible=oldVisible;renderer.setClearColor(oldClear,oldAlpha);
+ }
+ async function prepare(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
+  const was=door.visible;door.visible=true;root.visible=true;aperture.visible=true;syncRoot();
+  await renderer.compileAsync(scene,camera);door.visible=was;root.visible=false;aperture.visible=false;
+ }
+ return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,
+  get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return materialization.isActive;},
+  get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatar.frame,apertureBottom:stencilBottom,doorCalls:stats.calls};}
+ };
 }

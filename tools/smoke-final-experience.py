@@ -1,0 +1,69 @@
+"""Portrait real-browser smoke check. Optional FINAL_URL for published HTTPS."""
+from pathlib import Path
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from functools import partial
+from threading import Thread
+from playwright.sync_api import sync_playwright
+import json, os, time
+root=Path(__file__).resolve().parents[1]
+out=root/'.release-work/final-smoke';out.mkdir(parents=True,exist_ok=True)
+url=os.environ.get('FINAL_URL')
+server=None
+if not url:
+    class QuietHandler(SimpleHTTPRequestHandler):
+        def log_message(self,*args): pass
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=str(root/'.release-work/final')))
+    Thread(target=server.serve_forever,daemon=True).start()
+    url=f'http://127.0.0.1:{server.server_port}/'
+url+= ('&' if '?' in url else '?')+'debug=1&smoke='+str(int(time.time()))
+chrome=Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe')
+errors=[];failed=[];requests=[];samples=[];frames=set()
+try:
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=str(chrome) if chrome.exists() else None,headless=True,args=['--enable-webgl','--ignore-gpu-blocklist','--use-angle=d3d11','--disable-background-networking'])
+        page=browser.new_page(viewport={'width':360,'height':800},device_scale_factor=3,has_touch=True,is_mobile=True,reduced_motion='no-preference')
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.on('console',lambda m:errors.append(m.text) if m.type=='error' and ('THREE.' in m.text or 'Garden preparation failed' in m.text or 'Shader Error' in m.text) else None)
+        page.on('response',lambda r:(requests.append({'url':r.url,'status':r.status}),failed.append((r.url,r.status)) if r.status>=400 and url.split('?')[0] in r.url else None))
+        def sample(label):
+            d=page.evaluate('window.gardenFinal.diagnostics');samples.append({'label':label,**d});frames.add(d['frame']);print(label,json.dumps(d),flush=True);return d
+        page.goto(url,wait_until='domcontentloaded',timeout=45000)
+        assert page.evaluate('window.isSecureContext')
+        page.locator('#accept').click();page.locator('#begin').click();page.locator('#skip').click()
+        page.locator('#wake').wait_for(timeout=120000);print('Assets ready',flush=True)
+        page.locator('#wake').click();page.locator('#ready').wait_for(timeout=15000)
+        page.wait_for_function("!document.querySelector('#place-screen').disabled && !document.querySelector('#place-screen').hidden",timeout=20000)
+        page.screenshot(path=str(out/'door.png'));sample('door-closed')
+        page.locator('.final-debug select').select_option('cool');page.wait_for_timeout(1500)
+        sample('cool-light');page.screenshot(path=str(out/'door-cool.png'))
+        page.locator('#place-screen').click()
+        page.wait_for_function("window.gardenFinal.diagnostics.screen.openness > 0.82",timeout=30000)
+        sample('door-open');page.screenshot(path=str(out/'portal.png'))
+        page.wait_for_function("window.gardenFinal.diagnostics.phase === 'inside'",timeout=20000)
+        page.wait_for_timeout(1100);in_d=sample('inside');page.screenshot(path=str(out/'garden.png'))
+        assert in_d['screen']['spillPower']>0 and in_d['screen']['lightingMode']=='demo',in_d
+        page.locator('.final-debug select').select_option('warm');page.wait_for_timeout(1400)
+        sample('warm-light')
+        stop=time.monotonic()+in_d['writingDuration']+12
+        finale=False;looped=False
+        while time.monotonic()<stop:
+            page.wait_for_timeout(550)
+            d=page.evaluate('window.gardenFinal.diagnostics');frames.add(d['frame'])
+            if d['frame']==5 and not finale:
+                finale=True;sample('finale-start')
+                page.wait_for_timeout(int((d['writingDuration']+1.6)*1000))
+                sample('finale-writing');page.screenshot(path=str(out/'finale.png'))
+            if finale and d['frame']==0:
+                looped=True;sample('looped');break
+        assert finale and looped,(frames,finale,looped)
+        page.locator('#leave-tour').click()
+        page.wait_for_function("document.querySelector('#place-screen').disabled === false")
+        sample('returned')
+        assert not any('.spz' in r['url'] or '/assets/models/' in r['url'] for r in requests)
+        assert not errors and not failed,(errors,failed)
+        report={'url':url,'samples':samples,'frames':sorted(frames),'errors':errors,'bad_responses':failed,'requests':requests,'physicalXR':False}
+        (out/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+        print('SMOKE PASS',json.dumps({'frames':sorted(frames),'requests':len(requests),'physicalXR':False}),flush=True)
+        browser.close()
+finally:
+    if server:server.shutdown()

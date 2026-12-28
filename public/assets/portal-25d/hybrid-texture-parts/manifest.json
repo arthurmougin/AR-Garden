@@ -1,0 +1,12 @@
+{
+  "hybrid-foundation.ktx2": {
+    "bytes": 2629866,
+    "sha256": "9ba0f5b0da577dec7c2a216d81401fc2f0871fd3f309496707beba0b4903bb2e",
+    "parts": [
+      "hybrid-foundation.ktx2.00.part",
+      "hybrid-foundation.ktx2.01.part",
+      "hybrid-foundation.ktx2.02.part",
+      "hybrid-foundation.ktx2.03.part"
+    ]
+  }
+}

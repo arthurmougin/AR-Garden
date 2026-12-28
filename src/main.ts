@@ -216,6 +216,9 @@ window.addEventListener("garden:placement-state", event=>{
     button("place-screen").textContent=state==="placed"?"Open door":"Place door";
   }else{
     xrState=state;
+    button("reset-ar").hidden=state!=="placed";
+    button("place-ar").hidden=false;
+    overlay.classList.remove("portal-open");
     const descriptions:Record<PlacementState,[string,string]> = {
       "scan-floor":["Find the floor","Aim at the floor near the wall so the door rests on the ground."],
       "scan-wall":["Find a wall","Move your device slowly and aim at a clear vertical wall."],
@@ -246,6 +249,7 @@ button("enter-ar").onclick=async()=>{
   const generation=++wakeGeneration;
   button("enter-ar").disabled=button("wake").disabled=true;
   button("place-ar").hidden=false;
+  button("reset-ar").hidden=true;overlay.classList.remove("portal-open");
   byId("wake-status").textContent="Requesting camera access…";
   // Keep the eyelids closed until the immersive camera feed is actually available.
   current="xr-requesting";document.body.dataset.stage="xr-requesting";overlay.hidden=false;
@@ -271,10 +275,11 @@ button("enter-ar").onclick=async()=>{
     button("enter-ar").disabled=button("wake").disabled=false;
   }
 };
+button("reset-ar").onclick=()=>{if(current==="xr"){garden?.resetARDoor();button("place-ar").hidden=false;button("reset-ar").hidden=true;overlay.classList.remove("portal-open");}};
 button("exit-ar").onclick=()=>{void garden?.exitAR()?.catch(console.warn);};
 window.addEventListener("garden:ar-ended",()=>{
   wakeGeneration++;
-  overlay.hidden=true;
+  overlay.hidden=true;overlay.classList.remove("portal-open");
   showScreen();
 });
 
@@ -283,10 +288,12 @@ window.addEventListener("garden:door-opening",()=>{
   byId("entry-status").textContent="A window into another world.";
   button("place-screen").hidden=true;
   button("place-ar").hidden=true;
+  if(current==="xr"){byId("xr-placement-title").textContent="The garden is opening?";byId("xr-placement-detail").textContent="Look through the doorway.";button("reset-ar").hidden=true;}
 });
 window.addEventListener("garden:door-opened",()=>{
   byId("ready-title").textContent="Garden of Sanctuary";
   byId("entry-status").textContent="Look through the doorway.";
+  if(current==="xr"){byId("xr-placement-title").textContent="Garden of Sanctuary";byId("xr-placement-detail").textContent="Move around the doorway to explore.";overlay.classList.add("portal-open");button("reset-ar").hidden=false;}
 });
 window.addEventListener("garden:screen-approaching",()=>{
   if(current!=="ready")return;

@@ -1,360 +1,195 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { initRenderer } from "./initRenderer";
-import { makePlacementRoom, makeARPlacement } from "./placement";
-import { makePortal } from "./portal";
-import { getExperienceManifest } from "./assetManifest";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { XREstimatedLight } from "three/addons/webxr/XREstimatedLight.js";
+import {initRenderer} from "./initRenderer";
+import {makePlacementRoom,makeARPlacement} from "./placement";
+import {makeFinalPortal} from "./portal";
+import {makeHybridGarden} from "./hybridGarden";
+import {loadAvatar} from "./avatar";
+import {RoomLighting} from "./roomLighting";
+import {P,assetURL,downloadFinal,getBuffer,type LoadUpdate} from "./finalAssets";
+export type {LoadUpdate} from "./finalAssets";
 
-type AssetName = "garden" | "sky" | "door";
-export type LoadUpdate = {
-  phase: "download" | "decode" | "gpu" | "ready";
-  bytes: number;
-  total: number | null;
-  completed: number;
-};
-
-export async function createScene(onProgress: (progress: LoadUpdate) => void) {
-  const manifest = await getExperienceManifest();
-  const renderer = initRenderer();
-  // Prefer GPU block compression only when the device advertises a suitable
-  // texture-compression extension. Legacy JPEG/PNG works everywhere else.
-  const context = renderer.getContext();
-  const hasCompressedGPUTextures = renderer.capabilities.isWebGL2 || [
-    "WEBGL_compressed_texture_astc",
-    "WEBGL_compressed_texture_etc",
-    "WEBGL_compressed_texture_etc1",
-    "WEBGL_compressed_texture_s3tc",
-    "WEBGL_compressed_texture_pvrtc",
-    "EXT_texture_compression_bptc",
-  ].some(extension => Boolean(context.getExtension(extension)));
-  const preferKTX2 = Boolean(hasCompressedGPUTextures && manifest.doorKtx2);
-  const assetPaths = {
-    garden: manifest.garden,
-    sky: manifest.sky,
-    door: (preferKTX2 ? manifest.doorKtx2! : manifest.door),
-  };
-  const controller = new AbortController();
-  const keys = Object.keys(assetPaths) as AssetName[];
-  const state = new Map(keys.map(key => [key, {bytes: 0, total: null as number | null, done: false}]));
-  const update = (phase: LoadUpdate["phase"]) => {
-    const all = [...state.values()];
-    onProgress({
-      phase,
-      bytes: all.reduce((n, item) => n + item.bytes, 0),
-      total: all.every(item => item.total !== null) ? all.reduce((n, item) => n + item.total!, 0) : null,
-      completed: all.filter(item => item.done).length,
-    });
-  };
-  const loader = new GLTFLoader();
-  const ktx2Loader = preferKTX2
-    ? new KTX2Loader().setTranscoderPath(import.meta.env.BASE_URL + "basis/").detectSupport(renderer)
-    : null;
-  if (ktx2Loader) loader.setKTX2Loader(ktx2Loader);
-  const load = async (key: AssetName, path = assetPaths[key]) => {
-    const url = new URL(import.meta.env.BASE_URL + path, location.href);
-    const response = await fetch(url, {signal: controller.signal});
-    if (!response.ok) throw new Error(`${key}: HTTP ${response.status}`);
-    const status = state.get(key)!;
-    status.bytes = 0;
-    status.total = null;
-    status.done = false;
-    const rawTotal = Number(response.headers.get("content-length"));
-    status.total = rawTotal > 0 && !response.headers.get("content-encoding") ? rawTotal : null;
-    const reader = response.body?.getReader();
-    let buffer: ArrayBuffer;
-    if (reader) {
-      const chunks: Uint8Array[] = [];
-      while (true) {
-        const {done, value} = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        status.bytes += value.byteLength;
-        update("download");
-      }
-      const merged = new Uint8Array(status.bytes);
-      let offset = 0;
-      for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
-      buffer = merged.buffer;
-    } else {
-      buffer = await response.arrayBuffer();
-      status.bytes = buffer.byteLength;
-    }
-    status.total = status.bytes;
-    status.done = true;
-    update("download");
-    return {key, buffer, base: new URL(".", url).href};
-  };
-  const camera = new THREE.PerspectiveCamera(43, window.innerWidth / window.innerHeight, .03, 400);
-  const xrCamera = new THREE.PerspectiveCamera(70, 1, .02, 400);
-  try {
-    update("download");
-    const fetched = await Promise.all(keys.map(async (key) => {
-      try {
-        return await load(key);
-      } catch (error) {
-        if (key !== "door" || !preferKTX2) throw error;
-        console.warn("KTX2 door download failed; using compatible GLB", error);
-        return load("door", manifest.door);
-      }
-    }));
-    update("decode");
-    const parsed = await Promise.all(fetched.map(async ({key, buffer, base}) => {
-      try {
-        return [key, await loader.parseAsync(buffer, base)] as const;
-      } catch (error) {
-        if (key !== "door" || !preferKTX2) throw error;
-        console.warn("KTX2 door decode failed; using compatible GLB", error);
-        const fallback = await load("door", manifest.door);
-        return [key, await loader.parseAsync(fallback.buffer, fallback.base)] as const;
-      }
-    }));
-    ktx2Loader?.dispose();
-    const loadedAssets = Object.fromEntries(parsed);
-    const assets = Object.fromEntries(parsed.map(([key,gltf])=>[key,gltf.scene])) as Record<AssetName, THREE.Group>;
-    const doorClips = loadedAssets.door.animations;
-    // Keep the garden and its shell prepared, completely separate from the real/virtual room.
-    // The portal renderer will use them only after the actual door opens.
-    const room = makePlacementRoom(assets.door, renderer, camera, doorClips);
-    const xrScene = new THREE.Scene();
-    const placementAR = makeARPlacement(assets.door,xrScene,doorClips);
-    // One small prefiltered reflection environment, shared by both door modes.
-    // It does not light the garden, and serves as fallback for XR light estimation.
-    const environmentGenerator=new THREE.PMREMGenerator(renderer);
-    const environmentRoom=new RoomEnvironment();
-    const doorEnvironment=environmentGenerator.fromScene(environmentRoom,.05);
-    environmentRoom.dispose();environmentGenerator.dispose();
-    const portalSettings = {sourceEntrance: new THREE.Vector3(...manifest.gardenEntrance), gardenYaw:manifest.gardenYawRadians,fallbackEnvironment:doorEnvironment.texture};
-    const screenPortal = makePortal(assets, room.door, portalSettings);
-    const arPortal = makePortal(assets, placementAR.door, portalSettings);
-    // Placement poses stay independent of animation. Both modes use the same
-    // run-time shader; no GLB/material asset is modified.
-    window.addEventListener("garden:door-placed", event=>{
-      const {mode,door}=(event as CustomEvent<{mode:"screen"|"ar",door:THREE.Group}>).detail;
-      if(mode==="screen"&&door===room.door)screenPortal.appear("screen");
-      if(mode==="ar"&&door===placementAR.door)arPortal.appear("ar");
-    });
-    // The light estimate is used only for the door and a small entrance fill.
-    // The rest of the garden retains its authored lighting.
-    const xrEstimatedLight = new XREstimatedLight(renderer,false);
-    xrEstimatedLight.addEventListener("estimationstart",()=>arPortal.setEstimatedLight(xrEstimatedLight));
-    xrEstimatedLight.addEventListener("estimationend",()=>arPortal.setEstimatedLight(null));
-    // Flat-screen experience: approach, cross the doorway, and look around.
-    // This state never runs in immersive AR, where the actual camera remains tracked.
-    type ScreenTourPhase="door"|"approach"|"inside";
-    let screenPhase:ScreenTourPhase="door";
-    let approachStart=0;
-    let approachFrom=new THREE.Vector3();
-    let approachTo=new THREE.Vector3();
-    let approachQuaternion=new THREE.Quaternion();
-    const approachDuration=2800;
-    let cameraYaw=0,cameraPitch=0;
-    const drag={active:false,id:-1,x:0,y:0};
-    const canvas=renderer.domElement;
-    const drawPreview = (time=performance.now()) => {
-      if(renderer.xr.isPresenting)return;
-      if(screenPhase==="door"){
-        room.draw();
-        screenPortal.render(renderer,camera,time);
-        if(screenPortal.isOpening||screenPortal.isAppearing){
-          requestAnimationFrame(drawPreview);
-          return;
-        }
-        if(screenPortal.isOpen){
-          screenPhase="approach";
-          approachStart=time;
-          approachFrom.copy(camera.position);
-          room.door.updateWorldMatrix(true,false);
-          approachTo.copy(room.door.localToWorld(new THREE.Vector3(0,1.58,-1.15)));
-          approachQuaternion.setFromEuler(new THREE.Euler(0,0,0,"YXZ"));
-          window.dispatchEvent(new Event("garden:screen-approaching"));
-          requestAnimationFrame(drawPreview);
-        }
-        return;
-      }
-      if(screenPhase==="approach"){
-        const t=Math.max(0,Math.min(1,(time-approachStart)/approachDuration));
-        const eased=t*t*(3-2*t);
-        camera.position.copy(approachFrom).lerp(approachTo,eased);
-        camera.quaternion.slerp(approachQuaternion,eased);
-        // Keep the doorway mask until the eye has crossed the threshold.
-        const positionInDoor=room.door.worldToLocal(camera.position.clone());
-        if(positionInDoor.z>0){
-          room.draw();
-          screenPortal.render(renderer,camera,time);
-        } else {
-          screenPortal.renderInside(renderer,camera);
-        }
-        if(t<1){
-          requestAnimationFrame(drawPreview);
-        } else {
-          screenPhase="inside";
-          cameraYaw=0;cameraPitch=0;
-          camera.rotation.set(0,0,0,"YXZ");
-          window.dispatchEvent(new Event("garden:screen-exploring"));
-          screenPortal.renderInside(renderer,camera);
-        }
-        return;
-      }
-      screenPortal.renderInside(renderer,camera);
-    };
-    const resetScreenCamera=()=>{
-      drag.active=false;
-      screenPhase="door";
-      camera.position.set(0,1.47,4.5);
-      camera.lookAt(0,1.18,0);
-      camera.fov=43;camera.updateProjectionMatrix();
-      window.dispatchEvent(new Event("garden:screen-tour-ended"));
-    };
-    const startScreen = () => {
-      resetScreenCamera();
-      screenPortal.close();room.reset();room.place();
-      drawPreview();
-    };
-    const resetScreen = startScreen;
-    const openScreenDoor = () => {
-      if(screenPhase!=="door")return false;
-      const started=screenPortal.open();
-      if(started)drawPreview();
-      return started;
-    };
-    const exitScreenTour=()=>{startScreen();};
-    function turnCamera(dx:number,dy:number){
-      cameraYaw-=dx*.0032;
-      cameraPitch=THREE.MathUtils.clamp(cameraPitch-dy*.0032,-Math.PI/2+.04,Math.PI/2-.04);
-      camera.rotation.set(cameraPitch,cameraYaw,0,"YXZ");
-      drawPreview();
-    }
-    canvas.addEventListener("pointerdown",e=>{
-      if(screenPhase!=="inside"||renderer.xr.isPresenting)return;
-      drag.active=true;drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;
-      canvas.setPointerCapture(e.pointerId);
-    });
-    canvas.addEventListener("pointermove",e=>{
-      if(!drag.active||drag.id!==e.pointerId||screenPhase!=="inside")return;
-      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-      drag.x=e.clientX;drag.y=e.clientY;
-      turnCamera(dx,dy);
-    });
-    const finishDrag=(e:PointerEvent)=>{
-      if(drag.id!==e.pointerId)return;
-      drag.active=false;drag.id=-1;
-      if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
-    };
-    canvas.addEventListener("pointerup",finishDrag);
-    canvas.addEventListener("pointercancel",finishDrag);
-    canvas.addEventListener("lostpointercapture",()=>{drag.active=false;drag.id=-1;});
-    window.addEventListener("keydown",e=>{
-      if(screenPhase!=="inside"||renderer.xr.isPresenting||e.altKey||e.ctrlKey||e.metaKey)return;
-      if(e.key==="ArrowLeft")turnCamera(-24,0);
-      else if(e.key==="ArrowRight")turnCamera(24,0);
-      else if(e.key==="ArrowUp")turnCamera(0,-24);
-      else if(e.key==="ArrowDown")turnCamera(0,24);
-      else return;
-      e.preventDefault();
-    });
-    function rayHitsDoor(origin:THREE.Vector3, direction:THREE.Vector3, target:THREE.Group) {
-      target.updateMatrixWorld(true);
-      const inv=target.matrixWorld.clone().invert();
-      const o=origin.clone().applyMatrix4(inv), d=direction.clone().transformDirection(inv);
-      if(Math.abs(d.z)<1e-5)return false;
-      const t=-o.z/d.z;
-      o.addScaledVector(d,t);
-      return t>0 && Math.abs(o.x)<.56 && o.y>0 && o.y<2.12;
-    }
-    // Touching the displayed door opens it; the button remains an accessible alternative.
-    renderer.domElement.addEventListener("pointerup",e=>{
-      if(renderer.xr.isPresenting||!room.placed||screenPhase!=="door")return;
-      const rect=renderer.domElement.getBoundingClientRect();
-      const pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
-      const ray=new THREE.Raycaster();ray.setFromCamera(pointer,camera);
-      if(rayHitsDoor(ray.ray.origin,ray.ray.direction,room.door))openScreenDoor();
-    });
-    update("gpu");
-    room.door.visible=true;
-    await renderer.compileAsync(room.scene,camera);
-    room.door.visible=false;
-    drawPreview();
-    update("ready");
-    window.addEventListener("resize", () => {
-      if(renderer.xr.isPresenting)return;
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
-      drawPreview();
-    });
-    let session: XRSession | null = null;
-    async function enterAR(overlay: HTMLElement) {
-      if (!navigator.xr) throw new Error("WebXR is unavailable on this device.");
-      // Request directly from the Wake in AR gesture. No second camera API is used.
-      const granted = await navigator.xr.requestSession("immersive-ar", {
-        requiredFeatures: ["hit-test"],
-        optionalFeatures: ["dom-overlay","local-floor","light-estimation"],
-        domOverlay: {root: overlay},
-      });
-      try {
-        let localFloor = false;
-        try { await granted.requestReferenceSpace("local-floor");localFloor=true; } catch { /* fall back to a real floor scan */ }
-        await placementAR.init(granted,localFloor);
-        renderer.xr.enabled = true;
-        renderer.xr.setReferenceSpaceType(localFloor?"local-floor":"local");
-        renderer.setClearColor(0x000000,0);
-        await renderer.xr.setSession(granted);
-        room.suspend();session=granted;
-        const select = (event: XRInputSourceEvent) => {
-          if(session!==granted)return;
-          if(!placementAR.isPlaced){placementAR.place();return;}
-          const ref=renderer.xr.getReferenceSpace();
-          if(!ref)return;
-          const pose=event.frame.getPose(event.inputSource.targetRaySpace,ref);
-          if(!pose)return;
-          const {position,orientation}=pose.transform;
-          const origin=new THREE.Vector3(position.x,position.y,position.z);
-          const direction=new THREE.Vector3(0,0,-1).applyQuaternion(
-            new THREE.Quaternion(orientation.x,orientation.y,orientation.z,orientation.w));
-          if(rayHitsDoor(origin,direction,placementAR.door))arPortal.open();
-        };
-        granted.addEventListener("select",select);
-        renderer.setAnimationLoop((_time,frame) => {
-          placementAR.update(frame,renderer.xr.getReferenceSpace());
-          renderer.render(xrScene,xrCamera);
-          arPortal.render(renderer,xrCamera,_time);
-        });
-        granted.addEventListener("end", () => {
-          granted.removeEventListener("select",select);
-          arPortal.close();
-          arPortal.setEstimatedLight(null);
-          placementAR.dispose();
-          session = null;
-          renderer.setAnimationLoop(null);
-          renderer.xr.enabled=false;
-          renderer.setSize(window.innerWidth,window.innerHeight,false);
-          window.dispatchEvent(new Event("garden:ar-ended"));
-        }, {once: true});
-        window.dispatchEvent(new CustomEvent("garden:ar-ready", {
-          detail: {renderer, scene: xrScene, camera: xrCamera, session: granted, assets,
-            placement:placementAR},
-        }));
-        return {hasOverlay:!!granted.domOverlayState, localFloor};
-      } catch (error) {
-        placementAR.dispose();
-        await granted.end().catch(() => {});
-        renderer.xr.enabled=false;
-        throw error;
-      }
-    }
-    return {renderer, scene:room.scene, camera, assets, drawPreview,
-      startScreenPlacement:startScreen, suspendScreenPlacement:room.suspend,
-      placeScreenDoor:room.place, resetScreenDoor:resetScreen, openScreenDoor,exitScreenTour,
-      enterAR, activateARPlacement:placementAR.activate, placeARDoor:placementAR.place,
-      openARDoor:arPortal.open, resetARDoor:() => {arPortal.close();placementAR.reset();},
-      exitAR: () => session?.end()};
-  } catch (error) {
-    controller.abort();
-    renderer.dispose();
-    throw error;
+export async function createScene(onProgress:(progress:LoadUpdate)=>void){
+ const renderer=initRenderer(),controller=new AbortController();
+ const ktx2=new KTX2Loader().setTranscoderPath(assetURL("basis/")).detectSupport(renderer).setWorkerLimit(2);
+ const loader=new GLTFLoader().setKTX2Loader(ktx2);
+ const camera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.025,400);
+ const xrCamera=new THREE.PerspectiveCamera(65,1,.025,400);
+ let byteCount=0;
+ const stage=(phase:LoadUpdate["phase"])=>onProgress({phase,bytes:byteCount,total:byteCount,completed:0});
+ try{
+  const {files,bytes}=await downloadFinal(onProgress,controller.signal);byteCount=bytes;stage("decode");
+  const [doorGLTF,garden,avatar]=await Promise.all([
+   loader.parseAsync(getBuffer(files,P+"door-lite.glb"),assetURL(P)),
+   makeHybridGarden(ktx2,files),
+   loadAvatar(loader,files)
+  ]);
+  files.clear();
+  const room=makePlacementRoom(doorGLTF.scene,renderer,camera,doorGLTF.animations);
+  const xrScene=new THREE.Scene(),placementAR=makeARPlacement(doorGLTF.scene,xrScene,doorGLTF.animations);
+  const screenPortal=makeFinalPortal(room.door,garden,avatar),arPortal=makeFinalPortal(placementAR.door,garden,avatar);
+  const screenLighting=new RoomLighting(),arLighting=new RoomLighting();
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  const canvas=renderer.domElement;
+  let session:XRSession|null=null;
+  type ScreenTourPhase="door"|"approach"|"inside";
+  let screenPhase:ScreenTourPhase="door",flatActive=false,raf=0,approachStart=0,lastScreen=0,lastXR=0;
+  const approachFrom=new THREE.Vector3(),approachTo=new THREE.Vector3(),approachQuaternion=new THREE.Quaternion();
+  let cameraYaw=0,cameraPitch=0;
+  const drag={active:false,id:-1,x:0,y:0};
+  const query=new URLSearchParams(location.search),debugEnabled=query.has("debug");
+  const debug=document.createElement("aside");debug.className="final-debug";debug.hidden=!debugEnabled;
+  const debugText=document.createElement("pre");debug.append(debugText);
+  const demo=document.createElement("select");demo.setAttribute("aria-label","Lighting simulation");
+  for(const [value,title] of [["","Default room light"],["warm","Warm room light"],["cool","Cool room light"],["dim","Dim room light"]]){
+   const o=document.createElement("option");o.value=value;o.textContent=title;demo.append(o);
   }
+  demo.onchange=()=>{screenLighting.setDemo((demo.value||null) as "warm"|"cool"|"dim"|null);drawPreview();};debug.append(demo);
+  if(debugEnabled){document.body.append(debug);renderer.info.autoReset=false;}
+  let frameCount=0,fps=0,lastStats=0;
+  function metrics(now:number,portal:typeof screenPortal){
+   if(!debugEnabled)return;frameCount++;
+   if(!lastStats)lastStats=now;
+   if(now-lastStats<750)return;
+   fps=1000*frameCount/(now-lastStats);frameCount=0;lastStats=now;
+   const d=portal.diagnostics,layer=renderer.xr.getBaseLayer() as unknown as {framebufferWidth?:number;framebufferHeight?:number;textureWidth?:number;textureHeight?:number}|null;
+   const w=session?layer?.framebufferWidth??layer?.textureWidth??0:canvas.width,h=session?layer?.framebufferHeight??layer?.textureHeight??0:canvas.height;
+   debugText.textContent=(session?"XR":"SCREEN")+" "+fps.toFixed(0)+" FPS · "+renderer.info.render.calls+" calls · "+Math.round(renderer.info.render.triangles/1000)+"k tris\n"+w+" × "+h+" · Lab preset 5K\nLight: "+d.lightingMode+" · spill "+d.spillPower.toFixed(2)+" · Mrsha "+(d.avatarFrame+1)+"/6";
+  }
+  // Preserve a useful horizontal view of the meadow and Mrsha even in portrait.
+  // AR itself always keeps the headset's/phone's real projection.
+  const gardenFov=()=>Math.min(112,Math.max(64,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(29))/camera.aspect))));
+  function queue(){if(!raf&&flatActive&&!renderer.xr.isPresenting)raf=requestAnimationFrame(t=>{raf=0;drawPreview(t);});}
+  function pauseFlat(){flatActive=false;if(raf){cancelAnimationFrame(raf);raf=0;}room.suspend();}
+  function drawPreview(time=performance.now()){
+   if(renderer.xr.isPresenting)return;
+   const dt=lastScreen?Math.max(0,Math.min(.1,(time-lastScreen)/1000)):0;lastScreen=time;
+   const light=screenLighting.update(time,dt);
+   if(debugEnabled)renderer.info.reset();
+   if(screenPhase==="door"){
+    room.draw();screenPortal.render(renderer,camera,time,light,!reduced.matches);
+    if(screenPortal.isOpening||screenPortal.isAppearing){metrics(time,screenPortal);queue();return;}
+    if(screenPortal.isOpen){
+      screenPhase="approach";approachStart=time;approachFrom.copy(camera.position);
+      room.door.updateWorldMatrix(true,false);approachTo.copy(room.door.localToWorld(new THREE.Vector3(0,1.58,-1.15)));
+      approachQuaternion.identity();window.dispatchEvent(new Event("garden:screen-approaching"));queue();
+    }else if(demo.value&&flatActive){queue();}
+   }else if(screenPhase==="approach"){
+    const duration=reduced.matches?0:2800,t=duration?THREE.MathUtils.clamp((time-approachStart)/duration,0,1):1,eased=t*t*(3-2*t);
+    camera.position.copy(approachFrom).lerp(approachTo,eased);camera.quaternion.slerp(approachQuaternion,eased);
+    const positionInDoor=room.door.worldToLocal(camera.position.clone());
+    // Expand only toward the end of the move, keeping the threshold grounded.
+    const expanded=THREE.MathUtils.smoothstep(t,.55,1);
+    camera.fov=THREE.MathUtils.lerp(43,gardenFov(),expanded);camera.updateProjectionMatrix();
+    if(positionInDoor.z>.06){room.draw();screenPortal.render(renderer,camera,time,light,!reduced.matches);}
+    else screenPortal.renderInside(renderer,camera,time,light,!reduced.matches);
+    if(t>=1){screenPhase="inside";cameraYaw=0;cameraPitch=0;camera.rotation.set(0,0,0,"YXZ");window.dispatchEvent(new Event("garden:screen-exploring"));}
+    queue();
+   }else{
+    screenPortal.renderInside(renderer,camera,time,light,!reduced.matches);queue();
+   }
+   metrics(time,screenPortal);
+  }
+  function resetScreenCamera(){
+   drag.active=false;screenPhase="door";camera.position.set(0,1.47,4.5);camera.lookAt(0,1.18,0);camera.fov=43;camera.updateProjectionMatrix();
+   cameraYaw=0;cameraPitch=0;window.dispatchEvent(new Event("garden:screen-tour-ended"));
+  }
+  function startScreen(){pauseFlat();flatActive=true;lastScreen=0;resetScreenCamera();screenPortal.close();room.reset();room.place();drawPreview();}
+  function openScreenDoor(){if(screenPhase!=="door")return false;const started=screenPortal.open();if(started)drawPreview();return started;}
+  function turnCamera(dx:number,dy:number){
+   // The baked environment is a hemisphere seen from its rim. A horizontal
+   // turn covers the whole garden without exposing uncaptured space behind it.
+   const halfH=Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect);
+   const maxYaw=Math.max(.15,Math.PI/2-halfH-.04);
+   cameraYaw=THREE.MathUtils.clamp(cameraYaw-dx*.0032,-maxYaw,maxYaw);
+   cameraPitch=THREE.MathUtils.clamp(cameraPitch-dy*.0032,-Math.PI/2+.12,Math.PI/2-.12);
+   camera.rotation.set(cameraPitch,cameraYaw,0,"YXZ");drawPreview();
+  }
+  canvas.addEventListener("pointerdown",e=>{
+   if(screenPhase!=="inside"||renderer.xr.isPresenting)return;drag.active=true;drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove",e=>{
+   if(!drag.active||drag.id!==e.pointerId||screenPhase!=="inside")return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;turnCamera(dx,dy);
+  });
+  const finishDrag=(e:PointerEvent)=>{if(drag.id!==e.pointerId)return;drag.active=false;drag.id=-1;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);};
+  canvas.addEventListener("pointerup",finishDrag);canvas.addEventListener("pointercancel",finishDrag);canvas.addEventListener("lostpointercapture",()=>{drag.active=false;drag.id=-1;});
+  window.addEventListener("keydown",e=>{
+   if(screenPhase!=="inside"||renderer.xr.isPresenting||e.altKey||e.ctrlKey||e.metaKey)return;
+   if(e.key==="ArrowLeft")turnCamera(-24,0);else if(e.key==="ArrowRight")turnCamera(24,0);else if(e.key==="ArrowUp")turnCamera(0,-24);else if(e.key==="ArrowDown")turnCamera(0,24);else return;e.preventDefault();
+  });
+  function rayHitsDoor(origin:THREE.Vector3,direction:THREE.Vector3,target:THREE.Group){
+   target.updateMatrixWorld(true);const inv=target.matrixWorld.clone().invert();
+   const o=origin.clone().applyMatrix4(inv),d=direction.clone().transformDirection(inv);if(Math.abs(d.z)<1e-5)return false;
+   const t=-o.z/d.z;o.addScaledVector(d,t);return t>0&&Math.abs(o.x)<.56&&o.y>0&&o.y<2.12;
+  }
+  canvas.addEventListener("pointerup",e=>{
+   if(renderer.xr.isPresenting||!room.placed||screenPhase!=="door"||!flatActive)return;
+   const rect=canvas.getBoundingClientRect(),pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+   const ray=new THREE.Raycaster();ray.setFromCamera(pointer,camera);if(rayHitsDoor(ray.ray.origin,ray.ray.direction,room.door))openScreenDoor();
+  });
+  window.addEventListener("garden:door-placed",event=>{
+   const {mode,door}=(event as CustomEvent<{mode:"screen"|"ar",door:THREE.Group}>).detail;
+   if(mode==="screen"&&door===room.door)screenPortal.appear("screen");else if(mode==="ar"&&door===placementAR.door)arPortal.appear("ar");
+  });
+  stage("gpu");
+  // Upload the small approved texture set before the prologue finishes.
+  const textures=new Set<THREE.Texture>();
+  for(const m of garden.materials)for(const u of Object.values(m.uniforms))if(u.value instanceof THREE.Texture)textures.add(u.value);
+  for(const t of textures)renderer.initTexture(t);
+  await screenPortal.prepare(renderer,camera);await renderer.compileAsync(room.scene,camera);
+  ktx2.dispose();drawPreview();stage("ready");
+  window.addEventListener("resize",()=>{
+   if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;if(screenPhase==="inside")camera.fov=gardenFov();camera.updateProjectionMatrix();
+   renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);drawPreview();
+  });
+  async function enterAR(overlay:HTMLElement){
+   if(!navigator.xr)throw Error("WebXR is unavailable on this device.");
+   const granted=await navigator.xr.requestSession("immersive-ar",{requiredFeatures:["hit-test"],optionalFeatures:["dom-overlay","local-floor","light-estimation"],domOverlay:{root:overlay}});
+   try{
+    pauseFlat();arPortal.close();let localFloor=false;
+    try{await granted.requestReferenceSpace("local-floor");localFloor=true;}catch{}
+    await placementAR.init(granted,localFloor);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType(localFloor?"local-floor":"local");
+    let native=1;try{native=XRWebGLLayer.getNativeFramebufferScaleFactor(granted)||1;}catch{}
+    renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);session=granted;lastXR=0;
+    void arLighting.start(granted);
+    if(debugEnabled){overlay.append(debug);demo.hidden=true;lastStats=0;frameCount=0;}
+    const select=(event:XRInputSourceEvent)=>{
+     if(session!==granted)return;if(!placementAR.isPlaced){placementAR.place();return;}
+     const ref=renderer.xr.getReferenceSpace();if(!ref)return;const pose=event.frame.getPose(event.inputSource.targetRaySpace,ref);if(!pose)return;
+     const {position,orientation}=pose.transform,origin=new THREE.Vector3(position.x,position.y,position.z);
+     const direction=new THREE.Vector3(0,0,-1).applyQuaternion(new THREE.Quaternion(orientation.x,orientation.y,orientation.z,orientation.w));
+     if(rayHitsDoor(origin,direction,placementAR.door))arPortal.open();
+    };
+    granted.addEventListener("select",select);
+    renderer.setAnimationLoop((time,frame)=>{
+     const dt=lastXR?Math.min(.1,Math.max(0,(time-lastXR)/1000)):0;lastXR=time;
+     const light=arLighting.update(time,dt,frame);if(debugEnabled)renderer.info.reset();
+     placementAR.update(frame,renderer.xr.getReferenceSpace());
+     // One rendering pass after placement, just as in the validated WebXR lab.
+     if(placementAR.isPlaced)arPortal.render(renderer,xrCamera,time,light,!reduced.matches,true);else renderer.render(xrScene,xrCamera);
+     metrics(time,arPortal);
+    });
+    granted.addEventListener("end",()=>{
+     granted.removeEventListener("select",select);arPortal.close();arLighting.stop();placementAR.dispose();session=null;
+     renderer.setAnimationLoop(null);renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);
+     renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);
+     if(debugEnabled){document.body.append(debug);demo.hidden=false;lastStats=0;frameCount=0;}
+     window.dispatchEvent(new Event("garden:ar-ended"));
+    },{once:true});
+    window.dispatchEvent(new CustomEvent("garden:ar-ready",{detail:{renderer,scene:xrScene,camera:xrCamera,session:granted,placement:placementAR}}));
+    return {hasOverlay:!!granted.domOverlayState,localFloor};
+   }catch(error){arLighting.stop();placementAR.dispose();await granted.end().catch(()=>{});renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);throw error;}
+  }
+  const api={renderer,scene:room.scene,camera,drawPreview,
+   startScreenPlacement:startScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:room.place,resetScreenDoor:startScreen,openScreenDoor,exitScreenTour:startScreen,
+   enterAR,activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
+   resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
+   get diagnostics(){return {phase:screenPhase,bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps};}
+  };
+  if(debugEnabled)Object.assign(window,{gardenFinal:api});
+  return api;
+ }catch(error){controller.abort();ktx2.dispose();renderer.dispose();throw error;}
 }
-export type GardenScene = Awaited<ReturnType<typeof createScene>>;
+export type GardenScene=Awaited<ReturnType<typeof createScene>>;

@@ -107,12 +107,17 @@ export function makePlacementRoom(asset: THREE.Group, renderer: THREE.WebGLRende
   scene.add(box(8,.1,6.6,floor,0,-.055,3.2));
   scene.add(box(7.7,.105,.035,base,0,.0525,.017));
   // Simple, subdued wooden boards and skirting; the room is only a placement backdrop.
+  const boards=new THREE.InstancedMesh(new THREE.BoxGeometry(.284,.012,6.55),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92}),27);
+  const boardMatrix=new THREE.Matrix4();
   for(let n=0;n<27;n++){
     const x=-3.9+n*.29;
-    const shade = new THREE.Color(0x76583d).multiplyScalar(.84+.16*Math.sin(n*2.7));
-    const mat=new THREE.MeshStandardMaterial({color:shade,roughness:.92});
-    scene.add(box(.284,.012,6.55,mat,x,-.006,3.25));
+    const shade=new THREE.Color(0x76583d).multiplyScalar(.84+.16*Math.sin(n*2.7));
+    boards.setMatrixAt(n,boardMatrix.makeTranslation(x,-.006,3.25));
+    boards.setColorAt(n,shade);
   }
+  boards.instanceMatrix.needsUpdate=true;
+  if(boards.instanceColor)boards.instanceColor.needsUpdate=true;
+  scene.add(boards);
   const side=new THREE.MeshStandardMaterial({color:0x776855,roughness:.97});
   scene.add(box(.12,3.55,5.6,side,-3.9,1.775,2.7),box(.12,3.55,5.6,side,3.9,1.775,2.7));
   scene.add(box(.10,3.55,.115,base,-3.67,1.775,.053),box(.10,3.55,.115,base,3.67,1.775,.053));

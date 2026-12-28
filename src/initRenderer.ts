@@ -1,17 +1,8 @@
 import * as THREE from "three";
-
-export function initRenderer() {
-  const renderer = new THREE.WebGLRenderer({
-    canvas: document.getElementById("ar-garden-canvas") as HTMLCanvasElement,
-    antialias: true,
-    stencil: true, // required for the magic-window aperture mask
-    alpha: true,
-    powerPreference: "low-power",
-  });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
-  return renderer;
+export function initRenderer(){
+ const renderer=new THREE.WebGLRenderer({canvas:document.getElementById("ar-garden-canvas") as HTMLCanvasElement,antialias:false,stencil:true,alpha:true,powerPreference:"high-performance"});
+ // The validated lab uses native device pixels, not a low-resolution canvas.
+ renderer.setPixelRatio(window.devicePixelRatio||1);renderer.setSize(window.innerWidth,window.innerHeight,false);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
+ return renderer;
 }

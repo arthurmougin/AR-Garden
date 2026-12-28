@@ -126,3 +126,12 @@ body[data-stage=xr] .xr-instructions{visibility:visible}
 .xr-bottom .text-button{background:#121410bd;border-radius:4px;color:#efd7ad}
 .xr-bottom .primary:disabled{background:#262a25;color:#ddd5c5;opacity:.85}
 @media(prefers-reduced-motion:reduce){#xr-eyelids{display:none!important}}
+
+
+/* Keep the camera view uncluttered once the portal is open. */
+#xr-overlay.portal-open .xr-top { opacity:0; pointer-events:none; transition:opacity .5s ease; }
+#xr-overlay.portal-open .xr-bottom { display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:12px; }
+#xr-overlay.portal-open .xr-bottom .text-button { padding:10px 12px; background:rgba(14,20,16,.68); border-radius:12px; color:#f0e2c4; }
+.final-debug { position:fixed; z-index:1000; top:max(6px,env(safe-area-inset-top)); right:8px; max-width:90vw; padding:6px 9px; color:#d5f3d9; background:rgba(8,17,12,.84); border-radius:8px; font:11px/1.35 monospace; pointer-events:none; }
+.final-debug pre { margin:0; white-space:pre-wrap; }
+.final-debug select { pointer-events:auto; margin:4px 0 0; color:#f4e3ba; background:#243227; border:1px solid #6c805f; max-width:100%; }
