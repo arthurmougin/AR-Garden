@@ -16,7 +16,7 @@
 .introduction [data-reveal="1"]{animation-delay:640ms}
 .introduction [data-reveal="2"]{animation-delay:1200ms}
 .introduction [data-reveal="3"]{animation-delay:1700ms}
-.introduction [data-reveal]:focus-within{animation:none}
+#setup .preferences [data-reveal],#setup .actions,#setup #setup-hint{animation:none;opacity:1;transform:none}
 @keyframes intro-reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-height:680px){
   .introduction .page-inner{padding:10px 6px}
@@ -86,3 +86,18 @@ body[data-stage=xr-waking] .xr-veil{visibility:visible;animation:wake-exposure v
 .motion-actions .motion-toggle{font:600 13px/1.2 var(--ui);min-height:44px;padding:10px 15px;border:1px solid #d8b77999;border-radius:8px;color:#eddfc5;background:#141914de;box-shadow:0 2px 8px #0005}
 .motion-actions #motion[aria-pressed="true"]{border-color:#b4d193;color:#d7e5cd;background:#243a29e8}
 @media(max-height:680px){.dream{padding-block-end:198px}.dream-center{padding-block:8px}.dream .load-panel{padding-top:24px}.dream-lines{gap:16px}}
+
+/* Independent, persistent controls. Touch gesture surface sits behind controls. */
+.mode-actions{display:flex;justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.mode-actions .motion-toggle{font:600 13px/1.2 var(--ui);min-height:44px;padding:10px 15px;border:1px solid #d8b77999;border-radius:8px;color:#eddfc5;background:#141914de}
+.ready-panel #leave-tour{min-height:44px;padding:8px 14px;font:600 13px var(--ui);border-radius:8px;margin-left:4px}
+#xr-gesture{position:absolute;inset:0;pointer-events:none;touch-action:none}
+body[data-stage=xr] #xr-gesture{pointer-events:auto}
+.xr-bottom{max-width:100%;width:min(100%,360px);pointer-events:none}
+.xr-bottom button{pointer-events:auto}
+.xr-action-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.xr-action-row button{min-height:44px;border:1px solid #d8b77965;border-radius:8px;padding:9px 13px}
+#xr-overlay.portal-open .xr-bottom{flex-direction:column;gap:6px}
+#height-status{min-height:0;color:#f0e2c4;text-shadow:0 1px 3px #000;background:#141511b0;border-radius:4px;padding:0 6px}
+#height-status:empty,#flat-status:empty{display:none}
+#setup .setting{min-height:60px}

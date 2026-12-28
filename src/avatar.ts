@@ -128,7 +128,7 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
  }
  function reset(){time=0;choose(0,0);}
  function tick(dt:number){
-   time+=dt;const hold=1.1,finalStart=(frames.length-1)*hold;
+   time+=dt;const hold=2,finalStart=(frames.length-1)*hold;
    const elapsed=Math.max(0,time-finalStart-writingDelay);
    if(elapsed>=writingDuration+3){reset();return;}
    choose(Math.min(frames.length-1,Math.floor(time/hold)),Math.min(writingDuration,elapsed));
@@ -161,7 +161,7 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
    }
  }
  function setFrontOrder(front:boolean){for(const group of frames)group.traverse(o=>{if(o instanceof THREE.Mesh)o.renderOrder=front?-75:0;});}
- reset();return {root,materials,reset,tick,prewarm,setFrontOrder,points,get frame(){return frame;},get writingDuration(){return writingDuration;},get batchedWriting(){return !!writingBatch;}};
+ reset();return {root,materials,reset,tick,prewarm,setFrontOrder,points,get frame(){return frame;},get poseHold(){return 2;},get writingDuration(){return writingDuration;},get batchedWriting(){return !!writingBatch;}};
 }
 
 

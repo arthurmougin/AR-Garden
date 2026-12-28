@@ -55,7 +55,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const canvas=renderer.domElement;
   let session:XRSession|null=null;
   type ScreenTourPhase="door"|"approach"|"inside";
-  let screenPhase:ScreenTourPhase="door",flatActive=false,raf=0,approachStart=0,lastScreen=0,lastXR=0;
+  let screenPhase:ScreenTourPhase="door",flatActive=false,raf=0,approachStart=0,lastScreen=0,lastXR=0,pausedAt=0;
   const approachFrom=new THREE.Vector3(),approachTo=new THREE.Vector3(),approachQuaternion=new THREE.Quaternion();
   const baseQuaternion=new THREE.Quaternion(),approachFromQuaternion=new THREE.Quaternion();
   const orbitPoint=new THREE.Vector3();
@@ -126,7 +126,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   // AR itself always keeps the headset's/phone's real projection.
   const gardenFov=()=>Math.min(112,Math.max(64,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(29))/camera.aspect))));
   function queue(){if(!raf&&flatActive&&!renderer.xr.isPresenting)raf=requestAnimationFrame(t=>{raf=0;drawPreview(t);});}
-  function pauseFlat(){flatActive=false;if(raf){cancelAnimationFrame(raf);raf=0;}room.suspend();}
+  function pauseFlat(){if(flatActive)pausedAt=performance.now();flatActive=false;if(raf){cancelAnimationFrame(raf);raf=0;}room.suspend();}
   function limits(){
    const halfH=Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect);
    return {yaw:screenPhase==="door"?1.03:Math.max(.15,Math.PI/2-halfH-.045),pitch:screenPhase==="door"?.90:Math.PI/2-.15};
@@ -254,7 +254,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    drag.active=false;screenPhase="door";camera.position.set(0,1.47,4.5);camera.lookAt(0,1.47,0);camera.fov=43;camera.updateProjectionMatrix();
    baseQuaternion.copy(camera.quaternion);recenterScreen();cameraYaw=cameraPitch=0;window.dispatchEvent(new Event("garden:screen-tour-ended"));
   }
-  function startScreen(){pauseFlat();flatActive=true;lastScreen=0;resetScreenCamera();screenPortal.close();room.reset();room.place();drawPreview();}
+  function startScreen(autoPlace=true){pauseFlat();pausedAt=0;flatActive=true;lastScreen=0;resetScreenCamera();screenPortal.close();room.reset();if(autoPlace)room.place();drawPreview();}
+  function resumeScreen(){if(pausedAt&&screenPhase==="approach")approachStart+=performance.now()-pausedAt;pausedAt=0;flatActive=true;lastScreen=0;room.resume();drawPreview();queue();}
   function openScreenDoor(){if(screenPhase!=="door")return false;const started=screenPortal.open();if(started)drawPreview();return started;}
   function turnCamera(dx:number,dy:number){
    const bounds=limits();
@@ -292,7 +293,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    if(drag.id!==e.pointerId)return;
    const tap=!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<7;
    finishDrag(e);
-   if(!tap||renderer.xr.isPresenting||!room.placed||screenPhase!=="door"||!flatActive)return;
+   if(!tap||renderer.xr.isPresenting||screenPhase!=="door"||!flatActive)return;
+   if(!room.placed){room.place();drawPreview();return;}
    const rect=canvas.getBoundingClientRect(),pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
    const ray=new THREE.Raycaster();ray.setFromCamera(pointer,camera);if(rayHitsDoor(ray.ray.origin,ray.ray.direction,room.door))openScreenDoor();
   });
@@ -313,15 +315,22 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;if(screenPhase==="inside")camera.fov=gardenFov();camera.updateProjectionMatrix();
    renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);drawPreview();
   });
+  function tapAR(x:number,y:number){
+   if(!session)return false;
+   if(!placementAR.isPlaced)return placementAR.place();
+   const view=renderer.xr.getCamera().cameras[0];if(!view)return false;
+   const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x,y),view);
+   return rayHitsDoor(ray.ray.origin,ray.ray.direction,placementAR.door)&&arPortal.open();
+  }
   async function enterAR(overlay:HTMLElement){
    if(!navigator.xr)throw Error("WebXR is unavailable on this device.");
    const granted=await navigator.xr.requestSession("immersive-ar",{requiredFeatures:["hit-test"],optionalFeatures:xrEstimate?["dom-overlay","local-floor","light-estimation"]:["dom-overlay","local-floor"],domOverlay:{root:overlay}});
    try{
-    pauseFlat();arPortal.close();let localFloor=false;
+    pauseFlat();let localFloor=false;
     try{await granted.requestReferenceSpace("local-floor");localFloor=true;}catch{}
     await placementAR.init(granted,localFloor);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType(localFloor?"local-floor":"local");
     let native=1;try{native=XRWebGLLayer.getNativeFramebufferScaleFactor(granted)||1;}catch{}
-    renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);session=granted;lastXR=0;pacing.reset();
+    renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);arPortal.close();session=granted;lastXR=0;pacing.reset();
     if(xrEstimate)void arLighting.start(granted);
     if(debugEnabled){overlay.append(debug);demo.hidden=true;controls.hidden=!diagnostic;xrView="garden";viewSelect.value=xrView;resetMetrics();}
     const select=(event:XRInputSourceEvent)=>{
@@ -357,11 +366,11 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    }catch(error){arLighting.stop();placementAR.dispose();await granted.end().catch(()=>{});renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);throw error;}
   }
   const api={renderer,scene:room.scene,camera,drawPreview,enableMotion,disableMotion,recenterScreen,
-   startScreenPlacement:startScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:room.place,resetScreenDoor:startScreen,openScreenDoor,exitScreenTour:startScreen,
-   enterAR,activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
+   startScreenPlacement:startScreen,resumeScreenPlacement:resumeScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:()=>{const placed=room.place();if(placed)drawPreview();return placed;},resetScreenDoor:()=>startScreen(false),openScreenDoor,exitScreenTour:()=>startScreen(false),
+   enterAR,tapAR,adjustARHeight:placementAR.adjustHeight,autoARHeight:placementAR.autoHeight,activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
    setDiagnosticSpill:(enabled:boolean)=>{if(debugEnabled){garden.setDoorSpillEnabled(enabled);drawPreview();}},
-   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
+   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
   };
   if(debugEnabled)Object.assign(window,{gardenFinal:api});
   return api;

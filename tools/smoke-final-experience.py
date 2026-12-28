@@ -48,9 +48,12 @@ try:
         delay=page.evaluate("performance.now()-window.doorOpenedAt")
         assert 4950<=delay<=5650,delay
         print('MRSHA DELAY PASS',round(delay,1),'ms',flush=True)
+        assert in_d['poseHold']==2 and abs(in_d['writingDuration']-10.9)<.01
+        first=page.evaluate('performance.now()');page.wait_for_function('gardenFinal.diagnostics.frame===1',timeout=4000)
+        assert 1900<=page.evaluate('performance.now()')-first<=2300
         page.get_by_label('Lighting simulation').select_option('warm');page.wait_for_timeout(1400)
         sample('warm-light')
-        stop=time.monotonic()+in_d['writingDuration']+12
+        stop=time.monotonic()+in_d['writingDuration']+20
         finale=False;looped=False
         while time.monotonic()<stop:
             page.wait_for_timeout(550)

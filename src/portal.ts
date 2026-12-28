@@ -72,7 +72,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   opening=false;opened=false;lastTime=undefined;openness=0;inside=false;aperture.visible=false;root.visible=false;gardenBounce.intensity=0;resetAvatar();
  }
  function tick(time:number,light:RoomLight,wind:boolean){
-  const dt=lastTime===undefined?0:Math.min(.10,Math.max(0,(time-lastTime)/1000));lastTime=time;
+  const dt=lastTime===undefined?0:Math.min(.10,Math.max(0,(time-lastTime)/1000));lastTime=Math.max(lastTime??time,time);
   const wasAppearing=materialization.isActive;materialization.update(dt);if(wasAppearing)materialization.updateMatrix();
   if(wasAppearing&&!materialization.isActive&&appearanceMode){window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));appearanceMode=null;}
   if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;openedAt=time;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}

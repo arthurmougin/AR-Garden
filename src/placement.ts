@@ -157,7 +157,8 @@ export function makePlacementRoom(asset: THREE.Group, renderer: THREE.WebGLRende
     placed=true;emitState("screen","placed");emitPlaced("screen",door);draw();return true;
   }
   function suspend(){ active=false; }
-  return {scene, hint, door, draw, reset, place, suspend, get placed(){return placed;}};
+  function resume(){active=true;}
+  return {scene, hint, door, draw, reset, place, suspend, resume, get placed(){return placed;}};
 }
 
 // Convert a hit-test pose's +Y normal into a vertical door transform, facing the viewer.
@@ -189,6 +190,7 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
   let rayPending=false,rayGeneration=0,lastRayTime=-Infinity,lastSampleTime=-Infinity,retryRayAfter=0;
   let fromFloorSpace=false,enabled=false,placed=false,valid=false,lastState:PlacementState|undefined;
   const ground=new GroundEstimate();
+  let manualHeight:number|undefined,lastWall=false;
   const viewer=new THREE.Vector3(),viewerQ=new THREE.Quaternion(),hitNormal=new THREE.Vector3(),hitPoint=new THREE.Vector3();
   const hitMatrix=new THREE.Matrix4(),forward=new THREE.Vector3(0,0,-1);
   const target=new THREE.Vector3(),normal=new THREE.Vector3(),rayPoint=new THREE.Vector3(),rayOrigin=new THREE.Vector3();
@@ -223,6 +225,7 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
       door.quaternion.premultiply(rebaseRotation).normalize();
     }
     ground.reset(placed?door.position.y:fromFloorSpace?0:undefined,placed?"rebase":"local-floor");
+    if(manualHeight!==undefined)manualHeight=placed?door.position.y:undefined;
   }
   function useReference(reference:XRReferenceSpace){
     if(activeReference===reference)return;
@@ -321,7 +324,9 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
       const measured=aimedFloor??(hasWall?sampleWallFloor(frame,reference):undefined);
       if(measured!==undefined)ground.observe(measured,now,aimedFloor!==undefined?"aimed-floor":"wall-ray");
     }
-    const floorY=ground.advance(now,placed ? .50 : .85);
+    lastWall=hasWall;
+    const estimated=ground.advance(now,placed ? .50 : .85);
+    const floorY=manualHeight??estimated;
     if(placed){
       if(floorY!==undefined)door.position.y=floorY;
       return;
@@ -344,8 +349,17 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
     // during the garden experience, preserving the previous native ray budget.
     cancelAim();state("placed");emitPlaced("ar",door);return true;
   }
+  function adjustHeight(delta:number){
+    if(!enabled||(!placed&&!lastWall)||!Number.isFinite(delta))return false;
+    const base=manualHeight??(placed?door.position.y:ground.height??viewer.y-1.6);
+    manualHeight=THREE.MathUtils.clamp(base+delta,viewer.y-3.5,viewer.y+1);
+    if(placed)door.position.y=manualHeight;
+    else if(hint.visible)hint.position.y=manualHeight;
+    return true;
+  }
+  function autoHeight(){if(manualHeight!==undefined&&ground.target!==undefined)ground.height=manualHeight;manualHeight=undefined;}
   function reset(){
-    placed=false;valid=false;door.visible=false;hint.visible=false;
+    placed=false;valid=false;door.visible=false;hint.visible=false;manualHeight=undefined;lastWall=false;
     cancelDown();
     state(ground.height===undefined?"scan-floor":"scan-wall");
     if(!source&&downSession&&viewerSpace)void acquireAim(downSession,viewerSpace).catch(()=>{if(!placed&&downSession)state("unavailable");});
@@ -353,8 +367,8 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
   function dispose(){
     cancelAim();cancelDown();activeReference?.removeEventListener("reset",onReferenceReset);activeReference=null;
     downSession=undefined;viewerSpace=undefined;enabled=false;valid=false;placed=false;
-    ground.reset();lastState=undefined;hint.visible=false;reticle.visible=false;door.visible=false;
+    ground.reset();manualHeight=undefined;lastWall=false;lastState=undefined;hint.visible=false;reticle.visible=false;door.visible=false;
   }
-  return {init,activate,update,place,reset,dispose,hint,door,get isPlaced(){return placed;},
-    get diagnostics(){return {...ground.diagnostics,rayActive:!!downSource,rayPending,placed,doorPosition:door.position.toArray()};}};
+  return {init,activate,update,place,reset,dispose,adjustHeight,autoHeight,hint,door,get isPlaced(){return placed;},
+    get diagnostics(){return {...ground.diagnostics,manualHeight:manualHeight??null,rayActive:!!downSource,rayPending,placed,doorPosition:door.position.toArray()};}};
 }

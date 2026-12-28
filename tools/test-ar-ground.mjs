@@ -66,11 +66,16 @@ assert.equal(sources.length,2,"stationary ray should not be recreated");
 near(sources[1].options.offsetRay.origin.y,viewer.y+.15);
 aimX=.85;await tick(1.0);near(placement.hint.position.x,.85);
 assert.ok(sources.length===3&&sources[1].cancelled,"ray follows the current wall");
+assert.ok(placement.adjustHeight(.25));await tick(.1);near(placement.hint.position.y,floor+.25);
+placement.autoHeight();await tick(1.5);near(placement.hint.position.y,floor);
 assert.ok(placement.place());const fixed=placement.door.position.clone(),q=placement.door.quaternion.clone();
 assert.equal(sources.filter(s=>!s.cancelled).length,1,"viewer source released at placement");
 floor=-.35;aimX=-1.7;await tick(3.0);
 near(placement.door.position.y,floor);near(placement.door.position.x,fixed.x);near(placement.door.position.z,fixed.z);
 near(placement.door.quaternion.angleTo(q),0);
+assert.ok(placement.adjustHeight(.30));await tick(.5);near(placement.door.position.y,floor+.30);
+assert.equal(placement.diagnostics.manualHeight!==null,true);
+placement.autoHeight();await tick(1.5);near(placement.door.position.y,floor);
 hasSurface=false;await tick(1.2);near(placement.door.position.y,floor);
 hasSurface=true;floor=-.65;await tick(2.5);near(placement.door.position.y,floor);
 // A coordinate-space reset must invalidate the old ray and rebase a placed

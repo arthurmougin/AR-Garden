@@ -117,7 +117,8 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
 - XR door opening runs at 65% of the authored speed (about 3.54 seconds,
   compared with 2.3 seconds in flat). Both portal modes wait five seconds
   after the opening completes before showing Mrsha or emitting her light.
-  The authored animation timing and repeating finale hold remain unchanged.
+  The first five poses each hold for two seconds in both modes. The authored
+  handwritten finale and its three-second final hold remain unchanged.
 - Verification: node tools/test-flat-pose.mjs exercises relative orientation
   and gravity; python tools/smoke-flat-controls.py checks prefetch before
   consent, motion permission in a gesture, upright and reclined test poses,
@@ -153,3 +154,17 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
   needed to validate ARCore's surface classification and performance.
 - Flat pointer dragging now uses opposite X and Y directions; sensor
   orientation and keyboard arrows are unchanged.
+
+## Mode switching and placement controls
+- Flat mode exposes Move door, Options and Enter AR (disabled when not
+  supported). Options can be changed and closed without replaying the story.
+  A denied XR request returns to the same flat scene.
+- AR mode exposes Move door, Auto height, Sound and Continue on screen in
+  the DOM overlay. Vertical dragging changes the door height independently of
+  the automatic floor estimate; tapping places or opens the door. Auto
+  height restores floor following, and Move door resets manual height.
+- The setup options remain visible when focus changes or capabilities are
+  unavailable. Unsupported settings are disabled rather than removed.
+- python tools/smoke-navigation.py checks the flat renderer and navigation
+  across successful/refused mock XR sessions, persistent options, placement
+  and vertical gesture handling. Real AR touch delivery requires device testing.

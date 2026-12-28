@@ -22,7 +22,7 @@ let motionStatus="off",autoMotionWanted=false,motionPermissionGranted=false,moti
 const motionCapable=typeof window.DeviceOrientationEvent!=="undefined"&&
   (navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches);
 let storyTimers: number[] = [];
-let wakeGeneration=0;
+let wakeGeneration=0,setupFromFlat=false,arRequestPending=false;
 let screenState:PlacementState="candidate", xrState:PlacementState="scan-wall";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const WAKE_DURATION_MS = 4800;
@@ -31,22 +31,23 @@ const lines = [...document.querySelectorAll<HTMLElement>(".dream-lines .line")];
 const progress = byId<HTMLProgressElement>("load-progress");
 const overlay=byId("xr-overlay");
 const motionButton=button("motion"),recenterButton=button("recenter"),setupMotion=button("setup-motion");
-setupMotion.hidden=!motionCapable;
-motionButton.hidden=!motionCapable;recenterButton.hidden=true;
+setupMotion.hidden=false;
+motionButton.hidden=false;recenterButton.hidden=false;
 function syncMotion(){
-  motionButton.setAttribute("aria-pressed",String(motionStatus==="active"||motionStatus==="waiting"));
-  motionButton.textContent=motionStatus==="active"?"Motion on":motionStatus==="waiting"?"Motion connecting...":"Enable motion";
+  motionButton.setAttribute("aria-pressed",String(autoMotionWanted));
+  motionButton.disabled=!motionCapable||motionPromptPending;
+  motionButton.textContent=!motionCapable?"Motion unavailable":motionStatus==="active"?"Motion on":motionStatus==="waiting"?"Motion connecting...":autoMotionWanted?"Motion on (no sensor)":"Enable motion";
   motionButton.title=motionStatus==="denied"||motionStatus==="unavailable"?"Motion unavailable; drag to look around.":"Toggle motion controls";
   recenterButton.hidden=false;
   setupMotion.setAttribute("aria-pressed",String(autoMotionWanted));
-  setupMotion.disabled=motionPromptPending;
-  byId("setup-motion-detail").textContent=motionPromptPending?"Requesting motion access...":autoMotionWanted?"Enabled for the on-screen experience.":motionStatus==="denied"?"Permission declined. Drag to look around instead.":"Move your phone to look around on screen.";
+  setupMotion.disabled=!motionCapable||motionPromptPending;
+  byId("setup-motion-detail").textContent=!motionCapable?"Not available on this device. Drag to look around.":motionPromptPending?"Requesting motion access...":autoMotionWanted?"Enabled for the on-screen experience.":motionStatus==="denied"?"Permission declined. Drag to look around instead.":"Move your phone to look around on screen.";
 }
 window.addEventListener("garden:motion-status",event=>{
   motionStatus=(event as CustomEvent<{status:string}>).detail.status;
   if(motionStatus==="denied")autoMotionWanted=false;
   syncMotion();
-  if(current==="ready"&&!button("leave-tour").hidden)
+  if(current==="ready"&&button("place-screen").hidden)
     byId("entry-status").textContent=motionStatus==="active"?"Move your phone or drag to look around.":"Drag to look around. Arrow keys also work.";
 });
 function autoEnableMotion(){if(garden&&motionCapable&&autoMotionWanted)void garden.enableMotion(motionPermissionGranted);}
@@ -70,9 +71,8 @@ setupMotion.onclick=()=>{
 };
 motionButton.onclick=()=>{
   if(!garden||current!=="ready")return;
-  if(motionStatus==="active"||motionStatus==="waiting"){
-    autoMotionWanted=false;garden.disableMotion();
-  }else void requestMotion();
+  if(autoMotionWanted){autoMotionWanted=false;garden.disableMotion();syncMotion();}
+  else void requestMotion();
 };
 recenterButton.onclick=()=>garden?.recenterScreen();
 syncMotion();
@@ -86,7 +86,7 @@ function show(page: Page) {
 }
 function syncSound() {
   button("sound").setAttribute("aria-pressed", String(soundEnabled));
-  button("mute").textContent = button("ready-mute").textContent = soundEnabled ? "Sound on · Mute" : "Sound off · Enable";
+  button("mute").textContent = button("ready-mute").textContent = button("xr-mute").textContent = soundEnabled ? "Sound on · Mute" : "Sound off · Enable";
 }
 function toggleSound() {
   if (soundEnabled) {
@@ -121,7 +121,7 @@ function chime(index: number) {
   bell.start(now);
   bell.stop(now + 1);
 }
-button("sound").onclick = button("mute").onclick = button("ready-mute").onclick = toggleSound;
+button("sound").onclick = button("mute").onclick = button("ready-mute").onclick = button("xr-mute").onclick = toggleSound;
 syncSound();
 
 async function detectXR() {
@@ -130,15 +130,23 @@ async function detectXR() {
     ? "Available on this device."
     : "Unavailable · virtual room instead.";
   byId("xr-indicator").classList.toggle("available", xrSupported);
-  byId("setup-hint").hidden = !xrSupported;
+  byId("setup-hint").hidden=false;
+  byId("setup-hint").textContent=xrSupported?"Camera access is requested only if you choose AR.":"Your device can still explore the garden on screen.";
+  syncModeControls();
   syncReady();
 }
+function syncModeControls(){
+  const enter=button("flat-enter-ar");enter.disabled=!xrSupported||arRequestPending;
+  enter.textContent=xrSupported?"Enter AR":"AR unavailable";
+  enter.title=xrSupported?"Explore in augmented reality":"Immersive AR is not available on this device.";
+}
+syncModeControls();
 void detectXR();
 button("accept").onclick = () => {
   document.title = "Garden of Sanctuary · Fan experience";
-  show("setup");
+  setupFromFlat=false;button("back").textContent="Back";show("setup");
 };
-button("back").onclick = () => { document.title = "AR Garden · The Wandering Inn"; show("warning"); };
+button("back").onclick = () => { if(setupFromFlat){setupFromFlat=false;show("ready");autoEnableMotion();garden?.resumeScreenPlacement();return;} document.title = "AR Garden · The Wandering Inn"; show("warning"); };
 
 function syncReady() {
   const ready=loaded&&storyDone&&!failed;
@@ -234,7 +242,7 @@ async function startLoad() {
   } finally { loading = false; }
 }
 function begin() {
-  wakeGeneration++;
+  setupFromFlat=false;wakeGeneration++;
   garden?.suspendScreenPlacement();
   byId("wake-status").textContent="";
   show("dream");
@@ -258,7 +266,8 @@ function showScreen(){
   autoEnableMotion();
   garden?.startScreenPlacement();
   button("place-screen").hidden=false;
-  button("place-ar").hidden=false;
+  button("leave-tour").hidden=false;
+  byId("flat-status").textContent="";syncModeControls();
   drawVisibleRoom();
   window.dispatchEvent(new CustomEvent("garden:preview-ready",{detail:garden}));
 }
@@ -269,11 +278,12 @@ button("wake").onclick=()=>{
   current="waking";document.body.dataset.stage="waking";
   // This is a real user gesture, required by permission-gated motion APIs.
   autoEnableMotion();
-  garden.startScreenPlacement();button("place-screen").hidden=false;drawVisibleRoom();
+  garden.startScreenPlacement();button("place-screen").hidden=false;button("leave-tour").hidden=false;syncModeControls();drawVisibleRoom();
   const complete=()=>{if(generation===wakeGeneration&&current==="waking"){show("ready");drawVisibleRoom();window.dispatchEvent(new CustomEvent("garden:preview-ready",{detail:garden}));}};
   if(reduceMotion.matches)complete();else window.setTimeout(complete,WAKE_DURATION_MS);
 };
 button("restart").onclick = begin;
+button("flat-options").onclick=()=>{if(current!=="ready")return;setupFromFlat=true;garden?.suspendScreenPlacement();button("back").textContent="Return to garden";show("setup");};
 
 window.addEventListener("garden:placement-state", event=>{
   const {mode,state}=(event as CustomEvent<{mode:PlacementMode,state:PlacementState}>).detail;
@@ -282,16 +292,17 @@ window.addEventListener("garden:placement-state", event=>{
     byId("ready-title").textContent=state==="placed"?"A doorway awaits.":"Choose a spot on the wall.";
     byId("entry-status").textContent=state==="placed"?"Tap the door to open it.":"Choose a spot for the doorway.";
     button("place-screen").textContent=state==="placed"?"Open door":"Place door";
+    button("place-screen").disabled=false;button("place-screen").hidden=false;button("leave-tour").hidden=false;
   }else{
     xrState=state;
-    button("reset-ar").hidden=state!=="placed";
+    button("reset-ar").hidden=false;
     button("place-ar").hidden=false;
     overlay.classList.remove("portal-open");
     const descriptions:Record<PlacementState,[string,string]> = {
       "scan-floor":["Find the floor","Aim at the floor near the wall so the door rests on the ground."],
       "scan-wall":["Find a wall","Move your device slowly and aim at a clear vertical wall."],
-      candidate:["Place the doorway","The golden outline marks the opening. Tap to place it at the wall and floor."],
-      placed:["A doorway awaits.","Tap the door to open it."],
+      candidate:["Place the doorway","Tap to place the outline. Drag up or down to adjust its height."],
+      placed:["A doorway awaits.","Tap the door to open it, or drag vertically to adjust its height."],
       unavailable:["Tracking unavailable","Try moving slowly or return to the virtual room."],
     };
     byId("xr-placement-title").textContent=descriptions[state][0];
@@ -304,22 +315,51 @@ button("place-screen").onclick=()=>{
   if(current!=="ready")return;
   if(screenState==="placed")garden?.openScreenDoor();else garden?.placeScreenDoor();
 };
-button("leave-tour").onclick=()=>garden?.exitScreenTour();
+button("leave-tour").onclick=()=>{if(current==="ready")garden?.resetScreenDoor();};
 button("place-ar").onclick=()=>{
   if(current!=="xr")return;
   if(xrState==="placed")garden?.openARDoor();else garden?.placeARDoor();
 };
+// DOM overlay handles pointer gestures; suppress the corresponding XR select
+// to distinguish a drag from a tap. Non-DOM-overlay devices keep native select.
+const gesture=byId("xr-gesture");
 overlay.addEventListener("beforexrselect",event=>{
-  if((event.target as HTMLElement|null)?.closest("button,select"))event.preventDefault();
+  if((event.target as HTMLElement|null)?.closest("button,select,#xr-gesture"))event.preventDefault();
 });
-button("enter-ar").onclick=async()=>{
-  if(!garden||!loaded||!storyDone||!xrSupported||current!=="dream")return;
+let xrDrag:{id:number;x:number;y:number;lastY:number;dragged:boolean;vertical:boolean}|null=null;
+gesture.addEventListener("pointerdown",e=>{
+  if(current!=="xr"||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
+  xrDrag={id:e.pointerId,x:e.clientX,y:e.clientY,lastY:e.clientY,dragged:false,vertical:false};
+  gesture.setPointerCapture(e.pointerId);
+});
+gesture.addEventListener("pointermove",e=>{
+  const d=xrDrag;if(!d||d.id!==e.pointerId||current!=="xr")return;
+  const dx=e.clientX-d.x,dy=e.clientY-d.y;
+  if(!d.dragged&&Math.hypot(dx,dy)>10){d.dragged=true;d.vertical=Math.abs(dy)>Math.abs(dx)*1.15;}
+  if(d.dragged&&d.vertical){
+    const delta=-(e.clientY-d.lastY)*1.9/Math.max(300,gesture.clientHeight);
+    if(garden?.adjustARHeight(delta))byId("height-status").textContent="Manual height - use Auto height to resume tracking.";
+    d.lastY=e.clientY;
+  }
+});
+gesture.addEventListener("pointerup",e=>{
+  const d=xrDrag;if(!d||d.id!==e.pointerId)return;xrDrag=null;
+  if(gesture.hasPointerCapture(e.pointerId))gesture.releasePointerCapture(e.pointerId);
+  if(current==="xr"&&!d.dragged&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<10){
+    const r=gesture.getBoundingClientRect();garden?.tapAR(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
+  }
+});
+gesture.addEventListener("pointercancel",()=>{xrDrag=null;});
+gesture.addEventListener("lostpointercapture",()=>{xrDrag=null;});
+async function startAR(){
+  const origin=current;
+  if(!garden||!loaded||!xrSupported||arRequestPending||(origin!=="dream"&&origin!=="ready")||(origin==="dream"&&!storyDone))return;
   const generation=++wakeGeneration;
-  button("enter-ar").disabled=button("wake").disabled=true;
-  button("place-ar").hidden=false;
-  button("reset-ar").hidden=true;overlay.classList.remove("portal-open");
-  byId("wake-status").textContent="Requesting camera access…";
-  // Keep the eyelids closed until the immersive camera feed is actually available.
+  arRequestPending=true;syncModeControls();button("enter-ar").disabled=button("wake").disabled=true;
+  button("place-ar").hidden=false;button("reset-ar").hidden=false;overlay.classList.remove("portal-open");
+  byId("height-status").textContent="";
+  byId("wake-status").textContent="Requesting camera access...";
+  byId("flat-status").textContent="Requesting camera access...";
   current="xr-requesting";document.body.dataset.stage="xr-requesting";overlay.hidden=false;
   try {
     const result=await garden.enterAR(overlay);
@@ -329,56 +369,75 @@ button("enter-ar").onclick=async()=>{
       current="xr";document.body.dataset.stage="xr";
       garden?.activateARPlacement();
     };
-    if(reduceMotion.matches||!result.hasOverlay)complete();
+    // Only the prologue has the wake animation. From flat, switch directly.
+    if(origin==="ready"||reduceMotion.matches||!result.hasOverlay)complete();
     else {
       current="xr-waking";document.body.dataset.stage="xr-waking";
       window.setTimeout(complete,WAKE_DURATION_MS);
     }
   }catch(error){
     console.warn("AR could not start:", error);
+    if(generation!==wakeGeneration)return;
     overlay.hidden=true;
-    show("dream");
-    byId("wake-status").textContent="AR did not start. Try again, or wake up on screen.";
+    if(origin==="ready"){
+      show("ready");autoEnableMotion();garden.resumeScreenPlacement();
+      byId("flat-status").textContent="AR did not start. You can try again.";
+    }else{
+      show("dream");byId("wake-status").textContent="AR did not start. Try again, or wake up on screen.";
+    }
   }finally{
-    button("enter-ar").disabled=button("wake").disabled=false;
+    arRequestPending=false;syncModeControls();button("enter-ar").disabled=button("wake").disabled=false;
   }
+}
+button("enter-ar").onclick=button("flat-enter-ar").onclick=()=>void startAR();
+button("reset-ar").onclick=()=>{
+  if(current!=="xr")return;
+  xrDrag=null;byId("height-status").textContent="";overlay.classList.remove("portal-open");
+  garden?.resetARDoor();button("place-ar").hidden=false;button("reset-ar").hidden=false;
 };
-button("reset-ar").onclick=()=>{if(current==="xr"){garden?.resetARDoor();button("place-ar").hidden=false;button("reset-ar").hidden=true;overlay.classList.remove("portal-open");}};
-button("exit-ar").onclick=()=>{autoEnableMotion();void garden?.exitAR()?.catch(console.warn);};
+button("auto-height").onclick=()=>{if(current==="xr"){garden?.autoARHeight();byId("height-status").textContent="Height follows the detected floor."; }};
+button("exit-ar").onclick=()=>{if(current==="xr")void garden?.exitAR()?.catch(console.warn);};
 window.addEventListener("garden:ar-ended",()=>{
   wakeGeneration++;
-  overlay.hidden=true;overlay.classList.remove("portal-open");
+  overlay.hidden=true;overlay.classList.remove("portal-open");xrDrag=null;byId("height-status").textContent="";
   showScreen();
 });
 
 window.addEventListener("garden:door-opening",()=>{
-  byId("ready-title").textContent="The garden is opening…";
-  byId("entry-status").textContent="A window into another world.";
-  button("place-screen").hidden=true;
-  button("place-ar").hidden=true;
-  if(current==="xr"){byId("xr-placement-title").textContent="The garden is opening?";byId("xr-placement-detail").textContent="Look through the doorway.";button("reset-ar").hidden=true;}
+  if(current==="ready"||current==="waking"){
+    byId("ready-title").textContent="The garden is opening...";
+    byId("entry-status").textContent="A window into another world.";
+    button("place-screen").hidden=true;button("leave-tour").hidden=false;
+  }else if(current==="xr"){
+    byId("xr-placement-title").textContent="The garden is opening...";
+    byId("xr-placement-detail").textContent="Look through the doorway.";
+    button("place-ar").hidden=true;button("reset-ar").hidden=false;
+  }
 });
 window.addEventListener("garden:door-opened",()=>{
-  byId("ready-title").textContent="Garden of Sanctuary";
-  byId("entry-status").textContent="Look through the doorway.";
-  if(current==="xr"){byId("xr-placement-title").textContent="Garden of Sanctuary";byId("xr-placement-detail").textContent="Move around the doorway to explore.";overlay.classList.add("portal-open");button("reset-ar").hidden=false;}
+  if(current==="ready"||current==="waking"){
+    byId("ready-title").textContent="Garden of Sanctuary";
+    byId("entry-status").textContent="Look through the doorway.";
+  }else if(current==="xr"){
+    byId("xr-placement-title").textContent="Garden of Sanctuary";
+    byId("xr-placement-detail").textContent="Move around the doorway to explore.";
+    overlay.classList.add("portal-open");button("reset-ar").hidden=false;
+  }
 });
 window.addEventListener("garden:screen-approaching",()=>{
   if(current!=="ready")return;
   byId("ready-title").textContent="Approaching the garden...";
   byId("entry-status").textContent="Look around as you approach the threshold.";
-  button("leave-tour").hidden=true;
+  button("leave-tour").hidden=false;
 });
 window.addEventListener("garden:screen-exploring",()=>{
   if(current!=="ready")return;
   byId("ready-title").textContent="Garden of Sanctuary";
   byId("entry-status").textContent=motionStatus==="active"?"Move your phone or drag to look around.":"Drag to look around. Arrow keys also work.";
-  button("place-screen").hidden=true;
-  button("leave-tour").hidden=false;
+  button("place-screen").hidden=true;button("leave-tour").hidden=false;
 });
 window.addEventListener("garden:screen-tour-ended",()=>{
-  button("leave-tour").hidden=true;
-  button("place-screen").hidden=false;
+  button("leave-tour").hidden=false;button("place-screen").hidden=false;button("place-screen").disabled=false;
 });
 
 window.addEventListener("garden:door-appearing",event=>{
