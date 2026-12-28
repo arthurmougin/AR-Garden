@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-BWnMgtwK.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Bq64_pQj.css">
+  <script type="module" crossorigin src="./assets/index-CaTvBtHE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DJk-wayp.css">
 </head>
 <body data-stage="warning">
   <canvas id="ar-garden-canvas" aria-label="Door placement view"></canvas>
@@ -64,9 +64,9 @@
         <a class="source" id="source" href="https://wanderinginn.com/2020/01/01/6-68/" target="_blank" rel="noopener noreferrer" hidden>pirateaba · Chapter 6.68, Hells Wardens</a>
       </div>
       <div class="load-panel">
-        <div id="load-status" role="status" aria-live="polite">Preparing the garden…</div>
-        <progress id="load-progress" aria-label="Garden asset download"></progress>
-        <p id="load-detail" class="load-detail"></p>
+        <div id="load-status" role="status" aria-live="polite" hidden>Preparing the garden…</div>
+        <progress id="load-progress" aria-label="Garden asset download" hidden></progress>
+        <p id="load-detail" class="load-detail" hidden></p>
         <div class="dream-actions">
           <button type="button" class="text-button" id="skip">Skip the prologue</button>
           <button type="button" class="primary" id="enter-ar" hidden>Wake up in AR</button>
@@ -84,7 +84,8 @@
       </div>
       <div class="ready-panel">
         <button type="button" class="primary" id="place-screen">Place door</button>
-        <button type="button" class="secondary-button" id="leave-tour" hidden>Back to the door</button>
+        <button type="button" class="secondary-button" id="leave-tour" hidden>Back to the room</button>
+        <div class="motion-actions"><button type="button" class="text-button" id="motion" aria-pressed="false" hidden>Enable motion</button><button type="button" class="text-button" id="recenter" hidden>Recenter view</button></div>
         <div class="ready-actions"><button type="button" class="text-button" id="ready-mute">Sound off</button><button type="button" class="text-button" id="restart">Replay prologue</button></div>
       </div>
     </section>
