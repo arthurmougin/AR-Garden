@@ -36,7 +36,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   files.clear();
   const room=makePlacementRoom(doorGLTF.scene,renderer,camera,doorGLTF.animations);
   const xrScene=new THREE.Scene(),placementAR=makeARPlacement(doorGLTF.scene,xrScene,doorGLTF.animations);
-  const screenPortal=makeFinalPortal(room.door,garden,avatar),arPortal=makeFinalPortal(placementAR.door,garden,avatar,xrAvatar,xrEstimate,.65);
+  const screenPortal=makeFinalPortal(room.door,garden,avatar),arPortal=makeFinalPortal(placementAR.door,garden,avatar,xrAvatar,xrEstimate,.65,"ar");
   const screenLighting=new RoomLighting(),arLighting=new RoomLighting();
   const gpu=new GpuPacing(renderer.getContext() as WebGL2RenderingContext,debugEnabled&&query.has("gpu"));
   let xrView:"garden"|"door"|"camera"="garden";
@@ -372,8 +372,9 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    startScreenPlacement:startScreen,resumeScreenPlacement:resumeScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:()=>{const placed=room.place();if(placed)drawPreview();return placed;},resetScreenDoor:()=>startScreen(true),openScreenDoor,exitScreenTour:()=>startScreen(true),
    enterAR,tapAR,adjustARHeight:(delta:number)=>!arPortal.isOpening&&!arPortal.isOpen&&placementAR.adjustHeight(delta),autoARHeight:()=>{if(!arPortal.isOpening&&!arPortal.isOpen)placementAR.autoHeight();},activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
+   setMrshaEnabled:(enabled:boolean)=>{screenPortal.setAvatarEnabled(enabled);arPortal.setAvatarEnabled(enabled);},
    setDiagnosticSpill:(enabled:boolean)=>{if(debugEnabled){garden.setDoorSpillEnabled(enabled);drawPreview();}},
-   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,roll:cameraRoll,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
+   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,roll:cameraRoll,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,mrshaLightPower:garden.uniforms.powerA.value+garden.uniforms.powerB.value,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
   };
   if(debugEnabled)Object.assign(window,{gardenFinal:api});
   return api;

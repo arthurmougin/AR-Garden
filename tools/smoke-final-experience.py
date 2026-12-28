@@ -31,7 +31,12 @@ try:
         assert page.evaluate('window.isSecureContext')
         page.locator('#accept').click();page.locator('#begin').click();page.locator('#skip').click()
         page.locator('#wake').wait_for(timeout=120000);print('Assets ready',flush=True)
-        page.locator('#wake').click();page.locator('#ready').wait_for(timeout=15000)
+        page.locator('#wake').click()
+        # The prologue remains visible and blurred during the first blink.
+        page.wait_for_function("()=>{const s=getComputedStyle(document.querySelector('#entry'));return document.body.dataset.stage==='waking'&&s.visibility==='visible'&&parseFloat(s.opacity)>.12&&parseFloat(s.filter.split('(')[1])>1}",timeout=2000)
+        page.screenshot(path=str(out/'dream-dissolve.png'))
+        page.locator('#ready').wait_for(timeout=15000)
+        assert not page.locator('#flat-mrsha').is_visible()
         page.wait_for_function("!document.querySelector('#place-screen').disabled && !document.querySelector('#place-screen').hidden",timeout=20000)
         page.screenshot(path=str(out/'door.png'));sample('door-closed')
         page.get_by_label('Lighting simulation').select_option('cool');page.wait_for_timeout(1500)
@@ -44,6 +49,9 @@ try:
         page.wait_for_timeout(1100);in_d=sample('inside');page.screenshot(path=str(out/'garden.png'))
         assert in_d['screen']['spillPower']>0 and in_d['screen']['lightingMode']=='demo',in_d
         assert not in_d['screen']['avatarVisible'],in_d
+        assert page.locator('#flat-mrsha').is_visible()
+        assert page.locator('#flat-mrsha-countdown').is_visible()
+        assert 1<=int(page.locator('#flat-mrsha-countdown').inner_text())<=5
         page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible",timeout=6000)
         delay=page.evaluate("performance.now()-window.doorOpenedAt")
         assert 4950<=delay<=5650,delay
@@ -65,8 +73,27 @@ try:
             if finale and d['frame']==0:
                 looped=True;sample('looped');break
         assert finale and looped,(frames,finale,looped)
+        # Cancel a running loop, including the actual moving shader light.
+        page.locator('#flat-mrsha').click()
+        page.wait_for_function("!gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower===0")
+        assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='false'
+        assert not page.locator('#flat-mrsha-countdown').is_visible()
+        # Start and cancel a fresh countdown, then wait beyond its deadline.
+        page.locator('#flat-mrsha').click()
+        assert page.locator('#flat-mrsha-countdown').inner_text()=='5'
+        page.locator('#flat-mrsha').click()
+        page.wait_for_timeout(5300)
+        assert page.evaluate("!gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower===0")
+        # A fresh countdown starts at frame zero and restores the moving light.
+        page.locator('#flat-mrsha').click()
+        assert page.locator('#flat-mrsha-countdown').inner_text()=='5'
+        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower>0",timeout=7000)
+        assert page.evaluate("gardenFinal.diagnostics.frame===0")
+        assert not page.locator('#flat-mrsha-countdown').is_visible()
+        print('MRSHA TOGGLE + SHADER LIGHT PASS',flush=True)
         page.locator('#leave-tour').click()
         page.wait_for_function("document.querySelector('#place-screen').disabled === false")
+        assert not page.locator('#flat-mrsha').is_visible()
         sample('returned')
         assert not any('.spz' in r['url'] or '/assets/models/' in r['url'] for r in requests)
         assert not errors and not failed,(errors,failed)

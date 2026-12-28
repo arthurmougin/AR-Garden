@@ -47,8 +47,9 @@ body{overflow-y:auto}
 body[data-stage=waking] #eyelids,body[data-stage=xr-requesting] #xr-eyelids,body[data-stage=xr-waking] #xr-eyelids{visibility:visible}
 body[data-stage=waking] #eyelids .wake-mask,body[data-stage=xr-waking] #xr-eyelids .wake-mask{animation:wake-aperture var(--wake-duration) ease-in-out both}
 @keyframes wake-aperture{
-  0%,10%{mask-size:100% 100%,100% 0%}
-  34%{mask-size:100% 100%,155% 24%}
+  0%{mask-size:100% 100%,220% 220%}
+  22%,26%{mask-size:100% 100%,100% 0%}
+  38%{mask-size:100% 100%,155% 24%}
   46%{mask-size:100% 100%,165% 44%}
   59%,65%{mask-size:100% 100%,100% 0%}
   82%{mask-size:100% 100%,180% 106%}
@@ -66,7 +67,7 @@ body[data-stage=xr-waking] .xr-veil{visibility:visible;animation:wake-exposure v
 @keyframes wake-exposure{0%,25%{opacity:.52}46%{opacity:.25}65%{opacity:.42}100%{opacity:0}}
 @supports not (mask-composite:exclude){
   body[data-stage=waking] #eyelids .wake-mask,body[data-stage=xr-waking] #xr-eyelids .wake-mask{animation:wake-mask-fallback var(--wake-duration) ease-in-out both}
-  @keyframes wake-mask-fallback{0%,10%{opacity:1}46%{opacity:.4}59%,65%{opacity:1}100%{opacity:0}}
+  @keyframes wake-mask-fallback{0%{opacity:0}22%,26%{opacity:1}46%{opacity:.4}59%,65%{opacity:1}100%{opacity:0}}
 }
 @media(prefers-reduced-motion:reduce){
   .introduction [data-reveal]{animation:none!important;opacity:1;transform:none}
@@ -144,3 +145,27 @@ body:has(.final-debug) .ready .placement-top,body:has(.final-debug) .xr-top{marg
 .ready .placement-top{transition:opacity .5s ease}
 .share-status{max-width:min(100%,340px);font:12px/1.4 var(--ui);color:#f0e2c4;background:#141511ed;padding:4px 8px;border-radius:6px;overflow-wrap:anywhere;user-select:text;pointer-events:auto}
 .share-status:empty{display:none}
+
+/* The memory lingers behind the first closing blink instead of being cut away.
+   The native DOM overlay echoes the same text in immersive sessions. */
+body[data-stage=waking] #entry{visibility:visible;opacity:1;pointer-events:none;animation:dream-dissolve var(--wake-duration) ease-in-out both}
+body[data-stage=waking] .dream-top,body[data-stage=waking] .dream .load-panel{animation:dream-controls-out 500ms ease-out both;pointer-events:none}
+#xr-dream-echo{position:absolute;inset:0;min-height:0;z-index:8;pointer-events:none}
+body[data-stage=xr-requesting] #xr-overlay.wake-from-dream #xr-eyelids{visibility:hidden}
+body[data-stage=xr-waking] #xr-dream-echo{animation:dream-dissolve var(--wake-duration) ease-in-out both}
+@keyframes dream-dissolve{
+  0%{opacity:1;filter:blur(0)}
+  10%{opacity:.96;filter:blur(4px)}
+  19%{opacity:.42;filter:blur(13px)}
+  25%,100%{opacity:0;filter:blur(18px);visibility:hidden}
+}
+@keyframes dream-controls-out{to{opacity:0;visibility:hidden}}
+@keyframes wake-exposure{0%{opacity:0}22%,25%{opacity:.52}46%{opacity:.25}65%{opacity:.42}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  body[data-stage=waking] #entry,#xr-dream-echo{display:none!important;animation:none!important}
+}
+.mrsha-control{position:relative;display:grid;place-items:center;pointer-events:none}
+.mrsha-countdown{position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);min-width:30px;padding:5px 8px;border-radius:20px;border:1px solid #d8b77967;background:#101914ed;color:#fff;text-align:center;font:600 14px/1.2 var(--ui);font-variant-numeric:tabular-nums;pointer-events:none}
+.mrsha-button .mrsha-slash,.mrsha-button .mrsha-slash-shadow{display:none}
+.mrsha-button[aria-pressed=false] .mrsha-slash,.mrsha-button[aria-pressed=false] .mrsha-slash-shadow{display:block}
+.mrsha-button[aria-pressed=false] svg{opacity:.7}

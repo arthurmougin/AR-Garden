@@ -23,14 +23,17 @@ try:
     assert b and b["width"]>=44 and b["height"]>=44 and el.get_attribute("aria-label") and el.locator("svg").count()==1,(id,b)
     assert b["x"]>=0 and b["y"]>=0 and b["x"]+b["width"]<=page.viewport_size["width"]+1 and b["y"]+b["height"]<=page.viewport_size["height"]+1,(id,b)
   def mock_ar():
-   page.evaluate("""()=>{window.mock={height:0,taps:0,moves:0,auto:0};const g=gardenFinal;
+   page.evaluate("""()=>{window.mock={height:0,taps:0,moves:0,auto:0,mrsha:true};const g=gardenFinal;
     const state=(state)=>window.dispatchEvent(new CustomEvent('garden:placement-state',{detail:{mode:'ar',state}}));
     g.enterAR=async()=>{g.suspendScreenPlacement();return {hasOverlay:true}};
     g.activateARPlacement=()=>state('candidate');
     g.tapAR=()=>{mock.taps++;state('placed');return true};
     g.adjustARHeight=d=>{mock.height+=d;return true};
     g.autoARHeight=()=>{mock.auto++};
-    g.resetARDoor=()=>{mock.moves++;state('candidate')};
+    const mrshaState=(remaining,enabled)=>window.dispatchEvent(new CustomEvent('garden:mrsha-state',{detail:{mode:'ar',remaining,enabled}}));
+    window.mockMrshaState=mrshaState;
+    g.setMrshaEnabled=enabled=>{mock.mrsha=enabled;mrshaState(enabled?5:-1,enabled)};
+    g.resetARDoor=()=>{mock.moves++;mrshaState(null,mock.mrsha);state('candidate')};
     g.openARDoor=()=>{window.dispatchEvent(new Event('garden:door-opening'));return true};
     g.exitAR=async()=>window.dispatchEvent(new Event('garden:ar-ended'));}""")
   page.goto(base,wait_until="domcontentloaded")
@@ -131,7 +134,15 @@ try:
   assert not page.locator("#auto-height").is_visible()
   page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,300,steps=6);page.mouse.up()
   assert page.evaluate("mock.height")==h
-  page.evaluate("window.dispatchEvent(new Event('garden:door-opened'))")
+  page.evaluate("window.dispatchEvent(new Event('garden:door-opened'));mockMrshaState(5,true)")
+  icons(["xr-mrsha"])
+  assert page.locator("#xr-mrsha-countdown").inner_text()=="5"
+  page.locator("#xr-mrsha").click()
+  assert page.evaluate("mock.mrsha===false") and page.locator("#xr-mrsha-countdown").is_hidden()
+  assert page.locator("#xr-mrsha").get_attribute("aria-pressed")=="false"
+  page.locator("#xr-mrsha").click()
+  assert page.evaluate("mock.mrsha===true") and page.locator("#xr-mrsha-countdown").inner_text()=="5"
+  page.evaluate("mockMrshaState(0,true)")
   assert not page.locator("#xr-overlay").evaluate("(el)=>el.classList.contains('portal-open')")
   page.wait_for_timeout(3000)
   assert not page.locator("#xr-overlay").evaluate("(el)=>el.classList.contains('portal-open')")
@@ -143,6 +154,7 @@ try:
   icons(["xr-mute","xr-home","xr-share","reset-ar","exit-ar"])
   page.screenshot(path=str(out/"ar-open.png"))
   page.locator("#reset-ar").click();assert page.evaluate("mock.moves===1")
+  assert page.locator("#xr-mrsha").is_hidden()
   assert not page.locator("#auto-height").is_visible()
   page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,350,steps=6);page.mouse.up()
   assert page.evaluate("mock.height")>h and page.locator("#auto-height").is_visible()
@@ -159,8 +171,14 @@ try:
   page.wait_for_function("document.body.dataset.stage==='dream' && !document.querySelector('#enter-ar').disabled")
   assert page.locator("#wake").is_visible()
   page.evaluate("()=>{gardenFinal.enterAR=window.acceptAR}")
+  assert page.locator("#xr-dream-echo").is_hidden()
   page.locator("#enter-ar").click()
+  page.wait_for_function("()=>{const el=document.querySelector('#xr-dream-echo'),s=getComputedStyle(el);return document.body.dataset.stage==='xr-waking'&&s.visibility==='visible'&&parseFloat(s.opacity)>.12&&parseFloat(s.filter.split('(')[1])>1}",timeout=2500)
+  assert page.locator("#xr-dream-echo .line").all_text_contents()==page.locator("#dream .line").all_text_contents()
+  assert page.locator("#xr-dream-echo [id]").count()==0
+  page.screenshot(path=str(out/"xr-dream-dissolve.png"))
   page.wait_for_function("document.body.dataset.stage==='xr'",timeout=15000)
+  assert page.locator("#xr-dream-echo").is_hidden() and page.locator("#xr-dream-echo .line").count()==0
   # A failed session end must leave the AR controls usable.
   page.evaluate("()=>{gardenFinal.exitAR=async()=>{throw Error('test end refusal')}}")
   page.locator("#xr-home").click()
@@ -179,6 +197,6 @@ try:
   assert page.locator("#xr-overlay").is_hidden()
   page.locator("#credits-link").click();page.locator("#credits").wait_for()
   assert not errors,errors
-  print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset, flat return, Home from flat and XR, retained assets/consent, safe session-end failure, sharing, motion button location, delayed hints, and locked open AR placement",flush=True)
+  print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset, flat return, Home from flat and XR, retained assets/consent, safe session-end failure, sharing, motion button location, delayed hints, locked open AR placement, XR dream dissolve and Mrsha toggle",flush=True)
   browser.close()
 finally:server.shutdown()

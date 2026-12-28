@@ -39,6 +39,37 @@ document.documentElement.style.setProperty("--wake-duration", `${WAKE_DURATION_M
 const lines = [...document.querySelectorAll<HTMLElement>(".dream-lines .line")];
 const progress = byId<HTMLProgressElement>("load-progress");
 const overlay=byId("xr-overlay");
+const dreamEcho=byId("xr-dream-echo");
+function clearDreamEcho(){dreamEcho.hidden=true;dreamEcho.replaceChildren();overlay.classList.remove("wake-from-dream");}
+function prepareDreamEcho(){
+  clearDreamEcho();
+  if(reduceMotion.matches)return;
+  const copy=byId("dream").querySelector(".dream-center")!.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+  copy.querySelectorAll("[aria-live]").forEach(el=>el.removeAttribute("aria-live"));
+  copy.querySelectorAll("a").forEach(el=>el.removeAttribute("href"));
+  dreamEcho.append(copy);dreamEcho.hidden=false;overlay.classList.add("wake-from-dream");
+}
+let mrshaEnabled=true;
+const mrshaModes=["flat","xr"] as const;
+for(const mode of mrshaModes){
+  button(mode+"-mrsha").onclick=()=>{
+    if(!garden||current!==(mode==="flat"?"ready":"xr"))return;
+    mrshaEnabled=!mrshaEnabled;
+    garden.setMrshaEnabled(mrshaEnabled);
+  };
+}
+window.addEventListener("garden:mrsha-state",event=>{
+  const {mode,remaining,enabled}=(event as CustomEvent<{mode:"screen"|"ar",remaining:number|null,enabled:boolean}>).detail;
+  const prefix=mode==="screen"?"flat":"xr",control=byId(prefix+"-mrsha-control"),toggle=button(prefix+"-mrsha"),counter=byId(prefix+"-mrsha-countdown"),status=byId(prefix+"-mrsha-status");
+  control.hidden=remaining===null;
+  toggle.setAttribute("aria-pressed",String(enabled));
+  toggle.title=enabled?"Hide Mrsha":"Show Mrsha";
+  counter.hidden=remaining===null||remaining<=0;
+  counter.textContent=remaining!==null&&remaining>0?String(remaining):"";
+  const message=remaining===null?"":remaining<0?"Mrsha hidden.":remaining>0?"Mrsha will appear shortly.":"Mrsha animation playing.";
+  if(status.textContent!==message)status.textContent=message;
+});
 const motionButton=button("motion"),recenterButton=button("recenter"),setupMotion=button("setup-motion");
 setupMotion.hidden=false;
 motionButton.hidden=!motionCapable;recenterButton.hidden=false;
@@ -88,6 +119,7 @@ recenterButton.onclick=()=>garden?.recenterScreen();
 syncMotion();
 
 function show(page: Page) {
+  byId("dream").inert=false;
   current = page;
   document.body.dataset.stage = page;
   for (const id of pages) byId(id).hidden = id !== page;
@@ -338,6 +370,7 @@ button("wake").onclick=()=>{
   if (!garden||!loaded||!storyDone||current!=="dream")return;
   overlay.hidden=true;
   const generation=++wakeGeneration;
+  byId("dream").inert=true;
   current="waking";document.body.dataset.stage="waking";
   // This is a real user gesture, required by permission-gated motion APIs.
   autoEnableMotion();
@@ -427,13 +460,14 @@ async function startAR(){
   byId("height-status").textContent="";button("auto-height").hidden=true;
   byId("wake-status").textContent="Requesting camera access...";
   byId("flat-status").textContent="Requesting camera access...";
+  if(origin==="dream")prepareDreamEcho();else clearDreamEcho();
   current="xr-requesting";document.body.dataset.stage="xr-requesting";overlay.hidden=false;
   try {
     const result=await garden.enterAR(overlay);
     if(generation!==wakeGeneration)return;
     const complete=()=>{
       if(generation!==wakeGeneration)return;
-      current="xr";document.body.dataset.stage="xr";
+      clearDreamEcho();current="xr";document.body.dataset.stage="xr";
       garden?.activateARPlacement();
     };
     // Only the prologue has the wake animation. From flat, switch directly.
@@ -445,7 +479,7 @@ async function startAR(){
   }catch(error){
     console.warn("AR could not start:", error);
     if(generation!==wakeGeneration)return;
-    overlay.hidden=true;
+    clearDreamEcho();overlay.hidden=true;
     if(origin==="ready"){
       show("ready");autoEnableMotion();garden.resumeScreenPlacement();
       byId("flat-status").textContent="AR did not start. You can try again.";
@@ -487,7 +521,7 @@ window.addEventListener("garden:ar-ended",()=>{
   wakeGeneration++;arDoorLocked=false;clearHintTimeout();clearShareStatus();
   const destination=arExitDestination;arExitDestination=null;
   button("xr-home").disabled=button("exit-ar").disabled=false;
-  overlay.hidden=true;overlay.classList.remove("portal-open");xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
+  clearDreamEcho();overlay.hidden=true;overlay.classList.remove("portal-open");xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
   // Only an explicit Home request changes the normal fallback to flat mode.
   if(destination==="home")showHome();else showScreen();
 });
