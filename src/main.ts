@@ -23,6 +23,7 @@ const motionCapable=typeof window.DeviceOrientationEvent!=="undefined"&&
   (navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches);
 let storyTimers: number[] = [];
 let wakeGeneration=0,arRequestPending=false;
+let arExitDestination:"home"|"screen"|null=null;
 let xrState:PlacementState="scan-wall";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const WAKE_DURATION_MS = 4800;
@@ -275,6 +276,20 @@ function drawVisibleRoom(){
   // Static WebGL canvases may lose their cleared buffer when switched from hidden to visible.
   requestAnimationFrame(()=>{if(current==='ready'||current==='waking')garden?.drawPreview();});
 }
+function showHome(){
+  wakeGeneration++;
+  storyTimers.forEach(clearTimeout);storyTimers=[];storyDone=false;
+  garden?.suspendScreenPlacement();
+  // Stop real sensor events while on the title screen, preserving the user's
+  // chosen preference for the next visit.
+  garden?.disableMotion();
+  byId("ready").classList.remove("portal-open");
+  byId("wake-status").textContent="";byId("flat-status").textContent="";
+  if(location.hash)history.replaceState(history.state,"",location.pathname+location.search);
+  document.title="AR Garden";
+  show("warning");syncReady();
+}
+button("flat-home").onclick=()=>{if(current==="ready")showHome();};
 function showScreen(){
   show("ready");
   autoEnableMotion();
@@ -412,11 +427,32 @@ button("reset-ar").onclick=()=>{
   garden?.resetARDoor();button("place-ar").hidden=false;button("reset-ar").hidden=false;
 };
 button("auto-height").onclick=()=>{if(current==="xr"){garden?.autoARHeight();button("auto-height").hidden=true;byId("height-status").textContent="";button("reset-ar").focus({preventScroll:true}); }};
-button("exit-ar").onclick=()=>{if(current==="xr")void garden?.exitAR()?.catch(console.warn);};
+function leaveAR(destination:"home"|"screen"){
+  if(current!=="xr"||arExitDestination)return;
+  arExitDestination=destination;
+  button("xr-home").disabled=button("exit-ar").disabled=true;
+  const onError=(error:unknown)=>{
+    console.warn("AR could not end:",error);
+    if(arExitDestination!==destination||current!=="xr")return;
+    arExitDestination=null;
+    button("xr-home").disabled=button("exit-ar").disabled=false;
+    byId("height-status").textContent="Could not leave AR. Please try again.";
+  };
+  try{
+    const ending=garden?.exitAR();
+    if(!ending)throw Error("No active AR session");
+    void ending.catch(onError);
+  }catch(error){onError(error);}
+}
+button("exit-ar").onclick=()=>leaveAR("screen");
+button("xr-home").onclick=()=>leaveAR("home");
 window.addEventListener("garden:ar-ended",()=>{
   wakeGeneration++;
+  const destination=arExitDestination;arExitDestination=null;
+  button("xr-home").disabled=button("exit-ar").disabled=false;
   overlay.hidden=true;overlay.classList.remove("portal-open");xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
-  showScreen();
+  // Only an explicit Home request changes the normal fallback to flat mode.
+  if(destination==="home")showHome();else showScreen();
 });
 
 window.addEventListener("garden:door-opening",()=>{

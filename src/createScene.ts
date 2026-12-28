@@ -64,7 +64,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const pose=new FlatPose();
   type MotionStatus="off"|"waiting"|"active"|"denied"|"unavailable";
   let motionStatus:MotionStatus="off",motionListening=false,motionRequest=0,motionTimer=0;
-  let touchYaw=0,touchPitch=0,cameraYaw=0,cameraPitch=0;
+  let touchYaw=0,touchPitch=0,touchRoll=0,cameraYaw=0,cameraPitch=0,cameraRoll=0;
   const drag={active:false,id:-1,x:0,y:0,startX:0,startY:0,moved:false};
   const debug=document.createElement("aside");debug.className="final-debug";debug.hidden=!debugEnabled;
   const debugText=document.createElement("pre");debug.append(debugText);
@@ -128,14 +128,17 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   function queue(){if(!raf&&flatActive&&!renderer.xr.isPresenting)raf=requestAnimationFrame(t=>{raf=0;drawPreview(t);});}
   function pauseFlat(){if(flatActive)pausedAt=performance.now();flatActive=false;if(raf){cancelAnimationFrame(raf);raf=0;}room.suspend();}
   function limits(){
-   const halfH=Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect);
+   const tanV=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),tanH=tanV*camera.aspect;
+   // A rolled portrait viewport can expose a wider horizontal slice.
+   const halfH=Math.atan(Math.abs(Math.cos(cameraRoll))*tanH+Math.abs(Math.sin(cameraRoll))*tanV);
    return {yaw:screenPhase==="door"?1.03:Math.max(.15,Math.PI/2-halfH-.045),pitch:screenPhase==="door"?.90:Math.PI/2-.15};
   }
   function applyScreenLook(){
+   cameraRoll=pose.posture==="pending"?touchRoll:pose.roll;
    const bounds=limits();
    cameraYaw=THREE.MathUtils.clamp(touchYaw+pose.yaw,-bounds.yaw,bounds.yaw);
    cameraPitch=THREE.MathUtils.clamp(touchPitch+pose.pitch,-bounds.pitch,bounds.pitch);
-   lookEuler.set(cameraPitch,cameraYaw,0,"YXZ");
+   lookEuler.set(cameraPitch,cameraYaw,cameraRoll,"YXZ");
    camera.quaternion.copy(baseQuaternion).multiply(lookQuaternion.setFromEuler(lookEuler));
   }
   // The camera follows a shallow viewing arc outside the frame, never crosses
@@ -204,14 +207,14 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   }
   function disableMotion(){
    motionRequest++;motionListening=false;clearTimeout(motionTimer);window.removeEventListener("deviceorientation",orientation);
-   touchYaw=cameraYaw;touchPitch=cameraPitch;pose.reset();emitMotion("off");queue();
+   touchYaw=cameraYaw;touchPitch=cameraPitch;touchRoll=cameraRoll;pose.reset();emitMotion("off");queue();
   }
   function waitForMotion(){
    emitMotion("waiting");clearTimeout(motionTimer);
    motionTimer=window.setTimeout(()=>{if(motionStatus==="waiting")emitMotion("unavailable");},3000);
   }
   function recenterScreen(){
-   touchYaw=touchPitch=0;pose.reset();if(motionListening)waitForMotion();queue();
+   touchYaw=touchPitch=touchRoll=0;pose.reset();if(motionListening)waitForMotion();queue();
   }
   function drawPreview(time=performance.now()){
    if(renderer.xr.isPresenting)return;
@@ -252,7 +255,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   function resetScreenCamera(){
    if(debugEnabled)resetMetrics();
    drag.active=false;screenPhase="door";camera.position.set(0,1.47,4.5);camera.lookAt(0,1.47,0);camera.fov=43;camera.updateProjectionMatrix();
-   baseQuaternion.copy(camera.quaternion);recenterScreen();cameraYaw=cameraPitch=0;window.dispatchEvent(new Event("garden:screen-tour-ended"));
+   baseQuaternion.copy(camera.quaternion);recenterScreen();cameraYaw=cameraPitch=cameraRoll=0;window.dispatchEvent(new Event("garden:screen-tour-ended"));
   }
   function startScreen(autoPlace=true){pauseFlat();pausedAt=0;flatActive=true;lastScreen=0;resetScreenCamera();screenPortal.close();room.reset();if(autoPlace)room.place();drawPreview();}
   function resumeScreen(){if(pausedAt&&screenPhase==="approach")approachStart+=performance.now()-pausedAt;pausedAt=0;flatActive=true;lastScreen=0;room.resume();drawPreview();queue();}
@@ -370,7 +373,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    enterAR,tapAR,adjustARHeight:placementAR.adjustHeight,autoARHeight:placementAR.autoHeight,activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
    setDiagnosticSpill:(enabled:boolean)=>{if(debugEnabled){garden.setDoorSpillEnabled(enabled);drawPreview();}},
-   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
+   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,roll:cameraRoll,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,poseHold:avatar.poseHold,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
   };
   if(debugEnabled)Object.assign(window,{gardenFinal:api});
   return api;

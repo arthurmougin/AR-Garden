@@ -52,11 +52,21 @@ try:
   def diag():return page.evaluate('gardenFinal.diagnostics')
   pose(0,90)
   assert diag()['flatCamera']['posture']=='upright'
+  # Physical roll about the camera's optical axis, with yaw and pitch fixed.
+  upright=diag()['flatCamera']
+  pose(90,67.081688,-90)
+  rolled=diag()['flatCamera']
+  assert abs(rolled['roll']-.4)<.035 and abs(rolled['yaw'])<.035 and abs(rolled['pitch'])<.035,rolled
+  assert any(abs(a-b)>.1 for a,b in zip(upright['quaternion'],rolled['quaternion']))
+  pose(0,90);assert abs(diag()['flatCamera']['roll'])<.035
   pose(18,103)
   before=diag();assert abs(before['flatCamera']['yaw'])>.15 and abs(before['flatCamera']['pitch'])>.15,before
   assert before['screen']['openness']==0
   page.get_by_role('button',name='Recenter view').click();pose(0,180)
   d=diag();assert d['flatCamera']['posture']=='reclined' and abs(d['flatCamera']['pitch'])<.03,d
+  pose(22.918,180)
+  d=diag();assert abs(d['flatCamera']['roll']+.4)<.035 and abs(d['flatCamera']['yaw'])<.035 and abs(d['flatCamera']['pitch'])<.035,d
+  pose(0,180);assert abs(diag()['flatCamera']['roll'])<.035
   pose(0,165);d=diag();assert abs(d['flatCamera']['pitch'])>.15,d
   page.get_by_role('button',name='Recenter view').click();pose(0,180)
   pose(0,165)
@@ -85,6 +95,15 @@ try:
   page.get_by_role('button',name='Recenter view').click();pose(0,180)
   d=diag();assert abs(d['flatCamera']['yaw'])<.03 and abs(d['flatCamera']['pitch'])<.03,d
   assert abs(d['flatCamera']['doorLocal'][2]-(d['flatCamera']['apertureZ']+.065))<.004,d
+  # Turning the phone around the optical axis at the threshold rotates only
+  # the view, not the physical camera origin or its direction.
+  before_roll=d['flatCamera']
+  pose(22.918,180);rolled=diag()['flatCamera']
+  assert abs(rolled['roll']+.4)<.035 and abs(rolled['yaw'])<.035 and abs(rolled['pitch'])<.035,rolled
+  assert all(abs(a-b)<.005 for a,b in zip(before_roll['position'],rolled['position'])),rolled
+  page.screenshot(path=str(out/'threshold-rolled.png'))
+  page.get_by_role('button',name='Recenter view').click();pose(22.918,180)
+  assert abs(diag()['flatCamera']['roll'])<.035
   motion=page.get_by_role('button',name='Motion controls');assert motion.get_attribute('aria-pressed')=='true'
   motion.click();assert motion.get_attribute('aria-pressed')=='false'
   page.screenshot(path=str(out/'threshold-centered.png'))

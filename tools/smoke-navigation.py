@@ -37,6 +37,12 @@ try:
   page.locator("#credits-link").click();page.locator("#credits").wait_for()
   assert "Arthur Mougin" in page.locator("#credits").inner_text() and "ChatGPT (OpenAI)" in page.locator("#credits").inner_text()
   assert page.locator('#credits a[href="https://wanderinginn.com/"]').is_visible()
+  sections=page.locator("#credits .credit-list section").all_text_contents()
+  assert "pirateaba" in sections[0] and "unofficial" in sections[0]
+  assert "Arthur Mougin" in sections[1] and "made by hand" in sections[1]
+  assert "Open Brush" in sections[1] and "Gravity Sketch" in sections[1]
+  assert page.locator('#credits a[href="https://openbrush.app/"]').is_visible()
+  assert page.locator('#credits a[href="https://www.gravitysketch.com/"]').is_visible()
   page.screenshot(path=str(out/"credits.png"))
   page.locator("#credits-back").click();page.locator("#warning").wait_for()
   page.locator("#accept").click()
@@ -54,7 +60,7 @@ try:
   assert page.locator("#flat-options").count()==0 and page.locator("#restart").count()==0
   for width in [320,360,412]:
    page.set_viewport_size({"width":width,"height":800})
-   icons(["ready-mute","motion","recenter","flat-enter-ar"])
+   icons(["ready-mute","flat-home","motion","recenter","flat-enter-ar"])
   page.set_viewport_size({"width":360,"height":800})
   page.screenshot(path=str(out/"flat-closed.png"))
   assert page.locator("#ready-mute").get_attribute("aria-pressed")=="false"
@@ -71,8 +77,25 @@ try:
   assert not page.locator("#leave-tour").is_visible()
   page.locator("#place-screen").click()
   page.wait_for_function("gardenFinal.diagnostics.phase==='inside'",timeout=20000)
-  icons(["ready-mute","leave-tour","motion","recenter","flat-enter-ar"])
+  icons(["ready-mute","flat-home","leave-tour","motion","recenter","flat-enter-ar"])
   page.screenshot(path=str(out/"flat-open.png"))
+  # Home from an open flat portal retains resources and consent settings.
+  page.evaluate("()=>{window.homeAsset=gardenFinal}")
+  page.locator("#flat-home").click()
+  page.locator("#warning").wait_for()
+  assert page.evaluate("gardenFinal===homeAsset && gardenFinal.diagnostics.flatCamera.motionStatus==='off'")
+  assert page.locator("#credits-link").is_visible()
+  page.locator("#credits-link").click();page.locator("#credits").wait_for()
+  page.locator("#credits-back").click();page.locator("#warning").wait_for()
+  page.locator("#accept").click()
+  assert page.locator("#sound").get_attribute("aria-pressed")=="true"
+  assert page.locator("#setup-motion").get_attribute("aria-pressed")=="true"
+  page.locator("#begin").click();page.locator("#skip").click()
+  page.locator("#wake").click();page.locator("#ready").wait_for(timeout=15000)
+  page.wait_for_function("!document.querySelector('#place-screen').disabled")
+  assert page.evaluate("gardenFinal===homeAsset")
+  assert page.locator("#place-screen").inner_text()=="Open door"
+  page.locator("#place-screen").click();page.wait_for_function("gardenFinal.diagnostics.phase==='inside'",timeout=20000)
   page.evaluate("()=>{gardenFinal.enterAR=async()=>{throw Error('test refusal')}}")
   page.locator("#flat-enter-ar").click();page.locator("#flat-status").wait_for()
   page.wait_for_function("document.body.dataset.stage==='ready' && !document.querySelector('#flat-enter-ar').disabled")
@@ -80,7 +103,7 @@ try:
   mock_ar()
   page.locator("#flat-enter-ar").click();page.wait_for_function("document.body.dataset.stage==='xr'")
   assert not page.locator("#auto-height").is_visible()
-  icons(["xr-mute","reset-ar","exit-ar"])
+  icons(["xr-mute","xr-home","reset-ar","exit-ar"])
   page.screenshot(path=str(out/"ar-placement.png"))
   page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,310,steps=6);page.mouse.up()
   assert page.evaluate("mock.height>.12 && mock.taps===0")
@@ -89,7 +112,7 @@ try:
   page.mouse.click(180,400);assert page.evaluate("mock.taps===1")
   page.locator("#place-ar").click();assert page.locator("#reset-ar").is_visible()
   page.evaluate("window.dispatchEvent(new Event('garden:door-opened'))")
-  icons(["xr-mute","reset-ar","exit-ar"])
+  icons(["xr-mute","xr-home","reset-ar","exit-ar"])
   page.screenshot(path=str(out/"ar-open.png"))
   page.locator("#reset-ar").click();assert page.evaluate("mock.moves===1")
   assert not page.locator("#auto-height").is_visible()
@@ -108,9 +131,24 @@ try:
   page.evaluate("()=>{gardenFinal.enterAR=window.acceptAR}")
   page.locator("#enter-ar").click()
   page.wait_for_function("document.body.dataset.stage==='xr'",timeout=15000)
-  page.locator("#exit-ar").click();page.locator("#ready").wait_for()
-  assert page.locator("#flat-enter-ar").is_enabled()
+  # A failed session end must leave the AR controls usable.
+  page.evaluate("()=>{gardenFinal.exitAR=async()=>{throw Error('test end refusal')}}")
+  page.locator("#xr-home").click()
+  page.wait_for_function("!document.querySelector('#xr-home').disabled")
+  assert page.evaluate("document.body.dataset.stage==='xr'")
+  assert page.locator("#exit-ar").is_enabled()
+  # Home must wait for the real end notification rather than reveal a title
+  # underneath the still-running immersive camera.
+  page.evaluate("""()=>{gardenFinal.exitAR=()=>new Promise(resolve=>{
+   window.finishEnd=()=>{window.dispatchEvent(new Event('garden:ar-ended'));resolve()}
+  })}""")
+  page.locator("#xr-home").click()
+  assert page.evaluate("document.body.dataset.stage==='xr'")
+  assert page.locator("#xr-home").is_disabled() and page.locator("#exit-ar").is_disabled()
+  page.evaluate("finishEnd()");page.locator("#warning").wait_for()
+  assert page.locator("#xr-overlay").is_hidden()
+  page.locator("#credits-link").click();page.locator("#credits").wait_for()
   assert not errors,errors
-  print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset and flat return",flush=True)
+  print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset, flat return, Home from flat and XR, retained assets/consent, and safe session-end failure",flush=True)
   browser.close()
 finally:server.shutdown()

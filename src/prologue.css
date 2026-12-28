@@ -124,7 +124,8 @@ body[data-stage=xr] #xr-gesture{pointer-events:auto}
 #setup .setting{min-height:60px}
 #motion .motion-slash{display:none}
 #motion[aria-pressed=false] .motion-slash{display:block}
-#warning footer p+p{margin-top:5px}
+#warning footer{max-width:36rem;text-wrap:pretty}
+.credit-list strong{font-weight:600;color:var(--paper)}
 .credits .page-inner{width:min(100%,38rem)}
 .credits .credit-list{text-align:left;display:grid;gap:18px;margin:22px auto 28px}
 .credit-list section{border-top:1px solid var(--line);padding-top:15px}

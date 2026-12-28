@@ -167,12 +167,28 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
   recentering, AR controls include Move door and the contextual automatic-floor
   restore (only when manual height was adjusted). Unsupported features are
   omitted from the experience but remain explained in setup. Opening a portal
-  clears the top instruction area so the view is unobstructed.
+  clears the top instruction area so the view is unobstructed. Home is the
+  first toolbar icon in both modes. Flat Home suspends rendering/motion,
+  retaining the loaded assets and preferences. AR Home waits for the session
+  end before returning to the title; ordinary AR exit still returns to flat.
 - The title screen credits creator Arthur Mougin and links to a dedicated
   credits view (#credits). Credit pirateaba for the source story and Arthur
-  for creative direction/design/artwork; distinguish ChatGPT's implementation,
+  for creative direction and the mostly hand-made VR artwork (Open Brush and
+  Gravity Sketch); distinguish ChatGPT's implementation,
   rendering/optimization, testing and AI-assisted exploration.
 - python tools/smoke-navigation.py checks the flat renderer and navigation
   across successful/refused mock XR sessions, persistent setup, shared mute,
   responsive 44px+ targets, reset, credits and vertical gesture handling.
   Physical AR requires device testing.
+
+## Full flat-mode device orientation
+- Apply yaw, pitch and roll. Upright devices preserve gravity as the pitch
+  and roll reference; reclining devices use all three initial axes as neutral.
+- Screen orientation correction changes display coordinates without rebasing
+  the pose. Recenter uses a new neutral pose; turning off motion freezes the
+  view. The camera orbit remains controlled by yaw/pitch only; roll changes
+  orientation without moving the doorway or viewer position. Horizontal
+  limits account for the rotated viewport's angular extent.
+- Node pose tests and browser sensor-event regression cover upright/reclined
+  roll, recentering, display-axis compensation, and the threshold. XR camera
+  tracking remains native. Physical mobile sensor behavior still needs testing.
