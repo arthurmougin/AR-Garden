@@ -20,3 +20,26 @@ Workflow publishes just final/ on gh-pages; it does not overwrite existing exper
 
 ## Storage
 The finalized payload is small ordinary Git objects already deduplicated by content where possible. No Git LFS filters or pointers were found in the repository's fetched refs (including gh-pages) at release preparation, and the final build explicitly rejects LFS pointers. Do not upload training renders, experimental artifacts, original source meshes or splat sets to this release path. Old experiment branches and their public URLs are retained; deleting them does not automatically purge historical Git LFS objects. Remote account billing details require account-level permission, not the repository permission available here.
+
+
+## Frame-pacing revision
+Native framebuffer scaling, 5K textures, aperture and scene geometry unchanged.
+The entrance directional light is evaluated at vertices and interpolated; the
+exact local Mrsha light falloff is skipped outside each 5 m influence sphere.
+The door reveal skips its fragment noise after materialization. All six poses
+and hidden lettering indices are uploaded on the loading screen; compatible
+opaque RGBA marker primitives are batched, and the 17 handwriting strokes are
+merged in original manifest order into one index buffer with timed drawRange.
+Sampling of optional real light estimates is now 5 Hz with smoothed updates.
+
+URL flags apply to immersive AR (not flat screen):
+- profile=full (default): Mrsha and optional real lighting.
+- profile=no-estimation: Mrsha, fallback room lighting, does NOT request XR light-estimation.
+- profile=no-avatar: real lighting, no Mrsha or her local light.
+- profile=baseline: same garden and native pixels, no avatar or XR light-estimation.
+
+Add debug=1 for one-second frame-time windows (median-relative late count,
+p95, worst frame, and CPU submission/update time) plus actual light mode and
+draw call count. Debug is off by default, no telemetry or network sampling.
+These profiles isolate real-device costs; desktop measurements do not certify
+physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.

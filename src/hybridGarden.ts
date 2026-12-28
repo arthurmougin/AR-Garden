@@ -26,19 +26,53 @@ export async function makeHybridGarden(loader:KTX2Loader,bundle:Bundle){
  const [foundation,appearance,mask,flowerMask]=await Promise.all([tex("hybrid-foundation.ktx2"),tex("hybrid-appearance.ktx2"),tex("hybrid-final-grass-mask.ktx2"),tex("hybrid-final-flower-relief.ktx2")]);
  const crop=new THREE.Vector4(...getJSON<{appearanceUV:UV}>(bundle,P+"hybrid.json").appearanceUV);
  const flowerUV=new THREE.Vector4(...getJSON<{uv:UV}>(bundle,P+"hybrid-final-flower-relief.json").uv);
- const vs="varying vec3 vSource;void main(){vSource=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+ const vertex=(nearLight:boolean)=>`varying vec3 vSource;
+ ${nearLight?`varying float vDoorSpill;
+ uniform vec3 entrance,doorDirection;
+ uniform float doorDirect,doorPower;`:''}
+ void main(){
+  vSource=position;
+  ${nearLight?`vDoorSpill=0.;
+  float dx=position.x-entrance.x;
+  if(dx>=0. && dx<3.2 && doorPower>0.){
+    float h=position.y-entrance.y,side=position.z-entrance.z;
+    float fall=1.-dx/3.2;
+    float ambient=(1.-smoothstep(.45+dx*.17,.65+dx*.44,abs(side)))*
+      (1.-smoothstep(2.+dx*.14,2.4+dx*.35,h));
+    float spill=ambient;
+    if(doorDirect>0.){
+      float slope=dx/max(.18,-doorDirection.x);
+      float ps=side+slope*doorDirection.z,ph=h+slope*doorDirection.y;
+      float blur=.12+dx*.12;
+      float directional=(1.-smoothstep(.45,.45+blur,abs(ps)))*
+        smoothstep(-blur,0.,ph)*(1.-smoothstep(2.,2.+blur,ph));
+      spill=mix(ambient,directional,doorDirect);
+    }
+    vDoorSpill=fall*fall*spill;
+  }`:''}
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+ }`;
  function material(texture:THREE.Texture,options:{crop?:boolean;grassOnly?:boolean;objectMask?:boolean;flowerOnly?:boolean;ground?:boolean;motion?:boolean;nearLight?:boolean}={}){
   const {crop:cropped=false,grassOnly=false,objectMask=false,flowerOnly=false,ground=false,motion=false,nearLight=false}=options;
   const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:true,depthTest:true,toneMapped:false,
    stencilWrite:true,stencilRef:1,stencilFunc:THREE.EqualStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.KeepStencilOp,
    uniforms:{tex:{value:texture},grass:{value:mask},...uniforms,...(cropped?{cropUV:{value:crop}}:{}),...(objectMask?{objectMask:{value:foundation}}:{}),...(flowerOnly?{flowerPatch:{value:flowerMask},flowerUV:{value:flowerUV}}:{})},
-   vertexShader:vs,fragmentShader:`varying vec3 vSource;
+   vertexShader:vertex(nearLight),fragmentShader:`varying vec3 vSource;
 uniform sampler2D tex,grass;
 ${objectMask?'uniform sampler2D objectMask;':''}
 ${cropped?'uniform vec4 cropUV;':''}
 ${flowerOnly?'uniform sampler2D flowerPatch;uniform vec4 flowerUV;':''}
 uniform vec3 anchor,entrance,lightA,lightB,doorTint,doorDirection;
 uniform float time,wind,powerA,powerB,lightRadius,doorPower,doorDirect;
+${nearLight?`varying float vDoorSpill;
+float localLight(vec3 center,float power){
+ if(power<=0.)return 0.;
+ vec3 delta=vSource-center;
+ float r2=lightRadius*lightRadius,d2=dot(delta,delta);
+ if(d2>=r2)return 0.;
+ float fall=1.-sqrt(d2/r2);
+ return fall*fall*power;
+}`:''}
 vec2 project(vec3 p,vec3 a){vec3 d=normalize(p-a);return vec2(atan(d.z,d.x)/3.14159265359+.5,0.5-asin(clamp(d.y,-1.,1.))/3.14159265359);}
 void main(){
  if(vSource.x<entrance.x+.005)discard;
@@ -53,22 +87,10 @@ void main(){
  if(any(lessThan(fq,vec2(0.)))||any(greaterThan(fq,vec2(1.)))||texture2D(flowerPatch,fq).a<.16)discard;`:''}
  col.rgb*=1.+m*.055*wave;
  ${nearLight?`
- // Light crosses the actual 0.90 x 2 m opening; distant baked pixels are unchanged.
- float dx=max(0.,vSource.x-entrance.x);
- float height=vSource.y-entrance.y,side=vSource.z-entrance.z;
- float nearFall=max(0.,1.-dx/3.2);
- float softWidth=1.-smoothstep(.45+dx*.17,.65+dx*.44,abs(side));
- float softHeight=1.-smoothstep(2.+dx*.14,2.4+dx*.35,height);
- float ambient=nearFall*nearFall*softWidth*softHeight;
- float projectedSide=side+dx*doorDirection.z/max(.18,-doorDirection.x);
- float projectedHeight=height+dx*doorDirection.y/max(.18,-doorDirection.x);
- float blur=.12+dx*.12;
- float directional=(1.-smoothstep(.45,.45+blur,abs(projectedSide)))*
-   smoothstep(-blur,0.,projectedHeight)*(1.-smoothstep(2.,2.+blur,projectedHeight))*nearFall*nearFall;
- float spill=mix(ambient,directional,doorDirect);
- float a=max(0.,1.-length(vSource-lightA)/lightRadius);
- float b=max(0.,1.-length(vSource-lightB)/lightRadius);
- col.rgb+=(col.rgb*.85+vec3(.025))*(doorTint*doorPower*spill+vec3(1.,.88,.65)*(a*a*powerA+b*b*powerB));`:''}
+ // The directional entrance footprint is interpolated per vertex. Mrsha's
+ // light is evaluated only within each 5 m sphere, on affected fragments.
+ float mrsha=localLight(lightA,powerA)+localLight(lightB,powerB);
+ col.rgb+=(col.rgb*.85+vec3(.025))*(doorTint*doorPower*vDoorSpill+vec3(1.,.88,.65)*mrsha);`:''}
  gl_FragColor=vec4(col.rgb,1.);
  #include <colorspace_fragment>
  }`});

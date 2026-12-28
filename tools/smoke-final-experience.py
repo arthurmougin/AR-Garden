@@ -52,7 +52,7 @@ try:
             if d['frame']==5 and not finale:
                 finale=True;sample('finale-start')
                 page.wait_for_timeout(int((d['writingDuration']+1.6)*1000))
-                sample('finale-writing');page.screenshot(path=str(out/'finale.png'))
+                d=sample('finale-writing');assert d['batchedWriting'] and d['calls']<=12,d;page.screenshot(path=str(out/'finale.png'))
             if finale and d['frame']==0:
                 looped=True;sample('looped');break
         assert finale and looped,(frames,finale,looped)

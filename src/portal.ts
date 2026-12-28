@@ -11,7 +11,7 @@ const FAR=new THREE.Vector3(10000,0,0);
 const FALLBACK_COLOR=new THREE.Color(1,.88,.65);
 const DEFAULT_DIRECTION=new THREE.Vector3(-1,0,0);
 export const STENCIL_BOTTOM=.06;
-export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avatar){
+export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avatar,showAvatar=true,useRealLighting=true){
  const scene=new THREE.Scene();
  // The same exact draw batching and aperture measurements as the approved lab.
  const stats=simplifyDoor(door),a=stats.aperture,overlap=.012;
@@ -32,7 +32,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  if(avatar.root.parent!==garden.world)garden.world.add(avatar.root);
  const hemi=new THREE.HemisphereLight(0xffe6c6,0x776b56,1.18),sun=new THREE.DirectionalLight(0xfff0df,.75);
  sun.position.set(-2,3,4);scene.add(hemi,sun);
- const probe=new THREE.LightProbe();probe.intensity=0;scene.add(probe);
+ const probe=new THREE.LightProbe();probe.intensity=0;if(useRealLighting)scene.add(probe);
  const gardenBounce=new THREE.PointLight(0xe4c888,0,2.5,2);gardenBounce.position.set(0,1.1,-.60);door.add(gardenBounce);
  const clip=door.userData.openClip?withDoorOpeningPause(door.userData.openClip):null;
  if(!clip)throw Error("Missing authored OpenDoor animation");
@@ -47,9 +47,11 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  let openness=0,spillPower=0,lightingMode:RoomLight["mode"]="fallback",inside=false;
  function resetAvatar(){avatar.reset();lastPose=-1;blend=1;sourcePower=targetPower=0;garden.setMrsha(FAR,FAR,0,0);}
  function syncRoot(){
-  root.position.copy(door.position);root.quaternion.copy(door.quaternion);root.scale.copy(door.scale);
+  if(!root.position.equals(door.position))root.position.copy(door.position);
+  if(!root.quaternion.equals(door.quaternion))root.quaternion.copy(door.quaternion);
+  if(!root.scale.equals(door.scale))root.scale.copy(door.scale);
   if(garden.world.parent!==root)root.add(garden.world);
-  root.updateMatrixWorld(true);
+  avatar.root.visible=showAvatar;
  }
  function appear(mode:"screen"|"ar"){
   if(!door.visible)return;appearanceMode=mode;materialization.begin();
@@ -66,7 +68,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  }
  function tick(time:number,light:RoomLight,wind:boolean){
   const dt=lastTime===undefined?0:Math.min(.10,Math.max(0,(time-lastTime)/1000));lastTime=time;
-  const wasAppearing=materialization.isActive;materialization.update(dt);materialization.updateMatrix();
+  const wasAppearing=materialization.isActive;materialization.update(dt);if(wasAppearing)materialization.updateMatrix();
   if(wasAppearing&&!materialization.isActive&&appearanceMode){window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));appearanceMode=null;}
   if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}
   openness=opened?1:THREE.MathUtils.clamp(hinge!.quaternion.angleTo(rest)/(Math.PI*2/3),0,1);
@@ -85,7 +87,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   syncRoot();garden.setFrame(time/1000,wind);garden.setStencil(!inside);avatar.setStencil(!inside);
   // For a real-room light source, transform the direction into garden space.
   // A positive source X is behind the opening and cannot shine directly through it.
-  garden.world.getWorldQuaternion(invRotation).invert();
+  invRotation.copy(root.quaternion).multiply(garden.world.quaternion).invert();
   localDirection.copy(light.direction).applyQuaternion(invRotation).normalize();
   const incidence=Math.max(0,-localDirection.x);
   const direct=light.active?THREE.MathUtils.smoothstep(incidence,.12,.65)*.8:0;
@@ -93,6 +95,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   spillPower=base*openness;
   color.copy(light.active?light.color:FALLBACK_COLOR);
   garden.setDoorLight(spillPower,color,light.active?localDirection:DEFAULT_DIRECTION,direct);
+  if(!showAvatar)return;
   if(opened)avatar.tick(dt);
   const strength=2*(posePower[avatar.frame]??1)*.35; // approved strength, calibrated to baked radiance
   posePoint.copy(avatar.root.position);posePoint.y+=.62;
@@ -115,7 +118,18 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  }
  async function prepare(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
   const was=door.visible;door.visible=true;root.visible=true;aperture.visible=true;syncRoot();
-  await renderer.compileAsync(scene,camera);door.visible=was;root.visible=false;aperture.visible=false;
+  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),test=renderer.getScissorTest();
+  const culled:THREE.Object3D[]=[];
+  scene.traverse(o=>{if(o.frustumCulled){culled.push(o);o.frustumCulled=false;}});
+  try{
+   await renderer.compileAsync(scene,camera);
+   renderer.setViewport(0,0,24,24);renderer.setScissor(0,0,24,24);renderer.setScissorTest(true);
+   renderer.render(scene,camera);
+  }finally{
+   renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(test);
+   for(const o of culled)o.frustumCulled=true;
+   door.visible=was;root.visible=false;aperture.visible=false;
+  }
  }
  return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,
   get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return materialization.isActive;},

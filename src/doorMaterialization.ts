@@ -43,19 +43,21 @@ void main() {`,
           "#include <clipping_planes_fragment>",
           `#include <clipping_planes_fragment>
   // Slowly inscribe the door upwards, with a tiny flickering edge.
-  float doorNoise = sin(vDoorLocal.x*37.0 + vDoorLocal.z*23.0 + uDoorTime*3.1)
-                   * sin(vDoorLocal.y*26.0 - uDoorTime*2.7) * .022;
-  float doorFrontier = -.12 + clamp(uDoorReveal,0.0,1.0)*2.42 + doorNoise;
-  if(uDoorReveal < .999 && vDoorLocal.y > doorFrontier) discard;
-  float doorGlow = uDoorReveal >= .999 ? 0.0 :
-    (1.0 - smoothstep(0.0,.13,doorFrontier - vDoorLocal.y));
-  doorGlow *= (0.76 + .24*sin(uDoorTime*18.0 + vDoorLocal.x*31.0));`,
+  float doorGlow=0.0;
+  if(uDoorReveal < .999){
+    float doorNoise=sin(vDoorLocal.x*37.0+vDoorLocal.z*23.0+uDoorTime*3.1)*
+                    sin(vDoorLocal.y*26.0-uDoorTime*2.7)*.022;
+    float frontier=-.12+clamp(uDoorReveal,0.0,1.0)*2.42+doorNoise;
+    if(vDoorLocal.y>frontier)discard;
+    doorGlow=(1.0-smoothstep(0.0,.13,frontier-vDoorLocal.y))*
+      (0.76+.24*sin(uDoorTime*18.0+vDoorLocal.x*31.0));
+  }`,
         ).replace(
           "#include <tonemapping_fragment>",
           "gl_FragColor.rgb += vec3(.82,.36,.065) * doorGlow * .75;\n#include <tonemapping_fragment>",
         );
       };
-      material.customProgramCacheKey = () => previousKey() + ":garden-rune-reveal-v1";
+      material.customProgramCacheKey = () => previousKey() + ":garden-rune-reveal-v2";
       material.needsUpdate = true;
     }
   });

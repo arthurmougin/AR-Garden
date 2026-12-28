@@ -40,7 +40,8 @@ export class RoomLighting {
  private fallback(){this.targetDirection.set(-.4,.7,.5).normalize();this.targetColor.setRGB(1,.88,.65);this.targetIntensity=.75;this.targetAmbient=.45;this.targetSH.zero();}
  private accept(value:RawEstimate,now:number){
   const rgb=value.primaryLightIntensity,dir=value.primaryLightDirection,sh=value.sphericalHarmonicsCoefficients;
-  if(!rgb||!dir||!sh||sh.length!==27||![rgb.x,rgb.y,rgb.z,dir.x,dir.y,dir.z].every(finite)||!Array.from(sh).every(finite))return;
+  if(!rgb||!dir||!sh||sh.length!==27||![rgb.x,rgb.y,rgb.z,dir.x,dir.y,dir.z].every(finite))return;
+  for(let i=0;i<27;i++)if(!finite(sh[i]))return;
   const maximum=Math.max(0,rgb.x,rgb.y,rgb.z);
   this.targetColor.setRGB(clamp(rgb.x/Math.max(maximum,.001),0,1),clamp(rgb.y/Math.max(maximum,.001),0,1),clamp(rgb.z/Math.max(maximum,.001),0,1));
   this.targetDirection.set(dir.x,dir.y,dir.z);
@@ -49,12 +50,12 @@ export class RoomLighting {
   // Coefficient zero represents the low-frequency ambient component. Retain
   // the measured SH for the door probe; clamp the scale to avoid blown highlights.
   this.targetAmbient=clamp((sh[0]+sh[1]+sh[2])/3,0,2);
-  this.targetSH.fromArray(Array.from(sh).map(v=>clamp(v,-4,4)));
+  for(let i=0;i<9;i++)this.targetSH.coefficients[i].set(clamp(sh[3*i],-4,4),clamp(sh[3*i+1],-4,4),clamp(sh[3*i+2],-4,4));
   this.latest=now;
  }
  update(now:number,dt:number,frame?:XRFrame){
   if(!this.demo&&this.probe&&frame&&now>=this.nextSample){
-   this.nextSample=now+100;
+   this.nextSample=now+200;
    try{const estimate=(frame as LightingFrame).getLightEstimate?.(this.probe);if(estimate)this.accept(estimate,now);}catch{/* fallback on loss */}
   }
   const active=now-this.latest<2000;
