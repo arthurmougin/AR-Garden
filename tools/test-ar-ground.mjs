@@ -43,7 +43,7 @@ const pose=(position,rotation=new THREE.Quaternion())=>{
  return {transform:{matrix:matrix.elements,position,orientation:rotation}};
 };
 const result=(p)=>({getPose:()=>p});
-const viewer=new THREE.Vector3(0,1.65,2.4),wallQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
+const viewer=new THREE.Vector3(0,.75,2.4),wallQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
 let aimX=0,floor=-.82,table=.40,aimFloor=false,hasSurface=true;
 const frame={
  getViewerPose:()=>pose(viewer),
@@ -63,6 +63,7 @@ await placement.init(session,true);placement.activate();await tick(3.2);
 assert.equal(placement.diagnostics.confirmed,true);near(placement.hint.position.y,floor);
 assert.equal(sources.filter(s=>!s.cancelled).length,2);
 assert.equal(sources.length,2,"stationary ray should not be recreated");
+near(sources[1].options.offsetRay.origin.y,viewer.y+.15);
 aimX=.85;await tick(1.0);near(placement.hint.position.x,.85);
 assert.ok(sources.length===3&&sources[1].cancelled,"ray follows the current wall");
 assert.ok(placement.place());const fixed=placement.door.position.clone(),q=placement.door.quaternion.clone();

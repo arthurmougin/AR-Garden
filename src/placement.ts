@@ -245,7 +245,9 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
     // Hit-test sources are live. Keep the same ray when looking at one wall
     // location; only reissue it when the aimed threshold actually moves.
     if(downSource&&horizontalDistance(target,rayPoint)<.22)return;
-    const origin=rayOrigin.copy(target);origin.y=Math.max(target.y+.12,viewer.y+.20,(ground.height??viewer.y-1.6)+2.25);
+    // Start just above the actual viewer, not above an untrusted floor
+    // estimate (which could put the ray above the physical ceiling).
+    const origin=rayOrigin.copy(target);origin.y=viewer.y+.15;
     pendingRayPoint.copy(target);lastRayTime=now;rayPending=true;
     const token=++rayGeneration;
     try{
