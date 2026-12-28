@@ -192,3 +192,14 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
 - Node pose tests and browser sensor-event regression cover upright/reclined
   roll, recentering, display-axis compensation, and the threshold. XR camera
   tracking remains native. Physical mobile sensor behavior still needs testing.
+
+## Follow-up experience polish
+- Flat motion is under the shared sound icon. Share is available from the
+  title screen and both modes, using Web Share when available; if unavailable
+  or refused, copy the stable public URL, with a readable link as final fallback.
+- The AR floor reset icon represents a spirit level, not a download. User
+  height adjustment is locked from door opening until Reset door. Native
+  automatic ground refinement continues when enabled; manual overrides
+  made before opening remain held. The lock is enforced in UI and scene API.
+- Final viewing instructions remain visible for 5.5 seconds, then fade.
+  Reset/exit cancels pending hint timers to prevent stale overlay changes.

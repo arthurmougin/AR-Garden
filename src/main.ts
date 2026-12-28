@@ -23,7 +23,15 @@ const motionCapable=typeof window.DeviceOrientationEvent!=="undefined"&&
   (navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches);
 let storyTimers: number[] = [];
 let wakeGeneration=0,arRequestPending=false;
-let arExitDestination:"home"|"screen"|null=null;
+let arExitDestination:"home"|"screen"|null=null,arDoorLocked=false;
+let hintTimeout=0;
+function clearHintTimeout(){clearTimeout(hintTimeout);hintTimeout=0;}
+function fadeHint(mode:"ready"|"xr"){
+  clearHintTimeout();
+  hintTimeout=window.setTimeout(()=>{
+    if(current===mode)(mode==="ready"?byId("ready"):overlay).classList.add("portal-open");
+  },5500);
+}
 let xrState:PlacementState="scan-wall";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const WAKE_DURATION_MS = 4800;
@@ -131,6 +139,32 @@ function chime(index: number) {
 }
 button("sound").onclick = button("mute").onclick = button("ready-mute").onclick = button("xr-mute").onclick = toggleSound;
 syncSound();
+
+const shareUrl="https://arthurmougin.github.io/AR-Garden/final/";
+let sharePending=false,shareTimer=0;
+const shareButtons=["home-share","flat-share","xr-share"];
+function clearShareStatus(){
+  clearTimeout(shareTimer);
+  for(const id of shareButtons)byId(id+"-status").textContent="";
+}
+async function shareGarden(id:string){
+  if(sharePending)return;
+  sharePending=true;clearShareStatus();
+  for(const name of shareButtons)button(name).disabled=true;
+  const status=byId(id+"-status");
+  try{
+    if(navigator.share){
+      try{await navigator.share({title:"AR Garden",text:"An unofficial The Wandering Inn fan experience",url:shareUrl});return;}
+      catch(error){if((error as Error)?.name==="AbortError")return;}
+    }
+    try{
+      if(!navigator.clipboard)throw Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(shareUrl);status.textContent="Link copied.";
+    }catch{status.textContent="Share this link: "+shareUrl;}
+    shareTimer=window.setTimeout(clearShareStatus,9000);
+  }finally{sharePending=false;for(const name of shareButtons)button(name).disabled=false;}
+}
+for(const id of shareButtons)button(id).onclick=()=>void shareGarden(id);
 
 async function detectXR() {
   try { xrSupported = !!navigator.xr && await navigator.xr.isSessionSupported("immersive-ar"); } catch { xrSupported = false; }
@@ -277,7 +311,7 @@ function drawVisibleRoom(){
   requestAnimationFrame(()=>{if(current==='ready'||current==='waking')garden?.drawPreview();});
 }
 function showHome(){
-  wakeGeneration++;
+  clearHintTimeout();clearShareStatus();wakeGeneration++;
   storyTimers.forEach(clearTimeout);storyTimers=[];storyDone=false;
   garden?.suspendScreenPlacement();
   // Stop real sensor events while on the title screen, preserving the user's
@@ -291,7 +325,7 @@ function showHome(){
 }
 button("flat-home").onclick=()=>{if(current==="ready")showHome();};
 function showScreen(){
-  show("ready");
+  clearHintTimeout();clearShareStatus();show("ready");
   autoEnableMotion();
   garden?.startScreenPlacement();
   button("place-screen").hidden=false;
@@ -317,7 +351,7 @@ window.addEventListener("garden:placement-state", event=>{
   const {mode,state}=(event as CustomEvent<{mode:PlacementMode,state:PlacementState}>).detail;
   if(mode==="screen"){
     if(state!=="placed")return;
-    byId("ready").classList.remove("portal-open");
+    clearHintTimeout();byId("ready").classList.remove("portal-open");
     byId("ready-title").textContent="A doorway awaits.";
     byId("entry-status").textContent="Drag to look around.";
     button("leave-tour").hidden=true;
@@ -325,6 +359,7 @@ window.addEventListener("garden:placement-state", event=>{
     button("place-screen").hidden=false;
     button("place-screen").disabled=false;
   }else{
+    if(arDoorLocked)return;
     xrState=state;
     button("reset-ar").hidden=false;
     button("place-ar").hidden=false;
@@ -355,16 +390,16 @@ button("place-ar").onclick=()=>{
 // to distinguish a drag from a tap. Non-DOM-overlay devices keep native select.
 const gesture=byId("xr-gesture");
 overlay.addEventListener("beforexrselect",event=>{
-  if((event.target as HTMLElement|null)?.closest("button,select,#xr-gesture"))event.preventDefault();
+  if((event.target as HTMLElement|null)?.closest("button,select,#xr-gesture,.share-status"))event.preventDefault();
 });
 let xrDrag:{id:number;x:number;y:number;lastY:number;dragged:boolean;vertical:boolean}|null=null;
 gesture.addEventListener("pointerdown",e=>{
-  if(current!=="xr"||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
+  if(current!=="xr"||arDoorLocked||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
   xrDrag={id:e.pointerId,x:e.clientX,y:e.clientY,lastY:e.clientY,dragged:false,vertical:false};
   gesture.setPointerCapture(e.pointerId);
 });
 gesture.addEventListener("pointermove",e=>{
-  const d=xrDrag;if(!d||d.id!==e.pointerId||current!=="xr")return;
+  const d=xrDrag;if(!d||d.id!==e.pointerId||current!=="xr"||arDoorLocked)return;
   const dx=e.clientX-d.x,dy=e.clientY-d.y;
   if(!d.dragged&&Math.hypot(dx,dy)>10){d.dragged=true;d.vertical=Math.abs(dy)>Math.abs(dx)*1.15;}
   if(d.dragged&&d.vertical){
@@ -376,7 +411,7 @@ gesture.addEventListener("pointermove",e=>{
 gesture.addEventListener("pointerup",e=>{
   const d=xrDrag;if(!d||d.id!==e.pointerId)return;xrDrag=null;
   if(gesture.hasPointerCapture(e.pointerId))gesture.releasePointerCapture(e.pointerId);
-  if(current==="xr"&&!d.dragged&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<10){
+  if(current==="xr"&&!arDoorLocked&&!d.dragged&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<10){
     const r=gesture.getBoundingClientRect();garden?.tapAR(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
   }
 });
@@ -386,6 +421,7 @@ async function startAR(){
   const origin=current;
   if(!garden||!loaded||!xrSupported||arRequestPending||(origin!=="dream"&&origin!=="ready")||(origin==="dream"&&!storyDone))return;
   const generation=++wakeGeneration;
+  clearHintTimeout();clearShareStatus();arDoorLocked=false;
   arRequestPending=true;syncModeControls();button("enter-ar").disabled=button("wake").disabled=true;
   button("place-ar").hidden=false;button("reset-ar").hidden=false;overlay.classList.remove("portal-open");
   byId("height-status").textContent="";button("auto-height").hidden=true;
@@ -413,6 +449,7 @@ async function startAR(){
     if(origin==="ready"){
       show("ready");autoEnableMotion();garden.resumeScreenPlacement();
       byId("flat-status").textContent="AR did not start. You can try again.";
+      if(button("place-screen").hidden)fadeHint("ready");
     }else{
       show("dream");byId("wake-status").textContent="AR did not start. Try again, or wake up on screen.";
     }
@@ -423,10 +460,10 @@ async function startAR(){
 button("enter-ar").onclick=button("flat-enter-ar").onclick=()=>void startAR();
 button("reset-ar").onclick=()=>{
   if(current!=="xr")return;
-  xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;overlay.classList.remove("portal-open");
+  arDoorLocked=false;clearHintTimeout();xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;overlay.classList.remove("portal-open");
   garden?.resetARDoor();button("place-ar").hidden=false;button("reset-ar").hidden=false;
 };
-button("auto-height").onclick=()=>{if(current==="xr"){garden?.autoARHeight();button("auto-height").hidden=true;byId("height-status").textContent="";button("reset-ar").focus({preventScroll:true}); }};
+button("auto-height").onclick=()=>{if(current==="xr"&&!arDoorLocked){garden?.autoARHeight();button("auto-height").hidden=true;byId("height-status").textContent="";button("reset-ar").focus({preventScroll:true}); }};
 function leaveAR(destination:"home"|"screen"){
   if(current!=="xr"||arExitDestination)return;
   arExitDestination=destination;
@@ -447,7 +484,7 @@ function leaveAR(destination:"home"|"screen"){
 button("exit-ar").onclick=()=>leaveAR("screen");
 button("xr-home").onclick=()=>leaveAR("home");
 window.addEventListener("garden:ar-ended",()=>{
-  wakeGeneration++;
+  wakeGeneration++;arDoorLocked=false;clearHintTimeout();clearShareStatus();
   const destination=arExitDestination;arExitDestination=null;
   button("xr-home").disabled=button("exit-ar").disabled=false;
   overlay.hidden=true;overlay.classList.remove("portal-open");xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
@@ -463,6 +500,7 @@ window.addEventListener("garden:door-opening",()=>{
     if(document.activeElement===button("place-screen"))button("leave-tour").focus({preventScroll:true});
     button("place-screen").hidden=true;
   }else if(current==="xr"){
+    arDoorLocked=true;xrDrag=null;if(document.activeElement===button("auto-height"))button("reset-ar").focus({preventScroll:true});button("auto-height").hidden=true;byId("height-status").textContent="";
     byId("xr-placement-title").textContent="The garden is opening...";
     byId("xr-placement-detail").textContent="Look through the doorway.";
     button("reset-ar").hidden=false;
@@ -477,7 +515,7 @@ window.addEventListener("garden:door-opened",()=>{
   }else if(current==="xr"){
     byId("xr-placement-title").textContent="Garden of Sanctuary";
     byId("xr-placement-detail").textContent="Move around the doorway to explore.";
-    overlay.classList.add("portal-open");button("reset-ar").hidden=false;
+    arDoorLocked=true;fadeHint("xr");button("reset-ar").hidden=false;
   }
 });
 window.addEventListener("garden:screen-approaching",()=>{
@@ -490,10 +528,10 @@ window.addEventListener("garden:screen-exploring",()=>{
   if(current!=="ready")return;
   byId("ready-title").textContent="Garden of Sanctuary";
   byId("entry-status").textContent=motionStatus==="active"?"Move your phone or drag to look around.":"Drag to look around. Arrow keys also work.";
-  button("place-screen").hidden=true;button("leave-tour").hidden=false;byId("ready").classList.add("portal-open");
+  button("place-screen").hidden=true;button("leave-tour").hidden=false;fadeHint("ready");
 });
 window.addEventListener("garden:screen-tour-ended",()=>{
-  byId("ready").classList.remove("portal-open");button("leave-tour").hidden=true;button("place-screen").hidden=false;button("place-screen").disabled=true;
+  clearHintTimeout();byId("ready").classList.remove("portal-open");button("leave-tour").hidden=true;button("place-screen").hidden=false;button("place-screen").disabled=true;
 });
 
 window.addEventListener("garden:door-appearing",event=>{

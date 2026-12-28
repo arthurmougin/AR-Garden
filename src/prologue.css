@@ -138,3 +138,9 @@ body[data-stage=xr] #xr-gesture{pointer-events:auto}
 .final-debug{left:8px;right:auto;max-width:calc(100vw - 76px)}
 body:not([data-stage=ready]):not([data-stage=xr]) .final-debug{visibility:hidden}
 body:has(.final-debug) .ready .placement-top,body:has(.final-debug) .xr-top{margin-top:110px}
+
+/* Secondary motion toggle lives under sound, away from the door controls. */
+.scene-sound{display:flex;flex-direction:column;gap:8px;align-items:center}
+.ready .placement-top{transition:opacity .5s ease}
+.share-status{max-width:min(100%,340px);font:12px/1.4 var(--ui);color:#f0e2c4;background:#141511ed;padding:4px 8px;border-radius:6px;overflow-wrap:anywhere;user-select:text;pointer-events:auto}
+.share-status:empty{display:none}

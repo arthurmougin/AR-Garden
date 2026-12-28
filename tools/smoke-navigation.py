@@ -34,6 +34,9 @@ try:
     g.openARDoor=()=>{window.dispatchEvent(new Event('garden:door-opening'));return true};
     g.exitAR=async()=>window.dispatchEvent(new Event('garden:ar-ended'));}""")
   page.goto(base,wait_until="domcontentloaded")
+  page.evaluate("""()=>{window.shared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async(data)=>{shared.push(data)}})}""")
+  icons(["home-share"]);page.locator("#home-share").click()
+  assert page.evaluate("shared.length===1 && shared[0].url==='https://arthurmougin.github.io/AR-Garden/final/'")
   page.locator("#credits-link").click();page.locator("#credits").wait_for()
   assert "Arthur Mougin" in page.locator("#credits").inner_text() and "ChatGPT (OpenAI)" in page.locator("#credits").inner_text()
   assert page.locator('#credits a[href="https://wanderinginn.com/"]').is_visible()
@@ -60,8 +63,14 @@ try:
   assert page.locator("#flat-options").count()==0 and page.locator("#restart").count()==0
   for width in [320,360,412]:
    page.set_viewport_size({"width":width,"height":800})
-   icons(["ready-mute","flat-home","motion","recenter","flat-enter-ar"])
+   icons(["ready-mute","flat-home","flat-share","motion","recenter","flat-enter-ar"])
   page.set_viewport_size({"width":360,"height":800})
+  sound=page.locator("#ready-mute").bounding_box();motion=page.locator("#motion").bounding_box()
+  assert abs(sound["x"]-motion["x"])<1 and motion["y"]>=sound["y"]+sound["height"]
+  page.evaluate("""()=>{window.copied=[];Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(url)=>copied.push(url)}})}""")
+  page.locator("#flat-share").click()
+  assert page.evaluate("copied[0]==='https://arthurmougin.github.io/AR-Garden/final/'")
+  assert page.locator("#flat-share-status").inner_text()=="Link copied."
   page.screenshot(path=str(out/"flat-closed.png"))
   assert page.locator("#ready-mute").get_attribute("aria-pressed")=="false"
   page.locator("#ready-mute").click()
@@ -77,7 +86,11 @@ try:
   assert not page.locator("#leave-tour").is_visible()
   page.locator("#place-screen").click()
   page.wait_for_function("gardenFinal.diagnostics.phase==='inside'",timeout=20000)
-  icons(["ready-mute","flat-home","leave-tour","motion","recenter","flat-enter-ar"])
+  icons(["ready-mute","flat-home","flat-share","leave-tour","motion","recenter","flat-enter-ar"])
+  assert page.locator("#ready .placement-top").evaluate("(el)=>getComputedStyle(el).opacity")=="1"
+  page.wait_for_timeout(3000)
+  assert page.locator("#ready .placement-top").evaluate("(el)=>getComputedStyle(el).opacity")=="1"
+  page.wait_for_function("document.querySelector('#ready').classList.contains('portal-open')",timeout=4500)
   page.screenshot(path=str(out/"flat-open.png"))
   # Home from an open flat portal retains resources and consent settings.
   page.evaluate("()=>{window.homeAsset=gardenFinal}")
@@ -103,19 +116,36 @@ try:
   mock_ar()
   page.locator("#flat-enter-ar").click();page.wait_for_function("document.body.dataset.stage==='xr'")
   assert not page.locator("#auto-height").is_visible()
-  icons(["xr-mute","xr-home","reset-ar","exit-ar"])
+  icons(["xr-mute","xr-home","xr-share","reset-ar","exit-ar"])
   page.screenshot(path=str(out/"ar-placement.png"))
   page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,310,steps=6);page.mouse.up()
   assert page.evaluate("mock.height>.12 && mock.taps===0")
   icons(["auto-height"]);page.locator("#auto-height").click()
   assert page.evaluate("mock.auto===1") and not page.locator("#auto-height").is_visible()
   page.mouse.click(180,400);assert page.evaluate("mock.taps===1")
+  # Adjust once more, then opening must lock all manual height gestures.
+  page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,350,steps=6);page.mouse.up()
+  assert page.locator("#auto-height").is_visible()
+  h=page.evaluate("mock.height")
   page.locator("#place-ar").click();assert page.locator("#reset-ar").is_visible()
+  assert not page.locator("#auto-height").is_visible()
+  page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,300,steps=6);page.mouse.up()
+  assert page.evaluate("mock.height")==h
   page.evaluate("window.dispatchEvent(new Event('garden:door-opened'))")
-  icons(["xr-mute","xr-home","reset-ar","exit-ar"])
+  assert not page.locator("#xr-overlay").evaluate("(el)=>el.classList.contains('portal-open')")
+  page.wait_for_timeout(3000)
+  assert not page.locator("#xr-overlay").evaluate("(el)=>el.classList.contains('portal-open')")
+  page.wait_for_function("document.querySelector('#xr-overlay').classList.contains('portal-open')",timeout=4500)
+  page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,310,steps=6);page.mouse.up()
+  assert page.evaluate("mock.height")==h and not page.locator("#auto-height").is_visible()
+  page.locator("#xr-share").click()
+  assert page.evaluate("copied.at(-1)==='https://arthurmougin.github.io/AR-Garden/final/'")
+  icons(["xr-mute","xr-home","xr-share","reset-ar","exit-ar"])
   page.screenshot(path=str(out/"ar-open.png"))
   page.locator("#reset-ar").click();assert page.evaluate("mock.moves===1")
   assert not page.locator("#auto-height").is_visible()
+  page.mouse.move(180,400);page.mouse.down();page.mouse.move(180,350,steps=6);page.mouse.up()
+  assert page.evaluate("mock.height")>h and page.locator("#auto-height").is_visible()
   page.locator("#xr-mute").click();page.locator("#exit-ar").click()
   page.locator("#ready").wait_for();assert page.locator("#flat-enter-ar").is_enabled()
   assert page.locator("#ready-mute").get_attribute("aria-pressed")=="false"
@@ -149,6 +179,6 @@ try:
   assert page.locator("#xr-overlay").is_hidden()
   page.locator("#credits-link").click();page.locator("#credits").wait_for()
   assert not errors,errors
-  print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset, flat return, Home from flat and XR, retained assets/consent, and safe session-end failure",flush=True)
+  print("NAVIGATION PASS: credits, stable setup, automatic flat door, accessible responsive icon bar, shared mute, flat/direct to AR denial/success, vertical swipe no tap, AR reset, flat return, Home from flat and XR, retained assets/consent, safe session-end failure, sharing, motion button location, delayed hints, and locked open AR placement",flush=True)
   browser.close()
 finally:server.shutdown()
