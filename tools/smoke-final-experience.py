@@ -34,7 +34,7 @@ try:
         page.locator('#wake').click();page.locator('#ready').wait_for(timeout=15000)
         page.wait_for_function("!document.querySelector('#place-screen').disabled && !document.querySelector('#place-screen').hidden",timeout=20000)
         page.screenshot(path=str(out/'door.png'));sample('door-closed')
-        page.locator('.final-debug select').select_option('cool');page.wait_for_timeout(1500)
+        page.get_by_label('Lighting simulation').select_option('cool');page.wait_for_timeout(1500)
         sample('cool-light');page.screenshot(path=str(out/'door-cool.png'))
         page.locator('#place-screen').click()
         page.wait_for_function("window.gardenFinal.diagnostics.screen.openness > 0.82",timeout=30000)
@@ -42,7 +42,7 @@ try:
         page.wait_for_function("window.gardenFinal.diagnostics.phase === 'inside'",timeout=20000)
         page.wait_for_timeout(1100);in_d=sample('inside');page.screenshot(path=str(out/'garden.png'))
         assert in_d['screen']['spillPower']>0 and in_d['screen']['lightingMode']=='demo',in_d
-        page.locator('.final-debug select').select_option('warm');page.wait_for_timeout(1400)
+        page.get_by_label('Lighting simulation').select_option('warm');page.wait_for_timeout(1400)
         sample('warm-light')
         stop=time.monotonic()+in_d['writingDuration']+12
         finale=False;looped=False

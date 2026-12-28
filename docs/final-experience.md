@@ -43,3 +43,26 @@ p95, worst frame, and CPU submission/update time) plus actual light mode and
 draw call count. Debug is off by default, no telemetry or network sampling.
 These profiles isolate real-device costs; desktop measurements do not certify
 physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
+
+
+## Frame pacing and overdraw diagnosis
+- Default render order is now front-to-back for opaque near surfaces, with the
+  actual door depth before the garden. The backdrop and dome fill remaining
+  pixels last. Stencil, projection, geometry and native resolution are unchanged.
+  The legacy order is available via order=legacy.
+- Reuse the grass mask texture result and normalized panorama direction; skip
+  wind trigonometry where the mask is zero. No texture downscaling.
+- diagnostic=1 exposes scene, order and wind switches inside one immersive
+  session after placement/opening: garden+door, door only, camera only. This
+  isolates rendering load without restarting tracking. Starts in garden mode.
+  Use profile=no-estimation to avoid requesting light estimation.
+- gpu=1 opts into sparse asynchronous timer queries, when supported. No GPU
+  queries run by default. Display XR callback timestamps and wall-clock
+  intervals separately, plus p50/p95 worst, CPU, and measured GPU p50/p95.
+- The front-to-back desktop A/B at 1080x2400 reduced sampled median GPU
+  draw time from 2.80 to 1.42 ms. The reduced-motion, fixed camera image
+  differed by <0.004 RGB intensity levels on average over the scene crop.
+  These are desktop measurements, not S22 GPU timings.
+- First direct connected S22 sampling while running no-estimation found Android
+  thermal status 3, so avoid interpreting its hot-session FPS as cold-device
+  capacity. Repeat at a lower thermal status and use in-session controls.

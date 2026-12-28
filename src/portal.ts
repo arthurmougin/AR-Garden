@@ -15,6 +15,8 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  const scene=new THREE.Scene();
  // The same exact draw batching and aperture measurements as the approved lab.
  const stats=simplifyDoor(door),a=stats.aperture,overlap=.012;
+ const opaqueDoor:THREE.Mesh[]=[];door.traverse(o=>{if(o instanceof THREE.Mesh&&o.renderOrder===20)opaqueDoor.push(o);});
+ function setFrontOrder(front:boolean){for(const mesh of opaqueDoor)mesh.renderOrder=front?-95:20;}
  door.parent?.remove(door);scene.add(door);
  const materialization=createDoorMaterialization(door);
  const stencilTop=a.top+overlap,stencilBottom=a.bottom+STENCIL_BOTTOM;
@@ -104,12 +106,15 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   blend=Math.min(1,blend+dt/.22);const ease=blend*blend*(3-2*blend);
   garden.setMrsha(from,to,sourcePower*(1-ease),targetPower*ease);
  }
- function render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true,standalone=false){
+ function render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true,standalone=false,view:"garden"|"door"|"camera"="garden"){
   if(!door.visible)return;
   inside=false;tick(time,light,wind);
-  const previous=renderer.autoClear;
+  const previous=renderer.autoClear,wasRoot=root.visible,wasAperture=aperture.visible;
+  if(view!=="garden"){root.visible=false;aperture.visible=false;}
+  if(view==="camera")door.visible=false;
   if(!standalone){renderer.autoClear=false;renderer.clear(false,true,true);}
-  renderer.render(scene,camera);renderer.autoClear=previous;
+  renderer.render(scene,camera);
+  door.visible=true;root.visible=wasRoot;aperture.visible=wasAperture;renderer.autoClear=previous;
  }
  function renderInside(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true){
   inside=true;tick(time,light,wind);aperture.visible=false;
@@ -131,7 +136,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
    door.visible=was;root.visible=false;aperture.visible=false;
   }
  }
- return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,
+ return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,setFrontOrder,
   get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return materialization.isActive;},
   get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatar.frame,apertureBottom:stencilBottom,doorCalls:stats.calls};}
  };

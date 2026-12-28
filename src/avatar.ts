@@ -160,7 +160,8 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
      warm.clear();if(savedFrame>=0)root.add(frames[savedFrame]);
    }
  }
- reset();return {root,materials,reset,tick,prewarm,points,get frame(){return frame;},get writingDuration(){return writingDuration;},get batchedWriting(){return !!writingBatch;}};
+ function setFrontOrder(front:boolean){for(const group of frames)group.traverse(o=>{if(o instanceof THREE.Mesh)o.renderOrder=front?-75:0;});}
+ reset();return {root,materials,reset,tick,prewarm,setFrontOrder,points,get frame(){return frame;},get writingDuration(){return writingDuration;},get batchedWriting(){return !!writingBatch;}};
 }
 
 

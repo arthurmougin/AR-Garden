@@ -73,14 +73,16 @@ float localLight(vec3 center,float power){
  float fall=1.-sqrt(d2/r2);
  return fall*fall*power;
 }`:''}
-vec2 project(vec3 p,vec3 a){vec3 d=normalize(p-a);return vec2(atan(d.z,d.x)/3.14159265359+.5,0.5-asin(clamp(d.y,-1.,1.))/3.14159265359);}
+vec2 projectDirection(vec3 d){return vec2(atan(d.z,d.x)/3.14159265359+.5,0.5-asin(clamp(d.y,-1.,1.))/3.14159265359);}
 void main(){
  if(vSource.x<entrance.x+.005)discard;
  vec3 d=normalize(vSource-anchor);${ground?'':'if(d.x<-.001)discard;'}
- vec2 uv=project(vSource,anchor);
+ vec2 uv=projectDirection(d);
  ${objectMask?'if(texture2D(objectMask,uv).a<.16)discard;':''}
- ${grassOnly?'if(texture2D(grass,uv).r<.25)discard;':''}
- ${motion?`float m=texture2D(grass,uv).r*wind;float wave=sin(vSource.x*.28+vSource.z*.46-time*1.65)+.35*sin(vSource.z*.82-time*2.08);vec2 shift=vec2(wave*.00045,cos(vSource.x*.21-time*1.3)*.0002)*m; uv+=shift;`:'float m=0.;float wave=0.;'}
+ ${grassOnly||motion?'float grassMask=texture2D(grass,uv).r;':''}
+ ${grassOnly?'if(grassMask<.25)discard;':''}
+ ${motion?`float m=grassMask*wind;float wave=0.;
+ if(m>0.001){wave=sin(vSource.x*.28+vSource.z*.46-time*1.65)+.35*sin(vSource.z*.82-time*2.08);vec2 shift=vec2(wave*.00045,cos(vSource.x*.21-time*1.3)*.0002)*m;uv+=shift;}`:'float m=0.;float wave=0.;'}
  ${cropped?'vec2 sampleUV=(uv-cropUV.xy)/(cropUV.zw-cropUV.xy);':'vec2 sampleUV=uv;'}
  vec4 col=texture2D(tex,sampleUV);
  ${flowerOnly?`vec2 fq=(uv-flowerUV.xy)/(flowerUV.zw-flowerUV.xy);
@@ -97,13 +99,17 @@ void main(){
   materials.push(mat);return mat;
  }
  const backdrop=new THREE.SphereGeometry(135,40,20);backdrop.translate(...anchor.toArray());
- function add(geo:THREE.BufferGeometry,mat:THREE.Material,order:number){const mesh=new THREE.Mesh(geo,mat);mesh.renderOrder=order;world.add(mesh);}
- add(backdrop,material(foundation),-80);
- add(geometry("hybrid-dome.bin"),material(foundation),-75);
- add(geometry("hybrid-terrain.bin"),material(foundation,{motion:true,nearLight:true,ground:true}),-65);
- add(geometry("hybrid-grass.bin"),material(foundation,{motion:true,nearLight:true,grassOnly:true}),-56);
- add(geometry("hybrid-objects.bin"),material(appearance,{crop:true,objectMask:true,nearLight:true}),-49);
- add(geometry("hybrid-final-flower-relief.bin"),material(appearance,{crop:true,flowerOnly:true,nearLight:true}),-43);
+ const ordered:{mesh:THREE.Mesh;legacy:number;front:number}[]=[];
+ function add(geo:THREE.BufferGeometry,mat:THREE.Material,legacy:number,front:number){const mesh=new THREE.Mesh(geo,mat);mesh.renderOrder=legacy;world.add(mesh);ordered.push({mesh,legacy,front});}
+ add(backdrop,material(foundation),-80,-50);
+ add(geometry("hybrid-dome.bin"),material(foundation),-75,-60);
+ add(geometry("hybrid-terrain.bin"),material(foundation,{motion:true,nearLight:true,ground:true}),-65,-70);
+ add(geometry("hybrid-grass.bin"),material(foundation,{motion:true,nearLight:true,grassOnly:true}),-56,-90);
+ add(geometry("hybrid-objects.bin"),material(appearance,{crop:true,objectMask:true,nearLight:true}),-49,-80);
+ add(geometry("hybrid-final-flower-relief.bin"),material(appearance,{crop:true,flowerOnly:true,nearLight:true}),-43,-85);
+ // Front-to-back saves fragment work where solid near geometry hides the dome.
+ // Keep a legacy order for controlled visual/performance comparisons.
+ function setFrontOrder(front:boolean){for(const item of ordered)item.mesh.renderOrder=front?item.front:item.legacy;}
  let stencilEnabled=true;
  function setStencil(enabled:boolean){if(stencilEnabled===enabled)return;stencilEnabled=enabled;for(const m of materials)m.stencilWrite=enabled;}
  function setFrame(t:number,wind:boolean){uniforms.time.value=t;uniforms.wind.value=wind?1:0;}
@@ -113,6 +119,6 @@ void main(){
  function setDoorLight(power:number,color:THREE.Color,sourceDirection:THREE.Vector3,direct:number){
   uniforms.doorPower.value=power;uniforms.doorTint.value.copy(color);uniforms.doorDirection.value.copy(sourceDirection);uniforms.doorDirect.value=direct;
  }
- return {world,anchor,entrance,materials,setStencil,setFrame,setMrsha,setDoorLight,uniforms};
+ return {world,anchor,entrance,materials,setStencil,setFrame,setMrsha,setDoorLight,setFrontOrder,uniforms};
 }
 export type HybridGarden=Awaited<ReturnType<typeof makeHybridGarden>>;

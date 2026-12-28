@@ -7,12 +7,13 @@ import {makeFinalPortal} from "./portal";
 import {makeHybridGarden} from "./hybridGarden";
 import {loadAvatar} from "./avatar";
 import {RoomLighting} from "./roomLighting";
+import {GpuPacing} from "./gpuPacing";
 import {P,assetURL,downloadFinal,getBuffer,type LoadUpdate} from "./finalAssets";
 export type {LoadUpdate} from "./finalAssets";
 
 export async function createScene(onProgress:(progress:LoadUpdate)=>void){
  const renderer=initRenderer(),controller=new AbortController();
- const query=new URLSearchParams(location.search),debugEnabled=query.has("debug");
+ const query=new URLSearchParams(location.search),diagnostic=query.has("diagnostic"),debugEnabled=query.has("debug")||diagnostic;
  const requested=query.get("profile");
  const profile=requested==="no-estimation"||requested==="no-avatar"||requested==="baseline"?requested:"full";
  const xrEstimate=profile!=="no-estimation"&&profile!=="baseline";
@@ -35,6 +36,14 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const xrScene=new THREE.Scene(),placementAR=makeARPlacement(doorGLTF.scene,xrScene,doorGLTF.animations);
   const screenPortal=makeFinalPortal(room.door,garden,avatar),arPortal=makeFinalPortal(placementAR.door,garden,avatar,xrAvatar,xrEstimate);
   const screenLighting=new RoomLighting(),arLighting=new RoomLighting();
+  const gpu=new GpuPacing(renderer.getContext() as WebGL2RenderingContext,debugEnabled&&query.has("gpu"));
+  let xrView:"garden"|"door"|"camera"="garden";
+  let frontOrder=query.get("order")!=="legacy",xrWind=query.get("wind")!=="off";
+  function applyOrder(){
+   garden.setFrontOrder(frontOrder);avatar.setFrontOrder(frontOrder);
+   screenPortal.setFrontOrder(frontOrder);arPortal.setFrontOrder(frontOrder);
+  }
+  applyOrder();
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const canvas=renderer.domElement;
   let session:XRSession|null=null;
@@ -50,29 +59,46 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    const o=document.createElement("option");o.value=value;o.textContent=title;demo.append(o);
   }
   demo.onchange=()=>{screenLighting.setDemo((demo.value||null) as "warm"|"cool"|"dim"|null);drawPreview();};debug.append(demo);
+  const controls=document.createElement("div");controls.className="perf-controls";controls.hidden=true;
+  function selector(label:string,items:[string,string][],value:string,change:(v:string)=>void){
+   const select=document.createElement("select");select.setAttribute("aria-label",label);
+   for(const [v,title] of items){const option=document.createElement("option");option.value=v;option.textContent=title;select.append(option);}
+   select.value=value;select.onchange=()=>{change(select.value);resetMetrics();};
+   controls.append(select);return select;
+  }
+  const viewSelect=selector("XR render test",[["garden","Garden + door"],["door","Door only"],["camera","Camera only"]],xrView,v=>{xrView=v as typeof xrView;});
+  selector("Draw order",[["legacy","Original order"],["front","Near surfaces first"]],frontOrder?"front":"legacy",v=>{frontOrder=v==="front";applyOrder();});
+  selector("Wind",[["on","Wind on"],["off","Wind off"]],xrWind?"on":"off",v=>{xrWind=v==="on";});
+  debug.append(controls);
   if(debugEnabled){document.body.append(debug);renderer.info.autoReset=false;}
-  // Allocate once. Report a frame-time distribution, not just mean FPS.
-  const intervals=new Float64Array(240);
-  let frameCount=0,fps=0,lastStats=0,previousFrame=0,submitTotal=0,intervalCount=0;
-  let p95=0,worst=0,median=0,late=0,cpuMs=0,lastSubmit=0;
-  function resetMetrics(){frameCount=0;lastStats=0;previousFrame=0;submitTotal=0;intervalCount=0;fps=0;p95=worst=median=late=cpuMs=0;}
+  // XR animation timestamp and callback wall clock can differ substantially.
+  // Collect both without per-frame allocation or forcing GPU synchronization.
+  const intervals=new Float64Array(240),wallIntervals=new Float64Array(240);
+  let frameCount=0,fps=0,lastStats=0,previousFrame=0,previousWall=0,submitTotal=0,intervalCount=0,wallCount=0;
+  let p95=0,worst=0,median=0,late=0,cpuMs=0,lastSubmit=0,wallP95=0,wallMedian=0,wallWorst=0;
+  let previousCallback=0;
+  function resetMetrics(){frameCount=0;lastStats=0;previousFrame=0;previousWall=0;submitTotal=0;intervalCount=0;wallCount=0;fps=0;p95=worst=median=late=cpuMs=wallP95=wallMedian=wallWorst=0;gpu.reset();}
   function metrics(now:number,portal:typeof screenPortal){
    if(!debugEnabled)return;
-   if(!lastStats){lastStats=previousFrame=now;return;}
-   const interval=now-previousFrame;previousFrame=now;
-   if(!session&&interval>300){resetMetrics();lastStats=previousFrame=now;debugText.textContent="SCREEN | idle (on demand)";return;}
+   const callback=previousCallback||performance.now();
+   if(!lastStats){lastStats=previousFrame=now;previousWall=callback;return;}
+   const interval=now-previousFrame,wallInterval=callback-previousWall;previousFrame=now;previousWall=callback;
+   if(!session&&interval>300){resetMetrics();lastStats=previousFrame=now;previousWall=callback;debugText.textContent="SCREEN | idle (on demand)";return;}
    if(interval>0&&intervalCount<intervals.length)intervals[intervalCount++]=interval;
+   if(wallInterval>0&&wallCount<wallIntervals.length)wallIntervals[wallCount++]=wallInterval;
    frameCount++;submitTotal+=lastSubmit;
    if(now-lastStats<1000)return;
    fps=1000*frameCount/(now-lastStats);cpuMs=submitTotal/Math.max(1,frameCount);
-   const sorted=intervals.slice(0,intervalCount).sort();
+   const sorted=intervals.slice(0,intervalCount).sort(),wall=wallIntervals.slice(0,wallCount).sort();
    median=sorted[Math.floor((sorted.length-1)*.5)]??0;
    p95=sorted[Math.floor((sorted.length-1)*.95)]??0;
    worst=sorted[sorted.length-1]??0;late=0;for(const ms of sorted)if(ms>median*1.5)late++;
-   lastStats=now;frameCount=0;submitTotal=0;intervalCount=0;
+   wallMedian=wall[Math.floor((wall.length-1)*.5)]??0;wallP95=wall[Math.floor((wall.length-1)*.95)]??0;wallWorst=wall[wall.length-1]??0;
+   lastStats=now;frameCount=0;submitTotal=0;intervalCount=0;wallCount=0;
    const d=portal.diagnostics,layer=renderer.xr.getBaseLayer() as unknown as {framebufferWidth?:number;framebufferHeight?:number;textureWidth?:number;textureHeight?:number}|null;
    const w=session?layer?.framebufferWidth??layer?.textureWidth??0:canvas.width,h=session?layer?.framebufferHeight??layer?.textureHeight??0:canvas.height;
-   debugText.textContent=(session?"XR | "+profile:"SCREEN")+" "+fps.toFixed(0)+" FPS | "+renderer.info.render.calls+" calls | "+Math.round(renderer.info.render.triangles/1000)+"k tris\n"+w+"x"+h+" | 5K textures\np95 "+p95.toFixed(1)+"ms | max "+worst.toFixed(1)+"ms | late "+late+"\nCPU "+cpuMs.toFixed(1)+"ms | light "+d.lightingMode+" | Mrsha "+(!session||xrAvatar?(d.avatarFrame+1)+"/6":"off");
+   const g=gpu.stats;
+   debugText.textContent=(session?"XR "+profile+" | "+xrView:"SCREEN")+" | "+fps.toFixed(0)+" callbacks/s\n"+renderer.info.render.calls+" calls | "+Math.round(renderer.info.render.triangles/1000)+"k tris | "+w+"x"+h+"\nXR dt p50 "+median.toFixed(1)+" p95 "+p95.toFixed(1)+" max "+worst.toFixed(1)+"ms\nwall p50 "+wallMedian.toFixed(1)+" p95 "+wallP95.toFixed(1)+" max "+wallWorst.toFixed(1)+"ms\nCPU "+cpuMs.toFixed(1)+"ms | late "+late+" | "+d.lightingMode+(query.has("gpu")?"\nGPU "+(g.available?(g.samples?g.median.toFixed(1)+"/"+g.p95.toFixed(1)+"ms (p50/p95), n="+g.samples:"sampling..."):"n/a"):"");
   }
   // Preserve a useful horizontal view of the meadow and Mrsha even in portrait.
   // AR itself always keeps the headset's/phone's real projection.
@@ -81,13 +107,14 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   function pauseFlat(){flatActive=false;if(raf){cancelAnimationFrame(raf);raf=0;}room.suspend();}
   function drawPreview(time=performance.now()){
    if(renderer.xr.isPresenting)return;
-   const began=debugEnabled?performance.now():0;
+   const began=debugEnabled?performance.now():0;if(debugEnabled)previousCallback=began;
    const dt=lastScreen?Math.max(0,Math.min(.1,(time-lastScreen)/1000)):0;lastScreen=time;
    const light=screenLighting.update(time,dt);
    if(debugEnabled)renderer.info.reset();
+   gpu.begin();
    if(screenPhase==="door"){
     room.draw();screenPortal.render(renderer,camera,time,light,!reduced.matches);
-    if(screenPortal.isOpening||screenPortal.isAppearing){if(debugEnabled)lastSubmit=performance.now()-began;metrics(time,screenPortal);queue();return;}
+    if(screenPortal.isOpening||screenPortal.isAppearing){gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;metrics(time,screenPortal);queue();return;}
     if(screenPortal.isOpen){
       screenPhase="approach";approachStart=time;approachFrom.copy(camera.position);
       room.door.updateWorldMatrix(true,false);approachTo.copy(room.door.localToWorld(new THREE.Vector3(0,1.58,-1.15)));
@@ -107,7 +134,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    }else{
     screenPortal.renderInside(renderer,camera,time,light,!reduced.matches);queue();
    }
-   if(debugEnabled)lastSubmit=performance.now()-began;
+   gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;
    metrics(time,screenPortal);
   }
   function resetScreenCamera(){
@@ -176,7 +203,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     let native=1;try{native=XRWebGLLayer.getNativeFramebufferScaleFactor(granted)||1;}catch{}
     renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);session=granted;lastXR=0;
     if(xrEstimate)void arLighting.start(granted);
-    if(debugEnabled){overlay.append(debug);demo.hidden=true;resetMetrics();}
+    if(debugEnabled){overlay.append(debug);demo.hidden=true;controls.hidden=!diagnostic;xrView="garden";viewSelect.value=xrView;resetMetrics();}
     const select=(event:XRInputSourceEvent)=>{
      if(session!==granted)return;if(!placementAR.isPlaced){placementAR.place();return;}
      const ref=renderer.xr.getReferenceSpace();if(!ref)return;const pose=event.frame.getPose(event.inputSource.targetRaySpace,ref);if(!pose)return;
@@ -186,20 +213,21 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     };
     granted.addEventListener("select",select);
     renderer.setAnimationLoop((time,frame)=>{
-     const began=debugEnabled?performance.now():0;
+     const began=debugEnabled?performance.now():0;if(debugEnabled)previousCallback=began;
      const dt=lastXR?Math.min(.1,Math.max(0,(time-lastXR)/1000)):0;lastXR=time;
      const light=arLighting.update(time,dt,frame);if(debugEnabled)renderer.info.reset();
      placementAR.update(frame,renderer.xr.getReferenceSpace());
      // One rendering pass after placement, just as in the validated WebXR lab.
-     if(placementAR.isPlaced)arPortal.render(renderer,xrCamera,time,light,!reduced.matches,true);else renderer.render(xrScene,xrCamera);
-     if(debugEnabled)lastSubmit=performance.now()-began;
+     gpu.begin();
+     if(placementAR.isPlaced)arPortal.render(renderer,xrCamera,time,light,xrWind&&!reduced.matches,true,xrView);else renderer.render(xrScene,xrCamera);
+     gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;
      metrics(time,arPortal);
     });
     granted.addEventListener("end",()=>{
      granted.removeEventListener("select",select);arPortal.close();arLighting.stop();placementAR.dispose();session=null;
      renderer.setAnimationLoop(null);renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);
      renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);
-     if(debugEnabled){document.body.append(debug);demo.hidden=false;resetMetrics();}
+     if(debugEnabled){document.body.append(debug);demo.hidden=false;controls.hidden=true;resetMetrics();}
      window.dispatchEvent(new Event("garden:ar-ended"));
     },{once:true});
     window.dispatchEvent(new CustomEvent("garden:ar-ready",{detail:{renderer,scene:xrScene,camera:xrCamera,session:granted,placement:placementAR}}));
@@ -210,7 +238,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    startScreenPlacement:startScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:room.place,resetScreenDoor:startScreen,openScreenDoor,exitScreenTour:startScreen,
    enterAR,activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
-   get diagnostics(){return {phase:screenPhase,bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,frameTimes:{median,p95,worst,late,cpuMs}};}
+   get diagnostics(){return {phase:screenPhase,bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
   };
   if(debugEnabled)Object.assign(window,{gardenFinal:api});
   return api;

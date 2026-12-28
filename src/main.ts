@@ -242,7 +242,7 @@ button("place-ar").onclick=()=>{
   if(xrState==="placed")garden?.openARDoor();else garden?.placeARDoor();
 };
 overlay.addEventListener("beforexrselect",event=>{
-  if((event.target as HTMLElement|null)?.closest("button"))event.preventDefault();
+  if((event.target as HTMLElement|null)?.closest("button,select"))event.preventDefault();
 });
 button("enter-ar").onclick=async()=>{
   if(!garden||!loaded||!storyDone||!xrSupported||current!=="dream")return;

@@ -135,3 +135,6 @@ body[data-stage=xr] .xr-instructions{visibility:visible}
 .final-debug { position:fixed; z-index:1000; top:max(6px,env(safe-area-inset-top)); right:8px; max-width:90vw; padding:6px 9px; color:#d5f3d9; background:rgba(8,17,12,.84); border-radius:8px; font:11px/1.35 monospace; pointer-events:none; }
 .final-debug pre { margin:0; white-space:pre-wrap; }
 .final-debug select { pointer-events:auto; margin:4px 0 0; color:#f4e3ba; background:#243227; border:1px solid #6c805f; max-width:100%; }
+
+.perf-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;pointer-events:auto;}
+.perf-controls select{font-size:11px;max-width:100%;}
