@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { addBackKnob } from "./doorBackKnob";
+import {GroundEstimate} from "./groundEstimate";
 
 // The original GLB contains a 0.90 x 2.00 m opening and an outer 1.10 x 2.10 m frame.
 export const DOOR = {width: .9, height: 2, frameWidth: 1.1, frameHeight: 2.1} as const;
@@ -182,93 +183,153 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
   const reticle=new THREE.Mesh(new THREE.RingGeometry(.012,.017,28),
     new THREE.MeshBasicMaterial({color:0xe9c786,side:THREE.DoubleSide,toneMapped:false,transparent:true,opacity:.8,depthTest:false}));
   reticle.visible=false;scene.add(reticle);
-  let source:XRHitTestSource|undefined;
-  let downSource:XRHitTestSource|undefined;
-  let downRaySpace:XRReferenceSpace|undefined;
-  let downSession:XRSession|undefined;
-  let rayPending=false, lastRayTime=0;
-  const lastRayPoint=new THREE.Vector3(1e6,1e6,1e6);
-  let floorY:number|undefined;
-  let fromFloorSpace=false, enabled=false, placed=false, valid=false, lastState:PlacementState|undefined;
-  const viewer=new THREE.Vector3(), viewerQ=new THREE.Quaternion(), hitNormal=new THREE.Vector3(), hitPoint=new THREE.Vector3();
-  const hitMatrix=new THREE.Matrix4(), forward=new THREE.Vector3(0,0,-1);
-  function state(next:PlacementState){ if(lastState!==next){lastState=next;emitState("ar",next);} }
-  async function init(session:XRSession, localFloor:boolean){
-    dispose();
-    fromFloorSpace=localFloor;floorY=localFloor?0:undefined;
-    downSession=session;
-    downRaySpace=await session.requestReferenceSpace(localFloor?"local-floor":"local");
-    const space=await session.requestReferenceSpace("viewer");
-    source=await session.requestHitTestSource?.({space,entityTypes:["plane"]});
-    if(!source)throw new Error("Plane hit testing is unavailable.");
-    state(floorY===undefined?"scan-floor":"scan-wall");
+  let source:XRHitTestSource|undefined,downSource:XRHitTestSource|undefined;
+  let downSession:XRSession|undefined,viewerSpace:XRReferenceSpace|undefined,activeReference:XRReferenceSpace|null=null;
+  let aimGeneration=0;
+  let rayPending=false,rayGeneration=0,lastRayTime=-Infinity,lastSampleTime=-Infinity,retryRayAfter=0;
+  let fromFloorSpace=false,enabled=false,placed=false,valid=false,lastState:PlacementState|undefined;
+  const ground=new GroundEstimate();
+  const viewer=new THREE.Vector3(),viewerQ=new THREE.Quaternion(),hitNormal=new THREE.Vector3(),hitPoint=new THREE.Vector3();
+  const hitMatrix=new THREE.Matrix4(),forward=new THREE.Vector3(0,0,-1);
+  const target=new THREE.Vector3(),normal=new THREE.Vector3(),rayPoint=new THREE.Vector3(),rayOrigin=new THREE.Vector3();
+  const sampleMatrix=new THREE.Matrix4(),samplePoint=new THREE.Vector3(),sampleNormal=new THREE.Vector3();
+  const pendingRayPoint=new THREE.Vector3();
+  const rebaseMatrix=new THREE.Matrix4(),rebaseRotation=new THREE.Quaternion();
+  function state(next:PlacementState){if(lastState!==next){lastState=next;emitState("ar",next);}}
+  const horizontalDistance=(a:THREE.Vector3,b:THREE.Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
+  function cancelAim(){
+    aimGeneration++;try{source?.cancel();}catch{/* session ended */}source=undefined;
   }
-  function activate(){enabled=true;state(floorY===undefined?"scan-floor":"scan-wall");}
-  function update(frame:XRFrame|undefined, reference:XRReferenceSpace|null){
-    if(!enabled||!source||!frame||!reference||placed)return;
+  async function acquireAim(session:XRSession,space:XRReferenceSpace){
+    const token=++aimGeneration;
+    const next=await session.requestHitTestSource?.({space,entityTypes:["plane"]});
+    if(!next)throw new Error("Plane hit testing is unavailable.");
+    if(token!==aimGeneration||downSession!==session||placed){next.cancel();return;}
+    source=next;
+  }
+  function cancelDown(){
+    rayGeneration++;rayPending=false;lastRayTime=-Infinity;lastSampleTime=-Infinity;retryRayAfter=0;
+    try{downSource?.cancel();}catch{/* session ended */}
+    downSource=undefined;
+  }
+  function onReferenceReset(event:XRReferenceSpaceEvent){
+    cancelDown();valid=false;hint.visible=false;
+    // The reset transform describes the new origin in the previous coordinates.
+    // Rebase the placed doorway if that relation is available; never re-aim it.
+    if(placed&&event.transform){
+      rebaseMatrix.fromArray(event.transform.inverse.matrix);
+      door.position.applyMatrix4(rebaseMatrix);
+      rebaseRotation.setFromRotationMatrix(rebaseMatrix);
+      door.quaternion.premultiply(rebaseRotation).normalize();
+    }
+    ground.reset(placed?door.position.y:fromFloorSpace?0:undefined,placed?"rebase":"local-floor");
+  }
+  function useReference(reference:XRReferenceSpace){
+    if(activeReference===reference)return;
+    activeReference?.removeEventListener("reset",onReferenceReset);
+    if(activeReference){cancelDown();ground.reset(placed?door.position.y:fromFloorSpace?0:undefined,placed?"rebase":"local-floor");}
+    activeReference=reference;reference.addEventListener("reset",onReferenceReset);
+  }
+  async function init(session:XRSession,localFloor:boolean){
+    dispose();
+    fromFloorSpace=localFloor;ground.reset(localFloor?0:undefined);
+    downSession=session;
+    viewerSpace=await session.requestReferenceSpace("viewer");
+    await acquireAim(session,viewerSpace);
+    state(ground.height===undefined?"scan-floor":"scan-wall");
+  }
+  function activate(){enabled=true;state(ground.height===undefined?"scan-floor":"scan-wall");}
+  function requestWallRay(reference:XRReferenceSpace,now:number){
+    const session=downSession;
+    if(!session?.requestHitTestSource||rayPending||now<retryRayAfter||now-lastRayTime<600)return;
+    // Hit-test sources are live. Keep the same ray when looking at one wall
+    // location; only reissue it when the aimed threshold actually moves.
+    if(downSource&&horizontalDistance(target,rayPoint)<.22)return;
+    const origin=rayOrigin.copy(target);origin.y=Math.max(target.y+.12,viewer.y+.20,(ground.height??viewer.y-1.6)+2.25);
+    pendingRayPoint.copy(target);lastRayTime=now;rayPending=true;
+    const token=++rayGeneration;
+    try{
+      const request=session.requestHitTestSource({space:reference,entityTypes:["plane"],
+        offsetRay:new XRRay({x:origin.x,y:origin.y,z:origin.z},{x:0,y:-1,z:0,w:0})});
+      if(!request){rayPending=false;retryRayAfter=now+3000;return;}
+      void request.then(next=>{
+        if(token!==rayGeneration||downSession!==session||activeReference!==reference){next.cancel();return;}
+        try{downSource?.cancel();}catch{/* old source ended */}
+        downSource=next;rayPoint.copy(pendingRayPoint);
+      }).catch(()=>{if(token===rayGeneration)retryRayAfter=performance.now()+3000;})
+        .finally(()=>{if(token===rayGeneration)rayPending=false;});
+    }catch{rayPending=false;retryRayAfter=now+3000;}
+  }
+  function plausibleFloor(y:number){return Number.isFinite(y)&&y<viewer.y-.25&&y>viewer.y-3.5;}
+  function sampleWallFloor(frame:XRFrame,reference:XRReferenceSpace){
+    if(!downSource||horizontalDistance(rayPoint,target)>.36)return undefined;
+    let lowest:number|undefined;
+    // A downward ray can hit furniture before the floor. If the runtime
+    // provides several horizontal planes, keep the lowest plausible one.
+    for(const result of frame.getHitTestResults(downSource)){
+      const sample=result.getPose(reference);if(!sample)continue;
+      sampleMatrix.fromArray(sample.transform.matrix);
+      sampleNormal.setFromMatrixColumn(sampleMatrix,1).normalize();
+      if(sampleNormal.dot(up)<.85)continue;
+      samplePoint.setFromMatrixPosition(sampleMatrix);
+      if(!plausibleFloor(samplePoint.y)||horizontalDistance(samplePoint,rayPoint)>.35)continue;
+      if(lowest===undefined||samplePoint.y<lowest)lowest=samplePoint.y;
+    }
+    return lowest;
+  }
+  function update(frame:XRFrame|undefined,reference:XRReferenceSpace|null){
+    if(!enabled||!frame||!reference||(!placed&&!source))return;
+    useReference(reference);
     const view=frame.getViewerPose(reference);
-    if(!view){valid=false;hint.visible=false;reticle.visible=false;state('unavailable');return;}
+    if(!view){if(!placed){valid=false;hint.visible=false;reticle.visible=false;state("unavailable");}return;}
+    const now=performance.now();
     viewer.set(view.transform.position.x,view.transform.position.y,view.transform.position.z);
     viewerQ.set(view.transform.orientation.x,view.transform.orientation.y,view.transform.orientation.z,view.transform.orientation.w);
-    reticle.position.copy(viewer).add(forward.clone().applyQuaternion(viewerQ).multiplyScalar(1.3));
-    reticle.quaternion.copy(viewerQ);reticle.visible=true;
-    // If the device supports arbitrary rays, sample the floor 10 cm in front of
-    // the wall. This avoids requiring the user to aim at the exact intersection.
-    const downHit=downSource && frame.getHitTestResults(downSource)[0]?.getPose(reference);
-    if(downHit) {
-      const downMatrix=new THREE.Matrix4().fromArray(Array.from(downHit.transform.matrix));
-      const n=new THREE.Vector3().setFromMatrixColumn(downMatrix,1).normalize();
-      const p=new THREE.Vector3().setFromMatrixPosition(downMatrix);
-      if(n.dot(up)>.85 && p.y<viewer.y-.45 && p.y>viewer.y-3.5) {
-        floorY=fromFloorSpace && Math.abs(p.y)<.22 ? 0 : p.y;
+    let hasWall=false,aimedFloor:number|undefined;
+    if(placed){
+      // Keep the ray just in front of the placed door even if the viewer turns
+      // away. Only Y can change after placement; XZ and rotation remain locked.
+      normal.copy(front).applyQuaternion(door.quaternion);normal.y=0;normal.normalize();
+      target.copy(door.position).addScaledVector(normal,.15);hasWall=true;
+    }else{
+      reticle.position.copy(forward).applyQuaternion(viewerQ).multiplyScalar(1.3).add(viewer);
+      reticle.quaternion.copy(viewerQ);reticle.visible=true;
+      const hit=source&&frame.getHitTestResults(source)[0]?.getPose(reference);
+      if(hit){
+        hitMatrix.fromArray(hit.transform.matrix);
+        hitNormal.setFromMatrixColumn(hitMatrix,1).normalize();
+        hitPoint.setFromMatrixPosition(hitMatrix);
+        if(hitNormal.dot(up)>.85&&plausibleFloor(hitPoint.y))aimedFloor=hitPoint.y;
+        else if(Math.abs(hitNormal.y)<.25){
+          normal.copy(hitNormal);normal.y=0;normal.normalize();
+          target.copy(viewer).sub(hitPoint);target.y=0;
+          const distance=target.length();
+          if(distance>=.45&&distance<=8){
+            if(normal.dot(target)<0)normal.negate();
+            target.copy(hitPoint).addScaledVector(normal,.15);hasWall=true;
+          }
+        }
       }
     }
-    const hit=frame.getHitTestResults(source)[0]?.getPose(reference);
+    // Always refine, even when local-floor supplied an initial y=0.
+    // Poll measurements at 5 Hz; the compositor/render loop stays independent.
+    if(hasWall)requestWallRay(reference,now);
+    if(now-lastSampleTime>=195){
+      lastSampleTime=now;
+      const measured=aimedFloor??(hasWall?sampleWallFloor(frame,reference):undefined);
+      if(measured!==undefined)ground.observe(measured,now,aimedFloor!==undefined?"aimed-floor":"wall-ray");
+    }
+    const floorY=ground.advance(now,placed ? .50 : .85);
+    if(placed){
+      if(floorY!==undefined)door.position.y=floorY;
+      return;
+    }
     valid=false;hint.visible=false;
-    if(hit){
-      hitMatrix.fromArray(hit.transform.matrix);
-      hitNormal.setFromMatrixColumn(hitMatrix,1).normalize();
-      hitPoint.setFromMatrixPosition(hitMatrix);
-      if(floorY===undefined && Math.abs(hitNormal.y)<.25 && downSession && downRaySpace
-        && !rayPending && (performance.now()-lastRayTime>450)
-        && lastRayPoint.distanceTo(hitPoint)>.15){
-        const normal=hitNormal.clone(); normal.y=0;normal.normalize();
-        const toViewer=viewer.clone().sub(hitPoint);toViewer.y=0;
-        if(normal.dot(toViewer)<0)normal.negate();
-        const origin=hitPoint.clone().addScaledVector(normal,.10);
-        origin.y+=.10;
-        lastRayPoint.copy(hitPoint);
-        lastRayTime=performance.now();
-        rayPending=true;
-        const old=downSource;
-        // An unsupported local-space ray is nonfatal: floor scan still works.
-        const currentSession=downSession!;
-        const currentRaySpace=downRaySpace!;
-        const downRequest = currentSession.requestHitTestSource!({
-          space:currentRaySpace,
-          entityTypes:["plane"],
-          offsetRay:new XRRay(
-            {x:origin.x,y:origin.y,z:origin.z},
-            {x:0,y:-1,z:0,w:0}
-          ),
-        });
-        if(downRequest) void downRequest.then(next=>{
-          if(downSession){downSource=next;old?.cancel();}
-          else next.cancel();
-        }).catch(()=>{}).finally(()=>{rayPending=false;});
-        else rayPending=false;
-      }
-      // A floor scan is needed only if local-floor is not provided. Refine the estimate
-      // on a clearly horizontal, low surface when local-floor is available.
-      if(hitNormal.dot(up)>.85 && hitPoint.y<viewer.y-.60){
-        if((!fromFloorSpace&&floorY===undefined)||(fromFloorSpace&&Math.abs(hitPoint.y)<.20))floorY=hitPoint.y;
-      }
-      if(floorY!==undefined){
-        const pose=wallPose(hit.transform.matrix,viewer,floorY);
-        if(pose){
-          hint.position.copy(pose.position);hint.quaternion.copy(pose.quaternion);
-          hint.visible=true;reticle.visible=false;valid=true;
-        }
+    if(hasWall&&floorY!==undefined){
+      const pose=wallPose(hitMatrix.elements,viewer,floorY);
+      if(pose){
+        hint.position.copy(pose.position);hint.quaternion.copy(pose.quaternion);
+        hint.visible=true;reticle.visible=false;valid=true;
       }
     }
     state(valid?"candidate":floorY===undefined?"scan-floor":"scan-wall");
@@ -277,18 +338,21 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
     if(!enabled||!valid||placed)return false;
     door.position.copy(hint.position);door.quaternion.copy(hint.quaternion);
     door.visible=true;hint.visible=false;reticle.visible=false;valid=false;placed=true;
-    state("placed");emitPlaced("ar",door);return true;
+    // The viewer hit test is no longer needed. Keep only the live floor ray
+    // during the garden experience, preserving the previous native ray budget.
+    cancelAim();state("placed");emitPlaced("ar",door);return true;
   }
   function reset(){
     placed=false;valid=false;door.visible=false;hint.visible=false;
-    state(floorY===undefined?"scan-floor":"scan-wall");
+    cancelDown();
+    state(ground.height===undefined?"scan-floor":"scan-wall");
+    if(!source&&downSession&&viewerSpace)void acquireAim(downSession,viewerSpace).catch(()=>{if(!placed&&downSession)state("unavailable");});
   }
   function dispose(){
-    try {source?.cancel();downSource?.cancel();} catch { /* session may already have ended */ }
-    downSource=undefined;downRaySpace=undefined;downSession=undefined;
-    rayPending=false;lastRayTime=0;lastRayPoint.set(1e6,1e6,1e6);
-    source=undefined;enabled=false;valid=false;placed=false;
-    floorY=undefined;lastState=undefined;hint.visible=false;reticle.visible=false;door.visible=false;
+    cancelAim();cancelDown();activeReference?.removeEventListener("reset",onReferenceReset);activeReference=null;
+    downSession=undefined;viewerSpace=undefined;enabled=false;valid=false;placed=false;
+    ground.reset();lastState=undefined;hint.visible=false;reticle.visible=false;door.visible=false;
   }
-  return {init,activate,update,place,reset,dispose,hint,door,get isPlaced(){return placed;}};
+  return {init,activate,update,place,reset,dispose,hint,door,get isPlaced(){return placed;},
+    get diagnostics(){return {...ground.diagnostics,rayActive:!!downSource,rayPending,placed,doorPosition:door.position.toArray()};}};
 }

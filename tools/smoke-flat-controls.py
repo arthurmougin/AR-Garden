@@ -63,8 +63,11 @@ try:
   before=diag()
   page.mouse.move(180,390);page.mouse.down();page.mouse.move(240,390,steps=6);page.mouse.up()
   page.wait_for_timeout(250)
-  after=diag();assert abs(after['flatCamera']['yaw']-before['flatCamera']['yaw'])>.12 and after['screen']['openness']==0,after
+  after=diag();assert after['flatCamera']['yaw']-before['flatCamera']['yaw']>.12 and after['screen']['openness']==0,after
   assert abs(after['flatCamera']['pitch']-before['flatCamera']['pitch'])<.03,after
+  page.mouse.move(180,390);page.mouse.down();page.mouse.move(180,430,steps=6);page.mouse.up()
+  page.wait_for_timeout(150)
+  assert diag()['flatCamera']['pitch']-after['flatCamera']['pitch']>.08
   # Open with touch + motion still active, then rotate during the approach.
   page.locator('#place-screen').click()
   page.wait_for_function("gardenFinal.diagnostics.phase==='approach'",timeout=35000)

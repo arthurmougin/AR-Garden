@@ -115,6 +115,12 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    const w=session?layer?.framebufferWidth??layer?.textureWidth??0:canvas.width,h=session?layer?.framebufferHeight??layer?.textureHeight??0:canvas.height;
    const g=gpu.stats;
    debugText.textContent=(session?"XR "+profile+" | "+xrView:"SCREEN")+" | "+fps.toFixed(0)+" callbacks/s\n"+renderer.info.render.calls+" calls | "+Math.round(renderer.info.render.triangles/1000)+"k tris | "+w+"x"+h+"\nXR dt p50 "+median.toFixed(1)+" p95 "+p95.toFixed(1)+" max "+worst.toFixed(1)+"ms\nwall p50 "+wallMedian.toFixed(1)+" p95 "+wallP95.toFixed(1)+" max "+wallWorst.toFixed(1)+"ms\nCPU "+cpuMs.toFixed(1)+"ms | late "+late+" | "+d.lightingMode+(session?" | "+lightHz+"Hz"+(pacing.state.slow?(xrEstimate?" | sustained slow / no-estimation may help":" | sustained slow"):""):"")+(query.has("gpu")?"\nGPU "+(g.available?(g.samples?g.median.toFixed(1)+"/"+g.p95.toFixed(1)+"ms (p50/p95), n="+g.samples:"sampling..."):"n/a"):"");
+   if(session){
+    const floor=placementAR.diagnostics;
+    debugText.textContent+="\nFloor "+(floor.height===null?"scanning":floor.height.toFixed(2)+"m")+
+     (floor.target!==null&&floor.height!==null&&Math.abs(floor.target-floor.height)>.02?" -> "+floor.target.toFixed(2)+"m":"")+
+     " | "+(floor.confirmed?"confirmed":floor.source??"no estimate");
+   }
   }
   // Preserve a useful horizontal view of the meadow and Mrsha even in portrait.
   // AR itself always keeps the headset's/phone's real projection.
@@ -265,7 +271,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    if(!drag.active||drag.id!==e.pointerId||!flatActive||renderer.xr.isPresenting)return;
    if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<7)return;
    drag.moved=true;
-   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;turnCamera(dx,dy);
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;turnCamera(-dx,-dy);
   });
   const finishDrag=(e:PointerEvent)=>{
    if(drag.id!==e.pointerId)return;drag.active=false;drag.id=-1;
@@ -355,7 +361,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    enterAR,activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
    setDiagnosticSpill:(enabled:boolean)=>{if(debugEnabled){garden.setDoorSpillEnabled(enabled);drawPreview();}},
-   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
+   get diagnostics(){return {phase:screenPhase,flatCamera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),doorLocal:room.door.worldToLocal(camera.position.clone()).toArray(),apertureZ:screenPortal.stats.aperture.z,yaw:cameraYaw,pitch:cameraPitch,motionStatus,posture:pose.posture},bytes:byteCount,screen:screenPortal.diagnostics,ar:arPortal.diagnostics,arGround:placementAR.diagnostics,frame:avatar.frame,writingDuration:avatar.writingDuration,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,fps,profile,xrEstimate,xrAvatar,batchedWriting:avatar.batchedWriting,view:xrView,frontOrder,xrWind,lightPolicy,lightHz,pacing:{...pacing.state},frameTimes:{median,p95,worst,late,cpuMs,wallMedian,wallP95,wallWorst,gpu:gpu.stats}};}
   };
   if(debugEnabled)Object.assign(window,{gardenFinal:api});
   return api;

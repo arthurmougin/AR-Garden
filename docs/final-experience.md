@@ -128,3 +128,28 @@ physical AR frame pacing. At 30 Hz, steady intervals should be around 33.3 ms.
   and requests each runtime asset just once.
 - python tools/smoke-final-experience.py verifies five-second avatar delay,
   lighting, finale writing and loop, as well as return to the room.
+
+## Continuous WebXR floor refinement
+- A local-floor origin provides an initial estimate only. A reusable downward
+  hit-test ray samples just ahead of the aimed wall/threshold, regardless of
+  whether local-floor is available. The ray is refreshed only when its wall
+  location moves (at most once per 600 ms), and sampled in JS at 5 Hz. Direct
+  downward-looking floor hits are accepted during placement as well.
+- Use the lowest plausible horizontal hit, require repeated consistent
+  observations, and gradually correct the estimate in both directions.
+  Larger corrections need more evidence; upward wall-ray corrections after
+  confirmation require extra persistence to reduce tabletop false positives.
+  Missing or transient hits do not erase the existing height.
+- After placement, stop the viewer hit source and retain only a local floor
+  ray at the door, not the current gaze. Only vertical position follows new
+  evidence. Reference-space reset events invalidate stale rays and rebase the
+  fixed doorway if the runtime supplies its transform. Resetting placement
+  or ending XR releases the old source(s).
+- In debug mode the XR HUD shows the floor estimate, correction target and
+  confirmation state. No additional rendering, texture or estimation feature
+  is requested. Native hit tests can still incur device-side cost.
+- Floor height/placement/refinement are regression-tested with synthetic
+  WebXR frames in node tools/test-ar-ground.mjs. A physical phone is still
+  needed to validate ARCore's surface classification and performance.
+- Flat pointer dragging now uses opposite X and Y directions; sensor
+  orientation and keyboard arrows are unchanged.

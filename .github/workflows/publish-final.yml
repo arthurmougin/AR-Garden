@@ -33,10 +33,11 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - name: Check posture calibration and XR pacing
+      - name: Check posture calibration, floor tracking and XR pacing
         run: |
           node tools/test-flat-pose.mjs
           node tools/test-xr-pacing.mjs
+          node tools/test-ar-ground.mjs
       - name: Build from approved asset allowlist (no LFS assets)
         run: python tools/build-final-experience.py
       - name: Publish final only, preserve existing experiences and labs
