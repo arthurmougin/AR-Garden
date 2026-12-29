@@ -19,6 +19,7 @@ Keep the original recordings in the category folders: inbox, menu, prologue, doo
 - **Writing**: assign a sound to Default brush stroke to reuse it across the 17 individually timed strokes; override specific strokes if desired.
 - **Timeline**: rapid audio-only previews. **Real experience**: actual visual and audio cue synchronization. Enable Sound inside the scene. The Replay related visual button jumps to the pertinent stage or writing stroke. Zone positions are starting estimates and can be edited in Advanced. Full-screen XR must be tested on a compatible device.
 - **Mix groups**: optional overall balance.
+- **Undo / Redo**: Ctrl+Z (Cmd+Z), Ctrl+Y or Ctrl+Shift+Z (Cmd+Shift+Z), or the header buttons. The most recent 100 committed edits in the current editor session are reversible, including assignments, removals, resets, timing, spatial parameters, mixer levels and project imports. A slider drag is one edit. Search/text typing keeps native undo. History resets on reload; source files and audio blobs are not deleted by undo.
 
 The source file remains on disk; assigning it copies its audio into browser IndexedDB so it can play offline in the real preview. Cue settings are saved in localStorage. If a source recording is changed on disk, refresh and reassign it. Export project backs up both the cue configuration and assigned audio; import it in another browser/origin to restore them. Large audio files make large backups.
 

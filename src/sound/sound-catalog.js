@@ -15,7 +15,7 @@ cue("write.finish","Writing complete","Writing","writing")];
 export const BY_ID=Object.fromEntries(CUES.map(c=>[c.id,c]));
 export const BUSSES=["Menu","Prologue","Door","Garden","Mrsha","Writing"];
 export const ZONES={"garden.pond":[-37,0,-12],"garden.leaves":[5,0,18],"garden.mushrooms":[21,0,-20]};
-export const defaultCue=c=>({asset:"",name:"",volume:c.group==="Garden"?.45:.8,delay:0,trim:0,duration:c.duration||0,fadeIn:c.loop?.12:.015,fadeOut:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.source==="door"?1.5:15,rolloff:1,position:ZONES[c.id]||[0,0,0],mute:false});
+export const defaultCue=c=>({asset:"",name:"",volume:c.group==="Garden"?.45:.8,delay:0,trim:0,duration:c.duration||0,fadeIn:c.loop?.12:.015,fadeOut:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
 export function defaults(){return {version:1,master:.85,buses:Object.fromEntries(BUSSES.map(x=>[x,1])),cues:Object.fromEntries(CUES.map(c=>[c.id,defaultCue(c)]))};}
 const num=(v,d,min,max)=>typeof v==="number"&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):d;
 export function normalize(raw={}){const base=defaults();base.master=num(raw.master,base.master,0,1.5);for(const b of BUSSES)base.buses[b]=num(raw.buses?.[b],1,0,1.5);
