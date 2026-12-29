@@ -6,3 +6,17 @@
 
 /* External files: visible feedback without shifting the layout. */
 .file-drop-target.drop-active{outline:2px dashed var(--accent);outline-offset:3px;background-color:#283c2d;border-radius:8px}.file-drop-target.drop-active .import-row{background:#304938}.cue.file-drop-target.drop-active{outline-offset:0;border-color:var(--accent);background:#304938}.drop-hint{color:var(--muted);font-size:11px;white-space:nowrap}#restore.file-drop-target.drop-active{color:var(--accent)}
+
+/* Music-only visual timing, compact numeric fields instead of another wall of sliders. */
+.home-intro-controls{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#141e17}
+.home-intro-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.home-intro-heading h4{margin:0;color:var(--gold);font-size:14px}
+.home-intro-heading button{font-size:11px;padding:4px 7px}
+.home-intro-controls .hint{font-size:11px;margin:6px 0 10px}
+.home-intro-grid{display:grid;grid-template-columns:minmax(0,1fr) 60px 60px;gap:6px;align-items:center;font-size:12px}
+.home-intro-grid>span{min-width:0;line-height:1.3}
+.home-intro-grid>span:nth-child(-n+3){font-size:10px;color:var(--muted)}
+.home-intro-grid input{width:100%;min-width:0;padding:5px!important;font-variant-numeric:tabular-nums}
+#home-intro-timeline{width:100%;font-size:12px;margin-top:10px}
+.home-visual-clip{background:#a28bcb!important;border-radius:4px}
+.home-visual-track .track-name{color:#c6b5e5}

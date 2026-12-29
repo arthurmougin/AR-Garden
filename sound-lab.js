@@ -1,4 +1,4 @@
-import {CUES,BY_ID,BUSSES,STROKES,PREVIEWS,defaultCue,defaults,loadSettings,saveSettings,normalize,STORAGE} from "./src/sound/sound-catalog.js";
+import {CUES,BY_ID,BUSSES,STROKES,PREVIEWS,defaultCue,defaults,loadSettings,saveSettings,normalize,STORAGE,HOME_REVEALS,defaultHomeIntro} from "./src/sound/sound-catalog.js";
 import {SoundEngine,putAudio,getAudio,audioToData} from "./src/sound/sound-engine.js";
 import {mountLibrary} from "./sound-library-ui.js";
 import {EditHistory} from "./src/sound/edit-history.js";
@@ -52,7 +52,20 @@ function renderInspector(){const c=BY_ID[selected],q=config.cues[selected],root=
  root.querySelector(".advanced-settings").ontoggle=e=>{advancedOpen=e.target.open;};
  root.querySelector("#choose-asset").onclick=()=>$("assets-tab").click();
 
- const id=selected;const visual=document.createElement("button");visual.textContent="Replay related visual";visual.style.marginTop="8px";root.querySelector(".filebox").append(visual);visual.onclick=()=>{if($("live-view").hidden)$("live-tab").click();const group=BY_ID[id].group;if(group==="Music")jump("intro");else if(group==="Menu")jump("home");else if(group==="Prologue")jump("prologue");else if(group==="Door")jump(id==="door.place"||id==="door.materialize"||id==="door.solid"?"door":"open");else if(group==="Garden")jump("open");else {const times={"mrsha.run":0,"mrsha.grass":0,"mrsha.stumble":4,"mrsha.tumble":6,"mrsha.land":8,"mrsha.shake":10,"mrsha.react":10};let time=times[id]??10.35;if(id==="write.finish")time=10.35+STROKES.reduce((sum,[,d])=>sum+d,0);else if(id.startsWith("write.")&&id!=="write.base"){const i=STROKES.findIndex(([stroke])=>id==="write."+stroke);if(i>=0)time=10.35+STROKES.slice(0,i).reduce((sum,[,d])=>sum+d,0);}jump("mrsha",Math.max(0,time-.12));}};
+ const id=selected;const visual=document.createElement("button");visual.textContent=id==="theme"?"Replay intro":"Replay related visual";visual.style.marginTop="8px";root.querySelector(".filebox").append(visual);visual.onclick=()=>{if($("live-view").hidden)$("live-tab").click();const group=BY_ID[id].group;if(group==="Music")jump("intro");else if(group==="Menu")jump("home");else if(group==="Prologue")jump("prologue");else if(group==="Door")jump(id==="door.place"||id==="door.materialize"||id==="door.solid"?"door":"open");else if(group==="Garden")jump("open");else {const times={"mrsha.run":0,"mrsha.grass":0,"mrsha.stumble":4,"mrsha.tumble":6,"mrsha.land":8,"mrsha.shake":10,"mrsha.react":10};let time=times[id]??10.35;if(id==="write.finish")time=10.35+STROKES.reduce((sum,[,d])=>sum+d,0);else if(id.startsWith("write.")&&id!=="write.base"){const i=STROKES.findIndex(([stroke])=>id==="write."+stroke);if(i>=0)time=10.35+STROKES.slice(0,i).reduce((sum,[,d])=>sum+d,0);}jump("mrsha",Math.max(0,time-.12));}};
+ if(id==="theme"){
+  const controls=document.createElement("section");controls.className="home-intro-controls";controls.setAttribute("aria-label","Home intro timing");
+  controls.innerHTML='<div class="home-intro-heading"><h4>Home intro timing</h4><button type="button" id="home-intro-reset">Reset</button></div><p class="hint">Seconds from the start of the music. Replay the intro to hear the result.</p><div class="home-intro-grid"><span></span><span>Start (s)</span><span>Fade (s)</span>'+HOME_REVEALS.map(({id:reveal,label})=>'<span>'+escape(label)+'</span>'+["start","fade"].map(key=>'<input type="number" min="0" max="'+(key==="start"?30:8)+'" step=".05" data-home-reveal="'+reveal+'" data-home-key="'+key+'" id="intro-'+reveal+'-'+key+'" aria-label="'+escape(label+" "+(key==="start"?"start":"fade duration")+" in seconds")+'" value="'+config.homeIntro[reveal][key]+'">').join("")).join("")+'</div><button type="button" id="home-intro-timeline">View timing timeline</button>';
+  root.querySelector(".filebox").insertAdjacentElement("afterend",controls);
+  controls.querySelectorAll("input").forEach(el=>el.onchange=()=>{
+   const reveal=el.dataset.homeReveal,key=el.dataset.homeKey,n=el.valueAsNumber,entry=config.homeIntro[reveal];
+   if(Number.isFinite(n))entry[key]=Math.max(0,Math.min(key==="start"?30:8,n));
+   el.value=entry[key];el.defaultValue=el.value;
+   save({label:"Intro "+HOME_REVEALS.find(r=>r.id===reveal).label+" "+key,cue:"theme"});renderTimeline();
+  });
+  controls.querySelector("#home-intro-reset").onclick=()=>{config.homeIntro=defaultHomeIntro();save({label:"Reset intro timing",cue:"theme"});renderInspector();renderTimeline();};
+  controls.querySelector("#home-intro-timeline").onclick=()=>{$("timeline-tab").click();$("scene").value="Music";$("scene").onchange();};
+ }
  bindFileDrop(root.querySelector(".filebox"),files=>void dropAudio(files,id));
  root.querySelector("#audio-file").onchange=e=>{const files=Array.from(e.target.files);e.target.value="";void dropAudio(files,id);};
  root.querySelector("#audition").onclick=async()=>{if(!await unlock())return;if(!asset(id)){toast("Assign a sound file first.");return;}stopTimeline();engine.setSpatial({ui:[0,0,-1],door:[0,0,-1.5],mrsha:[-2,0,-8],writing:[1,1,-6],[id]:[0,0,-Math.max(1,q.refDistance)]},1);void engine.play(id,{duration:q.duration|| (q.loop?6:undefined),force:true});};
@@ -66,8 +79,22 @@ async function drawWave(id){if(!asset(id)||!engine.ctx)return;try{const buffer=a
 $("reset-cue").onclick=()=>{const q=config.cues[selected],d=defaultCue(BY_ID[selected]);config.cues[selected]={...d,asset:q.asset,name:q.name};save({label:"reset "+BY_ID[selected].name,cue:selected});renderInspector();renderCues();renderTimeline();};
 function renderMixer(){$("master").value=config.master;$("master-value").textContent=Math.round(config.master*100)+"%";$("buses").innerHTML=BUSSES.map(b=>'<div class="bus"><label for="bus-'+b+'">'+b+' <output id="vol-'+b+'">'+Math.round(config.buses[b]*100)+'%</output></label><input id="bus-'+b+'" type="range" min="0" max="1.5" step=".01" value="'+config.buses[b]+'"></div>').join("");for(const b of BUSSES)bindRange($("bus-"+b),e=>{config.buses[b]=+e.target.value;$("vol-"+b).textContent=Math.round(config.buses[b]*100)+"%";save({label:b+" mix volume",group:"bus:"+b});});}
 bindRange($("master"),e=>{config.master=+e.target.value;$("master-value").textContent=Math.round(config.master*100)+"%";save({label:"master volume",group:"master"});});
-const scenario=()=>PREVIEWS[$("scene").value];
-function renderTimeline(){const {events,length}=scenario();const root=$("timeline");$("seek").max=length;root.innerHTML='<div class="timeline-ruler"><div></div><div class="ruler">'+Array.from({length:6},(_,i)=>'<span class="tick" style="left:'+(i*20)+'%">'+(i*length/5).toFixed(1)+'s</span>').join("")+'</div></div>';for(const [at,id,d] of events){const q=config.cues[id],t=at+q.delay,dur=q.duration||d|| (q.loop?length-t:.3);const row=document.createElement("div");row.className="track";row.innerHTML='<span class="track-name" title="'+escape(BY_ID[id].name)+'">'+escape(BY_ID[id].name)+'</span><div class="track-bar"><span class="clip '+(asset(id)?"":"missing")+(selected===id?" selected":"")+'" style="left:'+Math.min(100,t/length*100)+'%;width:'+Math.max(.5,Math.min(100-t/length*100,dur/length*100))+'%"></span><i class="line" style="left:'+Math.min(100,position/length*100)+'%"></i></div>';row.onclick=()=>select(id);root.append(row);}}
+const scenario=()=>{
+ const name=$("scene").value,base=PREVIEWS[name];
+ if(name!=="Music")return base;
+ const finish=Math.max(...Object.values(config.homeIntro).map(q=>q.start+q.fade))+config.cues.theme.delay;
+ return {...base,length:Math.max(base.length,Math.ceil(finish+2))};
+};
+function renderTimeline(){const {events,length}=scenario();const root=$("timeline");$("seek").max=length;root.innerHTML='<div class="timeline-ruler"><div></div><div class="ruler">'+Array.from({length:6},(_,i)=>'<span class="tick" style="left:'+(i*20)+'%">'+(i*length/5).toFixed(1)+'s</span>').join("")+'</div></div>';for(const [at,id,d] of events){const q=config.cues[id],t=at+q.delay,dur=q.duration||d|| (q.loop?length-t:.3);const row=document.createElement("div");row.className="track";row.innerHTML='<span class="track-name" title="'+escape(BY_ID[id].name)+'">'+escape(BY_ID[id].name)+'</span><div class="track-bar"><span class="clip '+(asset(id)?"":"missing")+(selected===id?" selected":"")+'" style="left:'+Math.min(100,t/length*100)+'%;width:'+Math.max(.5,Math.min(100-t/length*100,dur/length*100))+'%"></span><i class="line" style="left:'+Math.min(100,position/length*100)+'%"></i></div>';row.onclick=()=>select(id);root.append(row);}
+ if($("scene").value==="Music"){
+  const delay=config.cues.theme.delay;
+  for(const {id,label} of HOME_REVEALS){
+   const q=config.homeIntro[id],t=delay+q.start,row=document.createElement("div");row.className="track home-visual-track";
+   row.innerHTML='<span class="track-name" title="'+escape(label+" reveal")+'">'+escape(label+" reveal")+'</span><div class="track-bar"><span class="clip home-visual-clip" title="'+escape(q.start.toFixed(2)+"s after music start; "+q.fade.toFixed(2)+"s fade")+'" style="left:'+t/length*100+'%;width:'+Math.max(.5,q.fade/length*100)+'%"></span><i class="line" style="left:'+Math.min(100,position/length*100)+'%"></i></div>';
+   row.onclick=()=>{select("theme");$("intro-"+id+"-start").focus();};root.append(row);
+  }
+ }
+}
 function updateTime(){const len=scenario().length;$("time").textContent=position.toFixed(2)+" / "+len.toFixed(2)+" s";$("seek").value=position;document.querySelectorAll(".line").forEach(el=>el.style.left=position/len*100+"%");}
 function stopTimeline(reset=true){playing=false;cancelAnimationFrame(raf);engine.stopAll();$("play").textContent="▶ Play";if(reset)position=0;updateTime();}
 function frame(){if(!playing)return;const {events,length}=scenario();position=Math.max(0,engine.ctx.currentTime-started);if(position>=length){stopTimeline();return;}while(eventIndex<events.length&&events[eventIndex][0]<=position+.03){const [t,id,d]=events[eventIndex++];void engine.play(id,{duration:d,at:started+t});}const p=Math.min(1,position/10);engine.setSpatial({door:[0,0,-4],mrsha:[4-8*p,0,-36+30*p],writing:[-4,1,-6],"garden.pond":[-15,0,-20],"garden.leaves":[9,0,-27],"garden.mushrooms":[14,0,-25]},$("scene").value==="Door"?Math.max(0,Math.min(1,(position-3.85)/2.15)):1);updateTime();raf=requestAnimationFrame(frame);}

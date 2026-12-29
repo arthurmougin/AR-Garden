@@ -1,6 +1,6 @@
 // Opt-in bridge for the real production scene. Ordinary visits remain unchanged.
 import {SoundEngine} from "./sound-engine.js";
-import {loadSettings,STORAGE,STROKES,WRITING_START,WRITING_DURATION} from "./sound-catalog.js";
+import {loadSettings,STORAGE,STROKES,WRITING_START,WRITING_DURATION,defaultHomeIntro} from "./sound-catalog.js";
 export const enabled=new URLSearchParams(location.search).get("soundLab")==="1";
 export const engine=enabled?new SoundEngine():null;
 const stage=()=>document.body.dataset.stage||"warning";
@@ -22,6 +22,20 @@ function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!f
  return themeStart;
 }
 export async function activate(){if(!engine)return;await engine.unlock();engine.update(loadSettings());const themeStart=syncStage(true);void engine.warm();await themeStart;}
+// Prepare once per opening, using the scheduled audio clock when there is a theme.
+export function prepareHomeIntro(syncToTheme=false){
+ const home=document.getElementById("warning");if(!home)return;
+ const timing=enabled?loadSettings().homeIntro:defaultHomeIntro();
+ const voice=syncToTheme&&engine?.running?engine.voices.get("theme"):null;
+ const offset=voice&&engine.ctx?voice.start-engine.ctx.currentTime:0;
+ home.style.setProperty("--home-intro-offset",offset+"s");
+ home.querySelectorAll("[data-home-reveal]").forEach(el=>{
+  const q=timing[el.dataset.homeReveal];if(!q)return;
+  el.style.setProperty("--home-reveal-start",q.start+"s");
+  el.style.setProperty("--home-reveal-fade",q.fade+"s");
+ });
+ home.classList.add("home-intro-animated");
+}
 export function deactivate(){void engine?.mute();lastStage="";themeAsset="";resetGarden();}
 export function line(index){if(enabled)play("dream.line."+index);}
 let cameraPoint,worldPoint;

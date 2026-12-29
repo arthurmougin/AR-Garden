@@ -16,7 +16,7 @@ try{
  const app=page.frameLocator("iframe");
  await app.locator("#audio-enable").waitFor({state:"visible"});
  assert.equal(await app.locator("#warning-title").isVisible(),false);assert.equal(await app.locator("#audio-enable").isVisible(),true);assert.equal(await app.locator("#audio-silent").isVisible(),true);
- await app.locator("#audio-silent").click();await app.locator("#audio-choice").waitFor({state:"hidden"});assert.equal(await app.locator("#warning-title").isVisible(),true);
+ await app.locator("#audio-silent").click();await app.locator("#audio-choice").waitFor({state:"hidden"});await app.locator("#warning-title").waitFor({state:"visible"});
  assert.equal(await app.locator("#home-mute").getAttribute("aria-pressed"),"false");
  assert.equal(await page.locator("#event-log").getByText(/App theme.*trigger/).count(),0);
  await app.locator("#home-mute").click();
@@ -40,7 +40,7 @@ try{
  assert.equal(await app.locator("#warning-title").isVisible(),false);
  await app.locator("#audio-enable").click();
  await app.locator("#audio-choice").waitFor({state:"hidden"});
- assert.equal(await app.locator("#warning-title").isVisible(),true);
+ await app.locator("#warning-title").waitFor({state:"visible"});
  // Confirm the opening dialog is usable on a stand-alone mobile-size page.
  const mobile=await browser.newPage({viewport:{width:390,height:700}});
  await mobile.goto("http://127.0.0.1:5197/?soundLab=1");

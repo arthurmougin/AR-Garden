@@ -119,6 +119,7 @@ recenterButton.onclick=()=>garden?.recenterScreen();
 syncMotion();
 
 function show(page: Page) {
+  byId("warning").classList.remove("home-intro-animated");
   if(page!=="warning"&&!byId("audio-choice").hidden)dismissAudioChoice();
   byId("dream").inert=false;
   current = page;
@@ -188,7 +189,7 @@ async function chooseInitialSound(enable:boolean){
     const starting=toggleSound();
     await Promise.race([Promise.resolve(starting),new Promise<void>(resolve=>setTimeout(resolve,2000))]);
   }
-  dismissAudioChoice();byId("warning-title").focus({preventScroll:true});
+  soundPreview.prepareHomeIntro(enable);dismissAudioChoice();byId("warning").focus({preventScroll:true});
   yes.disabled=no.disabled=false;yes.textContent="Enable sound";audioChoicePending=false;
 }
 button("audio-enable").onclick=()=>chooseInitialSound(true);

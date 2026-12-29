@@ -21,25 +21,25 @@
     </div>
   </div>
   <main id="entry" class="entry" hidden>
-    <section class="page introduction" id="warning" aria-labelledby="warning-title">
+    <section class="page introduction" id="warning" aria-labelledby="warning-title" tabindex="-1">
       <div class="scene-sound"><button type="button" class="icon-button" id="home-mute" aria-label="Sound" title="Sound" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg><span class="icon-label" aria-hidden="true">Sound</span></button><button type="button" class="icon-button" id="home-share" aria-label="Share AR Garden" title="Share AR Garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span class="icon-label" aria-hidden="true">Share</span></button></div>
       <div class="page-inner">
-        <div class="intro-heading" data-reveal="0">
-          <h1 id="warning-title" class="project-title" tabindex="-1">AR Garden</h1>
-          <p class="project-subtitle">Inspired by <em>The Wandering Inn</em></p>
-          <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        <div class="intro-heading">
+          <h1 id="warning-title" class="project-title" tabindex="-1" data-home-reveal="title">AR Garden</h1>
+          <p class="project-subtitle" data-home-reveal="subtitle">Inspired by <em>The Wandering Inn</em></p>
+          <div class="ornament" aria-hidden="true" data-home-reveal="subtitle"><span></span><i></i><span></span></div>
         </div>
-        <div class="spoiler-note" data-reveal="1">
+        <div class="spoiler-note" data-home-reveal="spoiler">
           <p class="warning-label">Spoiler warning</p>
           <p class="lead">Story and visual spoilers through Chapter 7.07.</p>
         </div>
-        <div class="actions" data-reveal="2">
+        <div class="actions" data-home-reveal="actions">
           <button type="button" class="primary" id="accept">I've read that far</button>
           <a class="secondary" href="https://wanderinginn.com/2020/02/16/7-07/" target="_blank" rel="noopener noreferrer">Read Chapter 7.07</a>
         </div>
       </div>
       <p id="home-share-status" class="share-status" role="status"></p>
-      <footer data-reveal="3">Unofficial <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> fan project by <a href="https://github.com/arthurmougin" target="_blank" rel="noopener noreferrer">Arthur Mougin</a> &middot; <a href="#credits" id="credits-link">Credits</a>.</footer>
+      <footer data-home-reveal="credits">Unofficial <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> fan project by <a href="https://github.com/arthurmougin" target="_blank" rel="noopener noreferrer">Arthur Mougin</a> &middot; <a href="#credits" id="credits-link">Credits</a>.</footer>
     </section>
     <section class="page introduction credits" id="credits" aria-labelledby="credits-title" hidden>
       <div class="page-inner">

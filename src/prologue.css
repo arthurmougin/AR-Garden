@@ -18,6 +18,16 @@
 .introduction [data-reveal="3"]{animation-delay:1700ms}
 #setup .preferences [data-reveal],#setup .actions,#setup #setup-hint{animation:none;opacity:1;transform:none}
 @keyframes intro-reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+/* Keep the opening timing independent of setup, credits and subsequent visits home.
+   Delay and duration are supplied by the saved Music inspector settings. */
+#warning.home-intro-animated [data-home-reveal]{
+  animation:home-intro-reveal var(--home-reveal-fade,1.4s) cubic-bezier(.2,.7,.2,1) both;
+  animation-delay:calc(var(--home-reveal-start,0s) + var(--home-intro-offset,0s));
+}
+@keyframes home-intro-reveal{
+  from{opacity:0;transform:translateY(7px);visibility:hidden}
+  to{opacity:1;transform:none;visibility:visible}
+}
 @media(max-height:680px){
   .introduction .page-inner{padding:10px 6px}
   .introduction .ornament{margin:16px auto 20px}
@@ -70,7 +80,7 @@ body[data-stage=xr-waking] .xr-veil{visibility:visible;animation:wake-exposure v
   @keyframes wake-mask-fallback{0%{opacity:0}22%,26%{opacity:1}46%{opacity:.4}59%,65%{opacity:1}100%{opacity:0}}
 }
 @media(prefers-reduced-motion:reduce){
-  .introduction [data-reveal]{animation:none!important;opacity:1;transform:none}
+  .introduction [data-reveal],#warning.home-intro-animated [data-home-reveal]{animation:none!important;opacity:1;transform:none;visibility:visible}
   .eyelids,.xr-veil{display:none!important}
 }
 
