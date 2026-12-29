@@ -22,7 +22,17 @@ const ALL_CUES=[...CUES,...ARCHIVED_CUES];
 export const BY_ID=Object.fromEntries(ALL_CUES.map(c=>[c.id,c]));
 export const BUSSES=["Menu","Music","Prologue","Door","Garden","Mrsha","Writing"];
 export const ZONES={"garden.pond":[-37,0,-12],"garden.leaves":[5,0,18],"garden.mushrooms":[21,0,-20]};
-export const defaultCue=c=>({asset:"",name:"",volume:c.id==="mrsha.music"?.4:c.group==="Music"?.32:c.group==="Garden"?.45:.8,delay:0,trim:0,duration:c.duration||0,fadeIn:c.id==="mrsha.music"?.15:c.group==="Music"?.6:c.loop?.12:.015,fadeOut:c.id==="mrsha.music"?.5:c.group==="Music"?.7:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
+export const UI_CUE_IDS=["ui.click","ui.toggle","ui.confirm","ui.back"];
+export const isUiCue=id=>UI_CUE_IDS.includes(id);
+// Keep the recording itself and any intentional custom trim or attack settings.
+export function quickTapTiming(id,q){
+ if(isUiCue(id)&&/452621__kyles__tap-b-doux/i.test(q.name+" "+q.asset)){
+  if(q.trim===0)q.trim=.003;
+  if(q.fadeIn===.015)q.fadeIn=.002;
+ }
+ return q;
+}
+export const defaultCue=c=>({asset:"",name:"",volume:c.id==="mrsha.music"?.4:c.group==="Music"?.32:c.group==="Garden"?.45:.8,delay:0,trim:0,duration:c.duration||0,fadeIn:c.id==="mrsha.music"?.15:c.group==="Music"?.6:c.loop?.12:isUiCue(c.id)?.002:.015,fadeOut:c.id==="mrsha.music"?.5:c.group==="Music"?.7:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
 // Absolute reveal times and fade lengths, in seconds from the theme's scheduled start.
 export const HOME_REVEALS=[
  {id:"title",label:"Title",start:.25,fade:1.4},
@@ -32,11 +42,11 @@ export const HOME_REVEALS=[
  {id:"credits",label:"Credits",start:7.25,fade:1.25}
 ];
 export const defaultHomeIntro=()=>Object.fromEntries(HOME_REVEALS.map(({id,start,fade})=>[id,{start,fade}]));
-export function defaults(){return {version:1,master:.85,homeIntro:defaultHomeIntro(),buses:Object.fromEntries(BUSSES.map(x=>[x,1])),cues:Object.fromEntries(ALL_CUES.map(c=>[c.id,defaultCue(c)]))};}
+export function defaults(){return {version:2,master:.85,homeIntro:defaultHomeIntro(),buses:Object.fromEntries(BUSSES.map(x=>[x,1])),cues:Object.fromEntries(ALL_CUES.map(c=>[c.id,defaultCue(c)]))};}
 const num=(v,d,min,max)=>typeof v==="number"&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):d;
 export function normalize(raw={}){const base=defaults();base.master=num(raw.master,base.master,0,1.5);for(const b of BUSSES)base.buses[b]=num(raw.buses?.[b],1,0,1.5);
 for(const {id,start,fade} of HOME_REVEALS){base.homeIntro[id].start=num(raw.homeIntro?.[id]?.start,start,0,30);base.homeIntro[id].fade=num(raw.homeIntro?.[id]?.fade,fade,0,8);}
-for(const c of ALL_CUES){const d=base.cues[c.id],r=raw.cues?.[c.id]||{};for(const [k,min,max] of [["volume",0,2],["delay",0,30],["trim",0,3600],["duration",0,3600],["fadeIn",0,60],["fadeOut",0,60],["rate",.25,4],["variation",0,.5],["refDistance",.1,100],["rolloff",0,4]])d[k]=num(r[k],d[k],min,max);for(const k of ["loop","spatial","mute"])if(typeof r[k]==="boolean")d[k]=r[k];for(const k of ["asset","name"])if(typeof r[k]==="string")d[k]=r[k];if(Array.isArray(r.position)&&r.position.length===3)d.position=r.position.map((v,i)=>num(v,d.position[i],-200,200));}return base;}
+for(const c of ALL_CUES){const d=base.cues[c.id],r=raw.cues?.[c.id]||{};for(const [k,min,max] of [["volume",0,2],["delay",0,30],["trim",0,3600],["duration",0,3600],["fadeIn",0,60],["fadeOut",0,60],["rate",.25,4],["variation",0,.5],["refDistance",.1,100],["rolloff",0,4]])d[k]=num(r[k],d[k],min,max);for(const k of ["loop","spatial","mute"])if(typeof r[k]==="boolean")d[k]=r[k];for(const k of ["asset","name"])if(typeof r[k]==="string")d[k]=r[k];if(Array.isArray(r.position)&&r.position.length===3)d.position=r.position.map((v,i)=>num(v,d.position[i],-200,200));if((raw.version??1)<2)quickTapTiming(c.id,d);}return base;}
 export const STORAGE="ar-garden-sound-lab-v1";
 export function loadSettings(){try{return normalize(JSON.parse(localStorage.getItem(STORAGE)||"{}"));}catch{return defaults();}}
 export function saveSettings(config){localStorage.setItem(STORAGE,JSON.stringify(config));}

@@ -1,6 +1,6 @@
 import type { Camera, Object3D } from "three";
 export const enabled:boolean;
-export function activate():Promise<void>;
+export function activate(uiFeedback?:boolean):Promise<void>;
 export function deactivate():void;
 export function prepareHomeIntro(syncToTheme?:boolean):void;
 export function line(index:number):void;

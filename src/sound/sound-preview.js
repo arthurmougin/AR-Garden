@@ -1,11 +1,18 @@
 // Opt-in bridge for the real production scene. Ordinary visits remain unchanged.
 import {SoundEngine} from "./sound-engine.js";
-import {loadSettings,STORAGE,STROKES,WRITING_START,WRITING_DURATION,MR_DURATION,defaultHomeIntro} from "./sound-catalog.js";
+import {loadSettings,STORAGE,STROKES,WRITING_START,WRITING_DURATION,MR_DURATION,defaultHomeIntro,UI_CUE_IDS} from "./sound-catalog.js";
+import {attachUIFeedback} from "./ui-feedback.js";
 export const enabled=new URLSearchParams(location.search).get("soundLab")==="1";
 export const engine=enabled?new SoundEngine():null;
 const stage=()=>document.body.dataset.stage||"warning";
 const activeMode=()=>stage()==="xr"||stage()==="xr-waking"||stage()==="xr-requesting"?"ar":"screen";
 const play=(id,options)=>void engine?.play(id,options);
+function playUI(id){
+ if(!engine?.running||engine.config.cues[id].mute)return false;
+ const cue=engine.assetFor(id)?id:"ui.click";
+ if(engine.config.cues[cue].mute||!engine.assetFor(cue))return false;
+ play(cue);return true;
+}
 let themeAsset="";
 let lastStage="",lastMode="",lastDoor=0,lastAvatar=-1,lastWriting=-1,finished=false,lastUpdate=0,ambience=false,mrshaMusicNeedsStart=true;
 const gardenCues=["garden","garden.wind","garden.birds","garden.pond","garden.leaves","garden.mushrooms"];
@@ -41,13 +48,13 @@ function syncTheme(force=false){
  if(force||themeAsset!==id){themeAsset=id;engine.stop("theme");return engine.play("theme");}
 }
 function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!force&&s===lastStage)return;const previous=lastStage;lastStage=s;const themeStart=syncTheme(force);
- if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAllExcept("theme");resetGarden();}}
- else if(s==="dream"){engine.stopAllExcept("theme");resetGarden();play("dream");}
+ if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAllExcept("theme",...UI_CUE_IDS);resetGarden();}}
+ else if(s==="dream"){engine.stopAllExcept("theme",...UI_CUE_IDS);resetGarden();play("dream");}
  else if(s==="waking"||s==="xr-waking"){engine.stop("dream");play("wake",{duration:4.8});}
  else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}play("room");}
  return themeStart;
 }
-export async function activate(){if(!engine)return;await engine.unlock();engine.update(loadSettings());const themeStart=syncStage(true);void engine.warm();await themeStart;}
+export async function activate(uiFeedback=false){if(!engine)return;await engine.unlock();engine.update(loadSettings());const uiReady=engine.warmUI();const themeStart=syncStage(true);void engine.warm();if(uiFeedback){await uiReady;playUI("ui.toggle");}await themeStart;}
 // Prepare once per opening, using the scheduled audio clock when there is a theme.
 export function prepareHomeIntro(syncToTheme=false){
  const home=document.getElementById("warning");if(!home)return;
@@ -101,6 +108,6 @@ if(engine){engine.onEvent=send;engine.onError=(id,message)=>{send(id,"error: "+m
  window.addEventListener("garden:door-opened",()=>play("door.open"));
  window.addEventListener("garden:screen-approaching",()=>play("door.approach"));
  window.addEventListener("garden:screen-tour-ended",()=>{resetGarden();if(stage()==="ready")play("room");});
- document.addEventListener("click",event=>{const target=event.target.closest?.("button");if(!target||target.disabled||["sound","mute","home-mute","audio-enable","audio-silent","ready-mute","xr-mute"].includes(target.id))return;const id=target.id;play(/home|back|reset|leave|exit|skip/.test(id)?"ui.back":/motion|mrsha|height/.test(id)?"ui.toggle":/begin|wake|place|enter|continue/.test(id)?"ui.confirm":"ui.click");},true);
+ attachUIFeedback(document,playUI);
  window.addEventListener("pagehide",()=>deactivate());
 }

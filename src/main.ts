@@ -139,10 +139,10 @@ function syncSound() {
 
 }
 function dismissAudioChoice(){byId("audio-choice").hidden=true;byId("entry").hidden=false;button("home-mute").hidden=false;}
-function toggleSound() {
+function toggleSound(uiFeedback=false) {
   if(soundPreview.enabled){
     if(soundEnabled){soundEnabled=false;soundPreview.deactivate();syncSound();}
-    else {soundEnabled=true;syncSound();return soundPreview.activate().catch(()=>{soundEnabled=false;syncSound();});}
+    else {soundEnabled=true;syncSound();return soundPreview.activate(uiFeedback).catch(()=>{soundEnabled=false;syncSound();});}
     return;
   }
   if (soundEnabled) {
@@ -178,7 +178,7 @@ function chime(index: number) {
   bell.start(now);
   bell.stop(now + 1);
 }
-button("sound").onclick = button("home-mute").onclick = button("mute").onclick = button("ready-mute").onclick = button("xr-mute").onclick = toggleSound;
+button("sound").onclick = button("home-mute").onclick = button("mute").onclick = button("ready-mute").onclick = button("xr-mute").onclick = ()=>toggleSound(true);
 let audioChoicePending=false;
 async function chooseInitialSound(enable:boolean){
   if(audioChoicePending)return;audioChoicePending=true;
