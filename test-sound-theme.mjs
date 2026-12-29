@@ -6,12 +6,13 @@ const browser=await playwright.chromium.launch({headless:true,args:["--enable-we
 try{
  const page=await browser.newPage({viewport:{width:1440,height:940}});
  const errors=[];page.on("pageerror",e=>errors.push(String(e)));
- await page.addInitScript(()=>{if(!localStorage.getItem("ar-garden-sound-lab-v1"))localStorage.setItem("ar-garden-sound-lab-v1",JSON.stringify({cues:{menu:{}},master:.85}));});
+ await page.addInitScript(()=>{if(!localStorage.getItem("ar-garden-sound-lab-v1"))localStorage.setItem("ar-garden-sound-lab-v1",JSON.stringify({cues:{menu:{asset:"legacy-ambience-test",name:"former-menu.wav",volume:.41}},master:.85}));});
  await page.goto("http://127.0.0.1:5197/sound-lab.html");
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1")).cues.theme?.name?.includes("Main Theme"),null,{timeout:15000});
  const cfg=await page.evaluate(()=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1")));
  assert.equal(cfg.cues.theme.volume,.32);assert.equal(cfg.cues.theme.loop,true);assert.equal(cfg.cues.theme.spatial,false);
- assert.equal(cfg.cues.menu.asset,"");assert.equal(cfg.buses.Music,1);
+ assert.equal(cfg.cues.menu.asset,"legacy-ambience-test");assert.equal(cfg.cues.menu.name,"former-menu.wav");assert.equal(cfg.cues.menu.volume,.41);assert.equal(cfg.buses.Music,1);
+ assert.equal(await page.locator(".cue").filter({hasText:"Menu ambience"}).count(),0);
  await page.locator("#live-tab").click();await page.locator("#load-app").click();
  const app=page.frameLocator("iframe");
  await app.locator("#audio-enable").waitFor({state:"visible"});
@@ -46,6 +47,7 @@ try{
  await mobile.goto("http://127.0.0.1:5197/?soundLab=1");
  await mobile.locator("#audio-silent").click();await mobile.locator("#warning-title").waitFor({state:"visible"});
  await mobile.close();
+ assert.equal(await page.locator("#event-log").getByText(/Menu ambience/).count(),0);
  assert.deepEqual(errors,[]);
- console.log("Theme migration, first-screen opt-in, silent mode, continuous playback across setup and dream, mute/re-enable verified.");
+ console.log("Legacy ambience preserved without playback, theme migration, first-screen opt-in, silent mode, continuous playback across setup and dream, mute/re-enable verified.");
 }finally{await browser.close();}

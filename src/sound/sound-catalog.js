@@ -6,7 +6,6 @@ export const WRITING_START=10.35;
 export const WRITING_DURATION=STROKES.reduce((s,[,d])=>s+d,0);
 export const MR_DURATION=WRITING_START+WRITING_DURATION+3;
 export const CUES=[
-cue("menu","Menu ambience","Menu","ui",0,true,"Quiet bed for title, credits and setup"),
 cue("theme","App theme / background music","Music","ui",0,true,"Continuous soundtrack from first sound opt-in; separate from environmental ambience"),
 cue("ui.click","Button click","Menu"),cue("ui.toggle","Toggle / switch","Menu"),cue("ui.confirm","Confirm / placement action","Menu"),cue("ui.back","Back / reset / home","Menu"),
 cue("dream","Dream ambience","Prologue","ui",0,true),cue("dream.line.0","Dream line 1","Prologue"),cue("dream.line.1","Dream line 2","Prologue"),cue("dream.line.2","Dream line 3 • skill reveal","Prologue"),cue("wake","Dream dissolution / waking","Prologue","ui",4.8),cue("room","Room / camera ambience","Prologue","ui",0,true),
@@ -17,7 +16,10 @@ cue("mrsha.run","Pawsteps / running","Mrsha","mrsha",4,true),cue("mrsha.grass","
 cue("write.base","Default brush stroke","Writing","writing",0,true,"Assign once to cover every stroke without its own recording"),
 ...STROKES.map(([id,d],i)=>cue("write."+id,`Stroke ${String(i+1).padStart(2,"0")} · ${id}`+(i===16?" · final sweep":""),"Writing","writing",d,true,"Falls back to Default brush stroke")),
 cue("write.finish","Writing complete","Writing","writing")];
-export const BY_ID=Object.fromEntries(CUES.map(c=>[c.id,c]));
+// Retain the old assignment in backups and migrations without offering or playing it.
+export const ARCHIVED_CUES=[{...cue("menu","Menu ambience","Menu","ui",0,true,"Retired: replaced by the app theme."),archived:true}];
+const ALL_CUES=[...CUES,...ARCHIVED_CUES];
+export const BY_ID=Object.fromEntries(ALL_CUES.map(c=>[c.id,c]));
 export const BUSSES=["Menu","Music","Prologue","Door","Garden","Mrsha","Writing"];
 export const ZONES={"garden.pond":[-37,0,-12],"garden.leaves":[5,0,18],"garden.mushrooms":[21,0,-20]};
 export const defaultCue=c=>({asset:"",name:"",volume:c.id==="mrsha.music"?.4:c.group==="Music"?.32:c.group==="Garden"?.45:.8,delay:0,trim:0,duration:c.duration||0,fadeIn:c.id==="mrsha.music"?.15:c.group==="Music"?.6:c.loop?.12:.015,fadeOut:c.id==="mrsha.music"?.5:c.group==="Music"?.7:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
@@ -30,17 +32,17 @@ export const HOME_REVEALS=[
  {id:"credits",label:"Credits",start:7.25,fade:1.25}
 ];
 export const defaultHomeIntro=()=>Object.fromEntries(HOME_REVEALS.map(({id,start,fade})=>[id,{start,fade}]));
-export function defaults(){return {version:1,master:.85,homeIntro:defaultHomeIntro(),buses:Object.fromEntries(BUSSES.map(x=>[x,1])),cues:Object.fromEntries(CUES.map(c=>[c.id,defaultCue(c)]))};}
+export function defaults(){return {version:1,master:.85,homeIntro:defaultHomeIntro(),buses:Object.fromEntries(BUSSES.map(x=>[x,1])),cues:Object.fromEntries(ALL_CUES.map(c=>[c.id,defaultCue(c)]))};}
 const num=(v,d,min,max)=>typeof v==="number"&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):d;
 export function normalize(raw={}){const base=defaults();base.master=num(raw.master,base.master,0,1.5);for(const b of BUSSES)base.buses[b]=num(raw.buses?.[b],1,0,1.5);
 for(const {id,start,fade} of HOME_REVEALS){base.homeIntro[id].start=num(raw.homeIntro?.[id]?.start,start,0,30);base.homeIntro[id].fade=num(raw.homeIntro?.[id]?.fade,fade,0,8);}
-for(const c of CUES){const d=base.cues[c.id],r=raw.cues?.[c.id]||{};for(const [k,min,max] of [["volume",0,2],["delay",0,30],["trim",0,3600],["duration",0,3600],["fadeIn",0,60],["fadeOut",0,60],["rate",.25,4],["variation",0,.5],["refDistance",.1,100],["rolloff",0,4]])d[k]=num(r[k],d[k],min,max);for(const k of ["loop","spatial","mute"])if(typeof r[k]==="boolean")d[k]=r[k];for(const k of ["asset","name"])if(typeof r[k]==="string")d[k]=r[k];if(Array.isArray(r.position)&&r.position.length===3)d.position=r.position.map((v,i)=>num(v,d.position[i],-200,200));}return base;}
+for(const c of ALL_CUES){const d=base.cues[c.id],r=raw.cues?.[c.id]||{};for(const [k,min,max] of [["volume",0,2],["delay",0,30],["trim",0,3600],["duration",0,3600],["fadeIn",0,60],["fadeOut",0,60],["rate",.25,4],["variation",0,.5],["refDistance",.1,100],["rolloff",0,4]])d[k]=num(r[k],d[k],min,max);for(const k of ["loop","spatial","mute"])if(typeof r[k]==="boolean")d[k]=r[k];for(const k of ["asset","name"])if(typeof r[k]==="string")d[k]=r[k];if(Array.isArray(r.position)&&r.position.length===3)d.position=r.position.map((v,i)=>num(v,d.position[i],-200,200));}return base;}
 export const STORAGE="ar-garden-sound-lab-v1";
 export function loadSettings(){try{return normalize(JSON.parse(localStorage.getItem(STORAGE)||"{}"));}catch{return defaults();}}
 export function saveSettings(config){localStorage.setItem(STORAGE,JSON.stringify(config));}
 export const PREVIEWS={
 "Music":{length:30,events:[[0,"theme"]]},
-"Menu":{length:8,events:[[0,"theme"],[0,"menu"],[1,"ui.click"],[2,"ui.toggle"],[3.5,"ui.confirm"],[6,"ui.back"]]},
+"Menu":{length:8,events:[[0,"theme"],[1,"ui.click"],[2,"ui.toggle"],[3.5,"ui.confirm"],[6,"ui.back"]]},
 "Prologue":{length:16,events:[[0,"dream"],[.5,"dream.line.0"],[3,"dream.line.1"],[5.9,"dream.line.2"],[8.4,"wake"],[13.2,"room"]]},
 "Door":{length:9,events:[[0,"door.place"],[0,"door.materialize"],[2.4,"door.solid"],[3,"door.knob"],[3.35,"door.latch"],[3.85,"door.hinge"],[3.85,"garden"],[6,"door.open"],[6.1,"door.approach"]]},
 "Garden":{length:15,events:[[0,"garden"],[0,"garden.wind"],[0,"garden.birds"],[0,"garden.pond"],[0,"garden.leaves"],[0,"garden.mushrooms"]]},

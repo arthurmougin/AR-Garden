@@ -23,9 +23,9 @@ function startMrshaMusic(time){
 function resetGarden(){engine?.stopGroup("Garden");engine?.stopGroup("Door");resetMrsha();lastDoor=0;ambience=false;}
 function syncTheme(force=false){if(!engine?.running)return;const q=engine.config.cues.theme;const id=q.mute?"":q.asset;if(!id){if(themeAsset)engine.stop("theme");themeAsset="";return;}if(force||themeAsset!==id){themeAsset=id;engine.stop("theme");return engine.play("theme");}}
 function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!force&&s===lastStage)return;const previous=lastStage;lastStage=s;const themeStart=syncTheme(force);
- if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAllExcept("theme");resetGarden();play("menu");}}
+ if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAllExcept("theme");resetGarden();}}
  else if(s==="dream"){engine.stopAllExcept("theme");resetGarden();play("dream");}
- else if(s==="waking"||s==="xr-waking"){engine.stop("dream");engine.stop("menu");play("wake",{duration:4.8});}
+ else if(s==="waking"||s==="xr-waking"){engine.stop("dream");play("wake",{duration:4.8});}
  else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}play("room");}
  return themeStart;
 }

@@ -38,8 +38,8 @@ try {
  // Dropping on a cue's file box assigns directly (not disk import).
  const one="__direct_drop_"+stamp+".wav";
  assert.deepEqual(await drop(".quick-file summary",[audio(one)],".filebox"),{highlight:true,cancelled:true});
- await page.waitForFunction(name=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1"))?.cues.menu.name===name,one);
- await page.locator("#undo").click();assert.equal((await cfg()).cues.menu.asset,"");await page.locator("#redo").click();assert.equal((await cfg()).cues.menu.name,one);
+ await page.waitForFunction(name=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1"))?.cues["ui.click"].name===name,one);
+ await page.locator("#undo").click();assert.equal((await cfg()).cues["ui.click"].asset,"");await page.locator("#redo").click();assert.equal((await cfg()).cues["ui.click"].name,one);
  const dream="__cue_drop_"+stamp+".wav";
  await page.locator(".cue").filter({hasText:"Dream ambience"}).evaluate((el,bytes)=>{
   const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],"__cue_drop_test.wav",{type:"audio/wav"}));

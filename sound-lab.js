@@ -6,12 +6,12 @@ import {bindFileDrop,hasExternalFiles,isAudioFile,isProjectFile} from "./src/sou
 const $=id=>document.getElementById(id);
 // Migrate existing mixes once, keeping all other user assignments intact.
 let seedTheme=false;try{const old=JSON.parse(localStorage.getItem(STORAGE)||"null");seedTheme=!!old?.cues&&!Object.hasOwn(old.cues,"theme");}catch{}
-let config=loadSettings(),selected="menu",missingOnly=false,playing=false,started=0,position=0,eventIndex=0,iframe=null,appReady=false,jumpPending=null,toastTimer,raf=0;
+let config=loadSettings(),selected="ui.click",missingOnly=false,playing=false,started=0,position=0,eventIndex=0,iframe=null,appReady=false,jumpPending=null,toastTimer,raf=0;
 const history=new EditHistory(config);
 const engine=new SoundEngine(config);const escape=s=>String(s).replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 const asset=id=>config.cues[id].asset||(id.startsWith("write.")&&id!=="write.finish"?config.cues["write.base"].asset:"");
 function toast(text){$("toast").textContent=text;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),4000);}
-function log(id,state){if(!$("event-log").children.length)$("event-log").textContent="";const line=document.createElement("div");line.className="log-entry"+(state.startsWith("error")?" error":"");if(BY_ID[id]){line.style.cursor="pointer";line.onclick=()=>select(id);}line.textContent=new Date().toLocaleTimeString()+"  "+(BY_ID[id]?.name||id)+"  ·  "+state;$("event-log").prepend(line);while($("event-log").children.length>80)$("event-log").lastElementChild.remove();}
+function log(id,state){if(!$("event-log").children.length)$("event-log").textContent="";const line=document.createElement("div");line.className="log-entry"+(state.startsWith("error")?" error":"");if(BY_ID[id]&&!BY_ID[id].archived){line.style.cursor="pointer";line.onclick=()=>select(id);}line.textContent=new Date().toLocaleTimeString()+"  "+(BY_ID[id]?.name||id)+"  ·  "+state;$("event-log").prepend(line);while($("event-log").children.length>80)$("event-log").lastElementChild.remove();}
 engine.onEvent=log;engine.onError=(id,message)=>{log(id,"error: "+message);toast(message);};
 function renderHistory(){
  const undo=$("undo"),redo=$("redo");undo.disabled=!history.canUndo;redo.disabled=!history.canRedo;
@@ -20,7 +20,7 @@ function renderHistory(){
 }
 function save(options={}){if(options.record!==false)history.record(config,options);try{saveSettings(config);engine.update(config);$("saved").textContent="Saved locally";}catch(e){$("saved").textContent="Unable to save";toast(e.message);}renderCount();renderHistory();}
 function bindRange(el,onInput){el.oninput=onInput;for(const event of ["pointerdown","change","pointercancel","blur","keyup"])el.addEventListener(event,()=>history.endGroup());}
-function historyAction(direction){const state=history[direction]();if(!state)return;stopTimeline(false);config=state.config;if(state.cue&&BY_ID[state.cue])selected=state.cue;save({record:false});renderAll();library.render();toast((direction==="undo"?"Undid: ":"Redid: ")+state.label);}
+function historyAction(direction){const state=history[direction]();if(!state)return;stopTimeline(false);config=state.config;if(state.cue&&BY_ID[state.cue]&&!BY_ID[state.cue].archived)selected=state.cue;save({record:false});renderAll();library.render();toast((direction==="undo"?"Undid: ":"Redid: ")+state.label);}
 function historyShortcut(e){
  if(e.defaultPrevented||e.altKey||!(e.ctrlKey||e.metaKey))return;
  const key=e.key.toLowerCase(),direction=key==="z"?(e.shiftKey?"redo":"undo"):key==="y"&&!e.shiftKey?"redo":null;
@@ -36,7 +36,7 @@ window.addEventListener("keydown",historyShortcut);
 function renderCount(){const assigned=CUES.filter(c=>asset(c.id)).length;$("assigned").textContent=assigned+" / "+CUES.length;$("count").textContent=CUES.length+" sounds";}
 async function unlock(){if(!engine.running){try{await engine.unlock();$("unlock").textContent="Audio enabled";void engine.warm();}catch(e){toast("Audio could not start: "+e.message);return false;}}return true;}
 $("unlock").onclick=async()=>{if(engine.running){stopTimeline();await engine.mute();$("unlock").textContent="Enable audio";}else await unlock();};
-function select(id){history.endGroup();selected=id;renderCues();renderInspector();renderTimeline();library?.selected();}
+function select(id){if(!BY_ID[id]||BY_ID[id].archived)return;history.endGroup();selected=id;renderCues();renderInspector();renderTimeline();library?.selected();}
 function renderCues(){const query=$("search").value.toLowerCase(),root=$("cue-list");root.replaceChildren();for(const group of BUSSES){const items=CUES.filter(c=>c.group===group&&(!missingOnly||!asset(c.id))&&(!query||[c.id,c.name,c.group].some(v=>v.toLowerCase().includes(query))));if(!items.length)continue;const heading=document.createElement("div");heading.className="group-title";heading.textContent=group;root.append(heading);for(const c of items){const b=document.createElement("button");b.className="cue"+(c.id===selected?" active":"");const q=config.cues[c.id];b.innerHTML='<i class="dot '+(q.asset?"assigned":asset(c.id)?"inherited":"")+'"></i><span class="name">'+escape(c.name)+'</span><small>'+(q.mute?"Muted":c.source==="ui"?"2D":"3D")+'</small>';b.title=c.name+" — drop an audio file to assign";b.onclick=()=>select(c.id);bindFileDrop(b,files=>void dropAudio(files,c.id));root.append(b);}}}
 $("search").oninput=renderCues;$("all").onclick=()=>{missingOnly=false;$("all").classList.add("active");$("missing").classList.remove("active");renderCues();};$("missing").onclick=()=>{missingOnly=true;$("missing").classList.add("active");$("all").classList.remove("active");renderCues();};
 const fields=[["volume","Volume",0,2,.01,"%"],["delay","Trigger delay",0,10,.01,"s"],["trim","Clip start / trim",0,120,.01,"s"],["duration","Play duration · 0 = full clip / loop",0,120,.01,"s"],["fadeIn","Fade in",0,10,.01,"s"],["fadeOut","Fade out",0,10,.01,"s"],["rate","Playback speed / pitch",.25,4,.01,"×"],["variation","Random pitch variation",0,.5,.01,"%"],["refDistance","3D reference distance",.1,100,.1,"m"],["rolloff","Distance falloff",0,4,.05,"×"]];
@@ -111,7 +111,7 @@ async function dropAudio(files,id=selected){
  try{await assignAsset(files[0],undefined,id);}catch{}
 }
 async function assignAsset(file,key,id=selected){if(!await unlock())return;try{key=await putAudio(file,key);await engine.decode(key);const x=config.cues[id];x.asset=key;x.name=file.name;save({label:"assign "+file.name+" to "+BY_ID[id].name,cue:id});renderCues();renderInspector();renderTimeline();library.render();toast("Assigned "+file.name+" to "+BY_ID[id].name);}catch(err){toast("Cannot decode this audio: "+err.message);throw err;}}
-const library=mountLibrary({assign:assignAsset,selectedName:()=>BY_ID[selected].name,assignmentCount:id=>Object.values(config.cues).filter(q=>q.asset===id).length,notify:toast});
+const library=mountLibrary({assign:assignAsset,selectedName:()=>BY_ID[selected].name,assignmentCount:id=>CUES.filter(c=>config.cues[c.id].asset===id).length,notify:toast});
 function switchTab(name){const tabs={assets:"Sound library",timeline:"Audio timeline",live:"Real experience"};for(const k of Object.keys(tabs)){$(k+"-tab").classList.toggle("active",k===name);$(k+"-view").hidden=k!==name;}$("workspace-title").textContent=tabs[name];if(name==="assets"){stopTimeline();if(iframe)iframe.contentWindow.postMessage({type:"garden-sound-preview-mute",muted:true},location.origin);void library.refresh();}else {library.stop();if(name==="timeline")unload();else {stopTimeline();if(iframe)iframe.contentWindow.postMessage({type:"garden-sound-preview-mute",muted:false},location.origin);}}}
 $("assets-tab").onclick=()=>switchTab("assets");$("timeline-tab").onclick=()=>switchTab("timeline");$("live-tab").onclick=()=>switchTab("live");
 const appURL="./index.html?soundLab=1";
