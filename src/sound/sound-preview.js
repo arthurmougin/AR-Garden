@@ -1,17 +1,25 @@
 // Opt-in bridge for the real production scene. Ordinary visits remain unchanged.
 import {SoundEngine} from "./sound-engine.js";
-import {loadSettings,STORAGE,STROKES,WRITING_START,WRITING_DURATION,defaultHomeIntro} from "./sound-catalog.js";
+import {loadSettings,STORAGE,STROKES,WRITING_START,WRITING_DURATION,MR_DURATION,defaultHomeIntro} from "./sound-catalog.js";
 export const enabled=new URLSearchParams(location.search).get("soundLab")==="1";
 export const engine=enabled?new SoundEngine():null;
 const stage=()=>document.body.dataset.stage||"warning";
 const activeMode=()=>stage()==="xr"||stage()==="xr-waking"||stage()==="xr-requesting"?"ar":"screen";
 const play=(id,options)=>void engine?.play(id,options);
 let themeAsset="";
-let lastStage="",lastMode="",lastDoor=0,lastAvatar=-1,lastWriting=-1,finished=false,lastUpdate=0,ambience=false;
+let lastStage="",lastMode="",lastDoor=0,lastAvatar=-1,lastWriting=-1,finished=false,lastUpdate=0,ambience=false,mrshaMusicNeedsStart=true;
 const gardenCues=["garden","garden.wind","garden.birds","garden.pond","garden.leaves","garden.mushrooms"];
-const mrshaCues=["mrsha.run","mrsha.grass","mrsha.stumble","mrsha.tumble","mrsha.land","mrsha.shake","mrsha.react"];
+const mrshaCues=["mrsha.music","mrsha.run","mrsha.grass","mrsha.stumble","mrsha.tumble","mrsha.land","mrsha.shake","mrsha.react"];
 function send(id,state){if(window.parent!==window)window.parent.postMessage({type:"garden-sound-event",id,state},location.origin);}
-function resetMrsha(){engine?.stopGroup("Mrsha");engine?.stopGroup("Writing");lastAvatar=-1;lastWriting=-1;finished=false;}
+function resetMrsha(){engine?.stopGroup("Mrsha");engine?.stopGroup("Writing");lastAvatar=-1;lastWriting=-1;finished=false;mrshaMusicNeedsStart=true;}
+function startMrshaMusic(time){
+ if(!engine?.running)return;
+ const q=engine.config.cues["mrsha.music"],duration=MR_DURATION-q.delay,offset=Math.max(0,time-q.delay);
+ // Schedule against the animation clock, including mid-animation preview seeks.
+ if(duration>0&&offset<duration&&(q.duration===0||offset<q.duration)){
+  play("mrsha.music",{duration,offset,at:engine.ctx.currentTime-time});
+ }
+}
 function resetGarden(){engine?.stopGroup("Garden");engine?.stopGroup("Door");resetMrsha();lastDoor=0;ambience=false;}
 function syncTheme(force=false){if(!engine?.running)return;const q=engine.config.cues.theme;const id=q.mute?"":q.asset;if(!id){if(themeAsset)engine.stop("theme");themeAsset="";return;}if(force||themeAsset!==id){themeAsset=id;engine.stop("theme");return engine.play("theme");}}
 function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!force&&s===lastStage)return;const previous=lastStage;lastStage=s;const themeStart=syncTheme(force);
@@ -56,6 +64,7 @@ export function portal({mode,camera,door,world,avatar,avatarTime,openness,doorTi
  } else if(!appearing&&ambience){resetGarden();play("room");}
  if(avatarTime<0){if(lastAvatar>=0)resetMrsha();return;}
  if(lastAvatar<0||avatarTime<lastAvatar){resetMrsha();if(avatarTime<4){play("mrsha.run",{duration:4-avatarTime});play("mrsha.grass",{duration:4-avatarTime});}if(avatarTime>.2)lastAvatar=avatarTime-.01;}
+ if(mrshaMusicNeedsStart){mrshaMusicNeedsStart=false;startMrshaMusic(avatarTime);}
  for(const [at,id] of [[4,"mrsha.stumble"],[6,"mrsha.tumble"],[8,"mrsha.land"],[10,"mrsha.shake"],[10,"mrsha.react"]])if(cross(avatarTime,lastAvatar,at))play(id);
  if(avatarTime>=4&&lastAvatar<4){engine.stop("mrsha.run");engine.stop("mrsha.grass");}
  let start=WRITING_START;
