@@ -13,6 +13,15 @@ try{
  assert.equal(cfg.cues.theme.volume,.32);assert.equal(cfg.cues.theme.loop,true);assert.equal(cfg.cues.theme.spatial,false);
  assert.equal(cfg.cues.menu.asset,"legacy-ambience-test");assert.equal(cfg.cues.menu.name,"former-menu.wav");assert.equal(cfg.cues.menu.volume,.41);assert.equal(cfg.buses.Music,1);
  assert.equal(await page.locator(".cue").filter({hasText:"Menu ambience"}).count(),0);
+ // The Prologue timeline shows the conditional transition, not a new theme cue.
+ await page.locator(".cue").filter({hasText:"App theme / background music"}).click();
+ await page.locator("#num-fadeOut").fill("1.15");await page.locator("#num-fadeOut").press("Tab");
+ await page.locator("#timeline-tab").click();await page.locator("#scene").selectOption("Prologue");
+ assert.equal(await page.locator(".theme-transition-track").count(),1);
+ assert.match(await page.locator(".theme-fade-clip").getAttribute("title"),/1.15s fade/);
+ await page.locator(".theme-transition-track").click();assert.equal(await page.locator("#num-fadeOut").inputValue(),"1.15");
+ await page.locator("#play").click();await page.waitForTimeout(500);await page.locator("#stop").click();
+ assert.equal(await page.locator("#event-log").getByText(/App theme.*trigger/).count(),0);
  await page.locator("#live-tab").click();await page.locator("#load-app").click();
  const app=page.frameLocator("iframe");
  await app.locator("#audio-enable").waitFor({state:"visible"});
@@ -23,11 +32,25 @@ try{
  await app.locator("#home-mute").click();
  await page.locator("#event-log").getByText(/App theme.*trigger/).waitFor({timeout:15000});
  await app.locator("#accept").click();await app.locator("#setup").waitFor({state:"visible"});
+ const frame=page.frames().find(f=>f.url().includes("soundLab=1"));
+ await frame.evaluate(async()=>{const resource=performance.getEntriesByType("resource").find(e=>new URL(e.name).pathname.endsWith("/src/sound/sound-preview.js"));const {engine}=await import(resource.name);window.__themeEngine=engine;});
+ await frame.waitForFunction(()=>window.__themeEngine.voices.has("theme"));
+ await frame.evaluate(()=>{const e=window.__themeEngine,voice=e.voices.get("theme"),stop=e.stop.bind(e);window.__themeStopAt=null;window.__themeEndAt=null;voice.source.addEventListener("ended",()=>window.__themeEndAt=e.ctx.currentTime);e.stop=(id,fade,clear)=>{if(id==="theme"&&e.voices.has("theme"))window.__themeStopAt=e.ctx.currentTime;return stop(id,fade,clear);};});
  await app.locator("#begin").click();await app.locator("#dream").waitFor({state:"visible"});
+ await page.locator("#event-log").getByText(/App theme.*fade out.*1.15s/).waitFor();
+ await frame.waitForFunction(()=>window.__themeEndAt!==null&&window.__themeStopAt!==null);
+ const fadeElapsed=await frame.evaluate(()=>window.__themeEndAt-window.__themeStopAt);
+ assert.ok(fadeElapsed>=1.10&&fadeElapsed<1.6,"Actual fade duration "+fadeElapsed);
+ assert.equal(await frame.evaluate(()=>window.__themeEngine.voices.has("theme")),false);
  assert.equal(await page.locator("#event-log").getByText(/App theme.*trigger/).count(),1);
  assert.equal(await app.locator("#mute").getAttribute("aria-pressed"),"true");
  await app.locator("#mute").click();assert.equal(await app.locator("#mute").getAttribute("aria-pressed"),"false");
- await app.locator("#mute").click();await page.waitForFunction(()=>[...document.querySelectorAll("#event-log .log-entry")].filter(x=>/App theme.*trigger/.test(x.textContent)).length===2);
+ await app.locator("#mute").click();await app.locator("#mute").waitFor({state:"visible"});
+ await page.waitForTimeout(250);assert.equal(await page.locator("#event-log").getByText(/App theme.*trigger/).count(),1);
+ assert.equal(await frame.evaluate(()=>window.__themeEngine.voices.has("theme")),false);
+ // Returning to the menu starts the theme again.
+ await page.locator('[data-jump="home"]').click();await app.locator("#warning-title").waitFor({state:"visible"});
+ await page.waitForFunction(()=>[...document.querySelectorAll("#event-log .log-entry")].filter(x=>/App theme.*trigger/.test(x.textContent)).length===2);
  // Reload the preview and test direct opt-in as well.
  await page.locator("#unload-app").click();await page.locator("#load-app").click();
  await app.locator("#audio-enable").waitFor({state:"visible"});
@@ -49,5 +72,5 @@ try{
  await mobile.close();
  assert.equal(await page.locator("#event-log").getByText(/Menu ambience/).count(),0);
  assert.deepEqual(errors,[]);
- console.log("Legacy ambience preserved without playback, theme migration, first-screen opt-in, silent mode, continuous playback across setup and dream, mute/re-enable verified.");
+ console.log("Legacy ambience preserved without playback, theme migration, first-screen opt-in, silent mode, menu playback, actual prologue fade-out, no prologue restart, return-home restart, mute/re-enable verified.");
 }finally{await browser.close();}

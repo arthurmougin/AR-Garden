@@ -6,7 +6,7 @@ export const WRITING_START=10.35;
 export const WRITING_DURATION=STROKES.reduce((s,[,d])=>s+d,0);
 export const MR_DURATION=WRITING_START+WRITING_DURATION+3;
 export const CUES=[
-cue("theme","App theme / background music","Music","ui",0,true,"Continuous soundtrack from first sound opt-in; separate from environmental ambience"),
+cue("theme","App theme / background music","Music","ui",0,true,"Soundtrack for the title, credits and setup. Fades out when the prologue begins; restarts only when returning to the menu."),
 cue("ui.click","Button click","Menu"),cue("ui.toggle","Toggle / switch","Menu"),cue("ui.confirm","Confirm / placement action","Menu"),cue("ui.back","Back / reset / home","Menu"),
 cue("dream","Dream ambience","Prologue","ui",0,true),cue("dream.line.0","Dream line 1","Prologue"),cue("dream.line.1","Dream line 2","Prologue"),cue("dream.line.2","Dream line 3 • skill reveal","Prologue"),cue("wake","Dream dissolution / waking","Prologue","ui",4.8),cue("room","Room / camera ambience","Prologue","ui",0,true),
 cue("door.place","Door placement","Door","door"),cue("door.materialize","Magic materialisation","Door","door",2.4),cue("door.solid","Door solidifies","Door","door"),cue("door.knob","Knob turn","Door","door",.35),cue("door.latch","Latch release","Door","door"),cue("door.hinge","Hinge & wooden creak","Door","door"),cue("door.open","Door reaches open position","Door","door"),cue("door.approach","Approach threshold","Door","ui"),

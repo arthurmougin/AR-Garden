@@ -30,7 +30,14 @@ export class SoundEngine{
  let panner;if(q.spatial){panner=ctx.createPanner();panner.panningModel="HRTF";panner.distanceModel="inverse";panner.refDistance=q.refDistance;panner.rolloffFactor=q.rolloff;panner.maxDistance=200;source.connect(env).connect(level).connect(panner).connect(gate);}else source.connect(env).connect(level).connect(gate);
  gate.connect(this.buses[c.group]);const voice={id,source,env,level,gate,panner,start};this.voices.set(id,voice);this.positionVoice(voice);source.onended=()=>{if(this.voices.get(id)===voice){this.voices.delete(id);this.onEvent(id,"end");}for(const n of [source,env,level,panner,gate])n?.disconnect();};
  try{source.start(start,sampleOffset);if(Number.isFinite(remaining))source.stop(start+remaining+.005);}catch(e){this.voices.delete(id);this.onError(id,e.message);}}
- stop(id,fade,clear=true){if(clear)this.pending?.delete(id);const v=this.voices.get(id);if(!v)return;this.voices.delete(id);const t=this.ctx.currentTime,d=Math.max(.005,fade??this.config.cues[id].fadeOut);try{v.env.gain.cancelAndHoldAtTime(t);v.env.gain.linearRampToValueAtTime(0,t+d);v.source.stop(t+d+.005);}catch{try{v.source.stop();}catch{}}}
+ stop(id,fade,clear=true){if(clear)this.pending?.delete(id);const v=this.voices.get(id);if(!v)return;this.voices.delete(id);const t=this.ctx.currentTime,d=Math.max(.005,fade??this.config.cues[id].fadeOut);try{
+ if(v.start>t){v.source.stop(t);return;}
+ const gain=v.env.gain;
+ // Safari and older Web Audio implementations may not support cancelAndHoldAtTime.
+ if(typeof gain.cancelAndHoldAtTime==="function")gain.cancelAndHoldAtTime(t);
+ else{const current=gain.value;gain.cancelScheduledValues(t);gain.setValueAtTime(current,t);}
+ gain.linearRampToValueAtTime(0,t+d);v.source.stop(t+d+.005);
+ }catch{try{v.source.stop();}catch{}}}
  stopGroup(group){for(const id of Object.keys(this.config.cues))if(BY_ID[id].group===group)this.stop(id);}
  stopAllExcept(...ids){const keep=new Set(ids);for(const id of this.pending?.keys()||[])if(!keep.has(id))this.pending.delete(id);for(const id of [...this.voices.keys()])if(!keep.has(id))this.stop(id);}
  stopAll(){this.generation++;this.pending?.clear();for(const id of [...this.voices.keys()])this.stop(id);}

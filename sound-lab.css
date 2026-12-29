@@ -20,3 +20,5 @@
 #home-intro-timeline{width:100%;font-size:12px;margin-top:10px}
 .home-visual-clip{background:#a28bcb!important;border-radius:4px}
 .home-visual-track .track-name{color:#c6b5e5}
+
+.theme-fade-clip{background:linear-gradient(90deg,var(--gold),#6c63443d)!important}.theme-fade-clip.missing{opacity:.55}.theme-transition-hint{margin:0 0 7px;font-size:11px}

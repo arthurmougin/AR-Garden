@@ -21,7 +21,25 @@ function startMrshaMusic(time){
  }
 }
 function resetGarden(){engine?.stopGroup("Garden");engine?.stopGroup("Door");resetMrsha();lastDoor=0;ambience=false;}
-function syncTheme(force=false){if(!engine?.running)return;const q=engine.config.cues.theme;const id=q.mute?"":q.asset;if(!id){if(themeAsset)engine.stop("theme");themeAsset="";return;}if(force||themeAsset!==id){themeAsset=id;engine.stop("theme");return engine.play("theme");}}
+const themeStages=new Set(["warning","credits","setup"]);
+function syncTheme(force=false){
+ if(!engine?.running)return;
+ const q=engine.config.cues.theme;
+ // An existing menu soundtrack fades out at the stage boundary. No new theme
+ // trigger is scheduled in the prologue, room, garden or Mrsha animation.
+ if(!themeStages.has(stage())){
+  const voice=engine.voices.get("theme");
+  if(themeAsset||voice){
+   engine.stop("theme",q.fadeOut);
+   if(voice&&voice.start<=engine.ctx.currentTime)send("theme","fade out ("+q.fadeOut.toFixed(2)+"s)");
+   themeAsset="";
+  }
+  return;
+ }
+ const id=q.mute?"":q.asset;
+ if(!id){if(themeAsset)engine.stop("theme");themeAsset="";return;}
+ if(force||themeAsset!==id){themeAsset=id;engine.stop("theme");return engine.play("theme");}
+}
 function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!force&&s===lastStage)return;const previous=lastStage;lastStage=s;const themeStart=syncTheme(force);
  if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAllExcept("theme");resetGarden();}}
  else if(s==="dream"){engine.stopAllExcept("theme");resetGarden();play("dream");}
