@@ -1,4 +1,5 @@
 // Disk-backed source library for the local sound design editor.
+import {bindFileDrop,isAudioFile} from "./src/sound/file-drop.js";
 export function mountLibrary({assign,selectedName,assignmentCount,notify}){
  const $=id=>document.getElementById(id);
  let items=[],folder="",categories=[],activePath="";
@@ -23,11 +24,11 @@ export function mountLibrary({assign,selectedName,assignmentCount,notify}){
  }
  async function refresh(){try{$("asset-status").textContent="Scanning…";const r=await fetch(endpoint,{cache:"no-store"});if(!r.ok)throw Error("The disk library is available in the local Sound Lab server.");const data=await r.json();items=data.items;folder=data.folder;categories=data.categories;$("asset-folder").value=folder;$("asset-status").textContent="Local folder connected";const filter=$("asset-category"),before=filter.value;filter.replaceChildren(new Option("All folders","all"),...categories.map(c=>new Option(c,c)));for(const c of new Set(items.map(x=>x.category)))if(!categories.includes(c))filter.add(new Option(c,c));filter.value=[...filter.options].some(o=>o.value===before)?before:"all";
  const upload=$("asset-import-category"),old=upload.value;upload.replaceChildren(...categories.map(c=>new Option(c,c)));if(categories.includes(old))upload.value=old;render();}catch(e){$("asset-status").textContent="Folder unavailable";notify(e.message);}}
- async function importFiles(files){if(!files.length)return;const cat=$("asset-import-category").value||"inbox";$("asset-status").textContent="Importing…";let ok=0;for(const f of files){try{const r=await fetch(endpoint+"/upload?category="+encodeURIComponent(cat)+"&name="+encodeURIComponent(f.name),{method:"POST",headers:{"X-Sound-Lab":"1","Content-Type":"application/octet-stream"},body:f});const data=await r.json();if(!r.ok)throw Error(data.error||"Upload failed");ok++;}catch(e){notify(f.name+": "+e.message);}}await refresh();if(ok)notify(ok+" file"+(ok===1?"":"s")+" copied to "+cat+".");}
+ async function importFiles(files){const rejected=files.filter(f=>!isAudioFile(f));if(rejected.length)notify("Only audio files can be imported here: "+rejected.map(f=>f.name).join(", "));files=files.filter(isAudioFile);if(!files.length)return;const cat=$("asset-import-category").value||"inbox";$("asset-status").textContent="Importing…";let ok=0;for(const f of files){try{const r=await fetch(endpoint+"/upload?category="+encodeURIComponent(cat)+"&name="+encodeURIComponent(f.name),{method:"POST",headers:{"X-Sound-Lab":"1","Content-Type":"application/octet-stream"},body:f});const data=await r.json();if(!r.ok)throw Error(data.error||"Upload failed");ok++;}catch(e){notify(f.name+": "+e.message);}}await refresh();if(ok)notify(ok+" file"+(ok===1?"":"s")+" copied to "+cat+".");}
  $("asset-refresh").onclick=refresh;$("asset-search").oninput=render;$("asset-category").onchange=render;
  $("asset-copy-folder").onclick=async()=>{try{await navigator.clipboard.writeText(folder);notify("Folder path copied.");}catch{$("asset-folder").select();notify("Folder selected. Press Ctrl+C.");}};
  $("asset-import").onclick=()=>$("asset-files").click();$("asset-files").onchange=e=>{void importFiles([...e.target.files]);e.target.value="";};
- $("asset-list").ondragover=e=>{e.preventDefault();$("asset-list").classList.add("drop-active");};$("asset-list").ondragleave=()=>$("asset-list").classList.remove("drop-active");$("asset-list").ondrop=e=>{e.preventDefault();$("asset-list").classList.remove("drop-active");void importFiles([...e.dataTransfer.files]);};
+ bindFileDrop($("assets-view"),files=>void importFiles(files));
  $("asset-player").onended=render;$("asset-player").onpause=render;
  function stop(){const p=$("asset-player");p.pause();p.hidden=true;activePath="";$("asset-now").textContent="";render();}
  return {refresh,render,selected,stop};
