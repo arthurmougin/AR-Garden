@@ -173,3 +173,12 @@ body[data-stage=xr-waking] #xr-dream-echo{animation:dream-dissolve var(--wake-du
 .mrsha-button[aria-pressed=false] svg{opacity:.7}
 
 @media(max-height:360px) and (orientation:landscape){.scene-sound{gap:4px;--control-size:48px}.scene-sound .icon-button svg{width:20px;height:20px}.scene-sound .icon-label{font-size:9px}}
+
+/* First interaction: a small standalone dialog, before the introduction is revealed. */
+.audio-choice{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#29251d 0%,#171817 46%,#101313 83%);text-align:center}
+.audio-choice-panel{width:min(100%,23rem);padding:30px 24px 24px;border:1px solid #d8b77944;border-radius:6px;background:#1a1b18;box-shadow:0 12px 70px #0006}
+.audio-choice-icon{width:32px;height:32px;color:var(--gold);margin:0 auto 15px;display:block}
+.audio-choice p{margin:0 0 22px;color:var(--paper);font:500 24px/1.2 var(--serif)}
+.audio-choice-actions{display:flex;flex-direction:column;align-items:center;gap:6px}
+.audio-choice .primary{min-width:0;width:100%;min-height:44px;padding:8px 15px;font-size:13px}
+.audio-choice .text-button{min-height:40px}

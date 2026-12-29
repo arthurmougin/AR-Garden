@@ -32,6 +32,7 @@ export class SoundEngine{
  try{source.start(start,sampleOffset);if(Number.isFinite(remaining))source.stop(start+remaining+.005);}catch(e){this.voices.delete(id);this.onError(id,e.message);}}
  stop(id,fade,clear=true){if(clear)this.pending?.delete(id);const v=this.voices.get(id);if(!v)return;this.voices.delete(id);const t=this.ctx.currentTime,d=Math.max(.005,fade??this.config.cues[id].fadeOut);try{v.env.gain.cancelAndHoldAtTime(t);v.env.gain.linearRampToValueAtTime(0,t+d);v.source.stop(t+d+.005);}catch{try{v.source.stop();}catch{}}}
  stopGroup(group){for(const id of Object.keys(this.config.cues))if(BY_ID[id].group===group)this.stop(id);}
+ stopAllExcept(...ids){const keep=new Set(ids);for(const id of this.pending?.keys()||[])if(!keep.has(id))this.pending.delete(id);for(const id of [...this.voices.keys()])if(!keep.has(id))this.stop(id);}
  stopAll(){this.generation++;this.pending?.clear();for(const id of [...this.voices.keys()])this.stop(id);}
  async mute(){this.running=false;this.stopAll();if(this.ctx)await this.ctx.suspend();}
  meter(){if(!this.analyser)return 0;const data=new Uint8Array(this.analyser.fftSize);this.analyser.getByteTimeDomainData(data);return Math.sqrt(data.reduce((s,n)=>s+((n-128)/128)**2,0)/data.length);}

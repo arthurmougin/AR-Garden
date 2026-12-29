@@ -2,7 +2,7 @@ import {createReadStream} from "node:fs";
 import {createHash} from "node:crypto";
 import {access,mkdir,readdir,readFile,realpath,stat,writeFile} from "node:fs/promises";
 import {basename,dirname,extname,isAbsolute,join,relative,resolve,sep} from "node:path";
-const categories=["inbox","menu","prologue","door","garden","mrsha","writing"];
+const categories=["inbox","menu","music","prologue","door","garden","mrsha","writing"];
 const mime={".wav":"audio/wav",".mp3":"audio/mpeg",".ogg":"audio/ogg",".oga":"audio/ogg",".opus":"audio/ogg",".m4a":"audio/mp4",".aac":"audio/aac",".flac":"audio/flac",".aif":"audio/aiff",".aiff":"audio/aiff",".webm":"audio/webm"};
 const audioExt=name=>Object.hasOwn(mime,extname(name).toLowerCase());
 async function existing(p){try{await access(p);return true;}catch{return false;}}

@@ -119,6 +119,7 @@ recenterButton.onclick=()=>garden?.recenterScreen();
 syncMotion();
 
 function show(page: Page) {
+  if(page!=="warning"&&!byId("audio-choice").hidden)dismissAudioChoice();
   byId("dream").inert=false;
   current = page;
   document.body.dataset.stage = page;
@@ -128,7 +129,7 @@ function show(page: Page) {
 }
 function syncSound() {
   button("sound").setAttribute("aria-pressed", String(soundEnabled));
-  for(const id of ["mute","ready-mute","xr-mute"]){
+  for(const id of ["home-mute","mute","ready-mute","xr-mute"]){
     const control=button(id);
     control.setAttribute("aria-pressed",String(soundEnabled));
     control.title=soundEnabled?"Mute sound":"Enable sound";
@@ -136,10 +137,11 @@ function syncSound() {
   }
 
 }
+function dismissAudioChoice(){byId("audio-choice").hidden=true;byId("entry").hidden=false;button("home-mute").hidden=false;}
 function toggleSound() {
   if(soundPreview.enabled){
     if(soundEnabled){soundEnabled=false;soundPreview.deactivate();syncSound();}
-    else {soundEnabled=true;syncSound();void soundPreview.activate().catch(()=>{soundEnabled=false;syncSound();});}
+    else {soundEnabled=true;syncSound();return soundPreview.activate().catch(()=>{soundEnabled=false;syncSound();});}
     return;
   }
   if (soundEnabled) {
@@ -153,7 +155,7 @@ function toggleSound() {
     const context = audio;
     soundEnabled = true;
     syncSound();
-    void context.resume().catch(() => { soundEnabled = false; syncSound(); });
+    return context.resume().catch(() => { soundEnabled = false; syncSound(); });
   } catch {
     soundEnabled = false;
     syncSound();
@@ -175,7 +177,23 @@ function chime(index: number) {
   bell.start(now);
   bell.stop(now + 1);
 }
-button("sound").onclick = button("mute").onclick = button("ready-mute").onclick = button("xr-mute").onclick = toggleSound;
+button("sound").onclick = button("home-mute").onclick = button("mute").onclick = button("ready-mute").onclick = button("xr-mute").onclick = toggleSound;
+let audioChoicePending=false;
+async function chooseInitialSound(enable:boolean){
+  if(audioChoicePending)return;audioChoicePending=true;
+  const yes=button("audio-enable"),no=button("audio-silent");
+  yes.disabled=no.disabled=true;
+  if(enable!==soundEnabled){
+    if(enable)yes.textContent="Starting sound...";
+    const starting=toggleSound();
+    await Promise.race([Promise.resolve(starting),new Promise<void>(resolve=>setTimeout(resolve,2000))]);
+  }
+  dismissAudioChoice();byId("warning-title").focus({preventScroll:true});
+  yes.disabled=no.disabled=false;yes.textContent="Enable sound";audioChoicePending=false;
+}
+button("audio-enable").onclick=()=>chooseInitialSound(true);
+button("audio-silent").onclick=()=>chooseInitialSound(false);
+button("audio-enable").focus({preventScroll:true});
 syncSound();
 
 const shareUrl="https://arthurmougin.github.io/AR-Garden/final/";
@@ -605,7 +623,8 @@ if(soundPreview.enabled){
   const result=(message:string)=>window.parent.postMessage({type:"garden-sound-event",id:"Preview",state:message},location.origin);
   const jump=(action:string,seconds=0)=>{
     const generation=++jumpGeneration;
-    if(action==="home"){showHome();return;}
+    if(action==="intro"){if(soundEnabled)toggleSound();showHome();byId("entry").hidden=true;byId("audio-choice").hidden=false;button("audio-enable").focus({preventScroll:true});return;}
+    if(action==="home"){dismissAudioChoice();showHome();return;}
     if(action==="prologue"){begin();return;}
     if(!garden||!loaded){pendingAction=action;pendingSeconds=seconds;result("Loading experience; shortcut queued.");return;}
     if(action==="door"){storyTimers.forEach(clearTimeout);storyTimers=[];showScreen();return;}

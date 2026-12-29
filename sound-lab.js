@@ -1,9 +1,11 @@
-import {CUES,BY_ID,BUSSES,STROKES,PREVIEWS,defaultCue,defaults,loadSettings,saveSettings,normalize} from "./src/sound/sound-catalog.js";
+import {CUES,BY_ID,BUSSES,STROKES,PREVIEWS,defaultCue,defaults,loadSettings,saveSettings,normalize,STORAGE} from "./src/sound/sound-catalog.js";
 import {SoundEngine,putAudio,getAudio,audioToData} from "./src/sound/sound-engine.js";
 import {mountLibrary} from "./sound-library-ui.js";
 import {EditHistory} from "./src/sound/edit-history.js";
 import {bindFileDrop,hasExternalFiles,isAudioFile,isProjectFile} from "./src/sound/file-drop.js";
 const $=id=>document.getElementById(id);
+// Migrate existing mixes once, keeping all other user assignments intact.
+let seedTheme=false;try{const old=JSON.parse(localStorage.getItem(STORAGE)||"null");seedTheme=!!old?.cues&&!Object.hasOwn(old.cues,"theme");}catch{}
 let config=loadSettings(),selected="menu",missingOnly=false,playing=false,started=0,position=0,eventIndex=0,iframe=null,appReady=false,jumpPending=null,toastTimer,raf=0;
 const history=new EditHistory(config);
 const engine=new SoundEngine(config);const escape=s=>String(s).replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
@@ -50,7 +52,7 @@ function renderInspector(){const c=BY_ID[selected],q=config.cues[selected],root=
  root.querySelector(".advanced-settings").ontoggle=e=>{advancedOpen=e.target.open;};
  root.querySelector("#choose-asset").onclick=()=>$("assets-tab").click();
 
- const id=selected;const visual=document.createElement("button");visual.textContent="Replay related visual";visual.style.marginTop="8px";root.querySelector(".filebox").append(visual);visual.onclick=()=>{if($("live-view").hidden)$("live-tab").click();const group=BY_ID[id].group;if(group==="Menu")jump("home");else if(group==="Prologue")jump("prologue");else if(group==="Door")jump(id==="door.place"||id==="door.materialize"||id==="door.solid"?"door":"open");else if(group==="Garden")jump("open");else {const times={"mrsha.run":0,"mrsha.grass":0,"mrsha.stumble":4,"mrsha.tumble":6,"mrsha.land":8,"mrsha.shake":10,"mrsha.react":10};let time=times[id]??10.35;if(id==="write.finish")time=10.35+STROKES.reduce((sum,[,d])=>sum+d,0);else if(id.startsWith("write.")&&id!=="write.base"){const i=STROKES.findIndex(([stroke])=>id==="write."+stroke);if(i>=0)time=10.35+STROKES.slice(0,i).reduce((sum,[,d])=>sum+d,0);}jump("mrsha",Math.max(0,time-.12));}};
+ const id=selected;const visual=document.createElement("button");visual.textContent="Replay related visual";visual.style.marginTop="8px";root.querySelector(".filebox").append(visual);visual.onclick=()=>{if($("live-view").hidden)$("live-tab").click();const group=BY_ID[id].group;if(group==="Music")jump("intro");else if(group==="Menu")jump("home");else if(group==="Prologue")jump("prologue");else if(group==="Door")jump(id==="door.place"||id==="door.materialize"||id==="door.solid"?"door":"open");else if(group==="Garden")jump("open");else {const times={"mrsha.run":0,"mrsha.grass":0,"mrsha.stumble":4,"mrsha.tumble":6,"mrsha.land":8,"mrsha.shake":10,"mrsha.react":10};let time=times[id]??10.35;if(id==="write.finish")time=10.35+STROKES.reduce((sum,[,d])=>sum+d,0);else if(id.startsWith("write.")&&id!=="write.base"){const i=STROKES.findIndex(([stroke])=>id==="write."+stroke);if(i>=0)time=10.35+STROKES.slice(0,i).reduce((sum,[,d])=>sum+d,0);}jump("mrsha",Math.max(0,time-.12));}};
  bindFileDrop(root.querySelector(".filebox"),files=>void dropAudio(files,id));
  root.querySelector("#audio-file").onchange=e=>{const files=Array.from(e.target.files);e.target.value="";void dropAudio(files,id);};
  root.querySelector("#audition").onclick=async()=>{if(!await unlock())return;if(!asset(id)){toast("Assign a sound file first.");return;}stopTimeline();engine.setSpatial({ui:[0,0,-1],door:[0,0,-1.5],mrsha:[-2,0,-8],writing:[1,1,-6],[id]:[0,0,-Math.max(1,q.refDistance)]},1);void engine.play(id,{duration:q.duration|| (q.loop?6:undefined),force:true});};
@@ -114,3 +116,5 @@ function renderAll(){renderCount();renderCues();renderInspector();renderTimeline
 setInterval(()=>$("meter").style.width=Math.min(100,engine.meter()*300)+"%",100);
 renderAll();
 void library.refresh();
+async function assignInitialTheme(){if(!seedTheme)return;const target=config;try{const r=await fetch("/__sound-library",{cache:"no-store"});if(!r.ok)return;const data=await r.json();const item=data.items.find(x=>x.path==="music/The Wandering Inn Unofficial Soundtrack - Main Theme.mp3");if(!item)return;const response=await fetch("/__sound-library/file?path="+encodeURIComponent(item.path));if(!response.ok)return;const blob=await response.blob();const key=await putAudio(new File([blob],item.name,{type:blob.type}),item.id);if(config!==target||config.cues.theme.asset)return;Object.assign(config.cues.theme,{asset:key,name:item.name});save({label:"assign SystemGlitch main theme",cue:"theme"});renderAll();library.render();toast("SystemGlitch main theme assigned to Music.");}catch(e){console.warn("Initial theme assignment:",e);}}
+void assignInitialTheme();

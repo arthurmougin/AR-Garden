@@ -13,9 +13,16 @@
 </head>
 <body data-stage="warning">
   <canvas id="ar-garden-canvas" aria-label="Door placement view"></canvas>
-  <main id="entry" class="entry">
+  <div class="audio-choice" id="audio-choice" role="dialog" aria-modal="true" aria-labelledby="audio-choice-label">
+    <div class="audio-choice-panel">
+      <svg class="audio-choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 8a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14"/></svg>
+      <p id="audio-choice-label">Enjoy the experience with sound.</p>
+      <div class="audio-choice-actions"><button type="button" class="primary" id="audio-enable">Enable sound</button><button type="button" class="text-button" id="audio-silent">Continue silently</button></div>
+    </div>
+  </div>
+  <main id="entry" class="entry" hidden>
     <section class="page introduction" id="warning" aria-labelledby="warning-title">
-      <div class="scene-sound"><button type="button" class="icon-button" id="home-share" aria-label="Share AR Garden" title="Share AR Garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span class="icon-label" aria-hidden="true">Share</span></button></div>
+      <div class="scene-sound"><button type="button" class="icon-button" id="home-mute" aria-label="Sound" title="Sound" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg><span class="icon-label" aria-hidden="true">Sound</span></button><button type="button" class="icon-button" id="home-share" aria-label="Share AR Garden" title="Share AR Garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span class="icon-label" aria-hidden="true">Share</span></button></div>
       <div class="page-inner">
         <div class="intro-heading" data-reveal="0">
           <h1 id="warning-title" class="project-title" tabindex="-1">AR Garden</h1>
@@ -43,6 +50,7 @@
           <section><h3>Original world &amp; story</h3><p><a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> by pirateaba. This is an <strong>unofficial fan-made experience</strong>, not affiliated with or endorsed by the author. The world, story and characters belong to their respective rights holders.</p></section>
           <section><h3>Fan project created by <a href="https://github.com/arthurmougin" target="_blank" rel="noopener noreferrer">Arthur Mougin</a></h3><p>Concept, artistic direction, environment and interaction design, creative iteration and device testing.</p><p><strong>Most of the 3D assets were made by hand in VR</strong> by Arthur using <a href="https://openbrush.app/" target="_blank" rel="noopener noreferrer">Open Brush</a> and <a href="https://www.gravitysketch.com/" target="_blank" rel="noopener noreferrer">Gravity Sketch</a>, including the hand-drawn Mrsha animation.</p></section>
           <section><h3>AI collaboration</h3><p>ChatGPT (OpenAI) wrote the application code and developed the WebXR and on-screen rendering, asset optimization, shaders, testing and deployment pipeline. AI assisted with design exploration and asset preparation. Arthur led the creative process, created most of the artwork by hand, and made the final artistic decisions.</p></section>
+          <section><h3>Music</h3><p><em>The Wandering Inn Unofficial Soundtrack - Main Theme</em> by <a href="https://www.youtube.com/channel/UCR7Cvy8TIrLuaMorljxVchQ" target="_blank" rel="noopener noreferrer">SystemGlitch</a>. Used with the artist's permission.</p></section>
           <section><h3>Tools &amp; source</h3><p>Built with <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js</a>, WebXR and Vite. Typefaces: <a href="https://fonts.google.com/specimen/Cinzel" target="_blank" rel="noopener noreferrer">Cinzel</a> and <a href="https://fonts.google.com/specimen/Cormorant+Garamond" target="_blank" rel="noopener noreferrer">Cormorant Garamond</a>.</p><p><a href="https://github.com/arthurmougin/AR-Garden" target="_blank" rel="noopener noreferrer">Project repository</a></p></section>
         </div>
         <a class="secondary credit-back" href="#warning" id="credits-back">Back to AR Garden</a>
@@ -56,7 +64,7 @@
         </div>
         <div class="preferences">
           <button type="button" class="setting" id="sound" aria-pressed="false" data-reveal="1">
-            <span><strong>Sound</strong><small>Gentle sounds during the dream.</small></span><span class="switch" aria-hidden="true"><i></i></span>
+            <span><strong>Sound</strong><small>Music and sound effects throughout the experience.</small></span><span class="switch" aria-hidden="true"><i></i></span>
           </button>
           <button type="button" class="setting" id="setup-motion" aria-pressed="false" data-reveal="1" hidden>
             <span><strong>Motion controls</strong><small id="setup-motion-detail">Move your phone to look around on screen.</small></span><span class="switch" aria-hidden="true"><i></i></span>

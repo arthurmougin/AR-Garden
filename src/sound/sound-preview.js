@@ -6,20 +6,23 @@ export const engine=enabled?new SoundEngine():null;
 const stage=()=>document.body.dataset.stage||"warning";
 const activeMode=()=>stage()==="xr"||stage()==="xr-waking"||stage()==="xr-requesting"?"ar":"screen";
 const play=(id,options)=>void engine?.play(id,options);
+let themeAsset="";
 let lastStage="",lastMode="",lastDoor=0,lastAvatar=-1,lastWriting=-1,finished=false,lastUpdate=0,ambience=false;
 const gardenCues=["garden","garden.wind","garden.birds","garden.pond","garden.leaves","garden.mushrooms"];
 const mrshaCues=["mrsha.run","mrsha.grass","mrsha.stumble","mrsha.tumble","mrsha.land","mrsha.shake","mrsha.react"];
 function send(id,state){if(window.parent!==window)window.parent.postMessage({type:"garden-sound-event",id,state},location.origin);}
 function resetMrsha(){engine?.stopGroup("Mrsha");engine?.stopGroup("Writing");lastAvatar=-1;lastWriting=-1;finished=false;}
 function resetGarden(){engine?.stopGroup("Garden");engine?.stopGroup("Door");resetMrsha();lastDoor=0;ambience=false;}
-function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!force&&s===lastStage)return;const previous=lastStage;lastStage=s;
- if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAll();resetGarden();play("menu");}}
- else if(s==="dream"){engine.stopAll();resetGarden();play("dream");}
+function syncTheme(force=false){if(!engine?.running)return;const q=engine.config.cues.theme;const id=q.mute?"":q.asset;if(!id){if(themeAsset)engine.stop("theme");themeAsset="";return;}if(force||themeAsset!==id){themeAsset=id;engine.stop("theme");return engine.play("theme");}}
+function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!force&&s===lastStage)return;const previous=lastStage;lastStage=s;const themeStart=syncTheme(force);
+ if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAllExcept("theme");resetGarden();play("menu");}}
+ else if(s==="dream"){engine.stopAllExcept("theme");resetGarden();play("dream");}
  else if(s==="waking"||s==="xr-waking"){engine.stop("dream");engine.stop("menu");play("wake",{duration:4.8});}
  else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}play("room");}
+ return themeStart;
 }
-export async function activate(){if(!engine)return;await engine.unlock();engine.update(loadSettings());syncStage(true);void engine.warm();}
-export function deactivate(){void engine?.mute();lastStage="";resetGarden();}
+export async function activate(){if(!engine)return;await engine.unlock();engine.update(loadSettings());const themeStart=syncStage(true);void engine.warm();await themeStart;}
+export function deactivate(){void engine?.mute();lastStage="";themeAsset="";resetGarden();}
 export function line(index){if(enabled)play("dream.line."+index);}
 let cameraPoint,worldPoint;
 function relative(camera,obj,point){worldPoint??=obj.position.clone();cameraPoint??=obj.position.clone();worldPoint.set(...point);obj.localToWorld(worldPoint);cameraPoint.copy(worldPoint);camera.worldToLocal(cameraPoint);return cameraPoint.toArray();}
@@ -50,13 +53,13 @@ export function seek(mode,seconds){if(enabled&&activeMode()===mode){resetMrsha()
 export function close(mode){if(enabled&&activeMode()===mode)resetGarden();}
 if(engine){engine.onEvent=send;engine.onError=(id,message)=>{send(id,"error: "+message);console.warn("Sound Lab",id,message);};
  new MutationObserver(()=>syncStage()).observe(document.body,{attributes:true,attributeFilter:["data-stage"]});
- window.addEventListener("storage",event=>{if(event.key===STORAGE){engine.update(loadSettings());void engine.warm();}});
+ window.addEventListener("storage",event=>{if(event.key===STORAGE){engine.update(loadSettings());syncTheme();void engine.warm();}});
  window.addEventListener("garden:door-appearing",()=>{syncStage();lastMode=activeMode();play("door.place");play("door.materialize",{duration:2.4});});
  window.addEventListener("garden:door-appeared",()=>play("door.solid"));
  window.addEventListener("garden:door-opening",()=>play("door.knob"));
  window.addEventListener("garden:door-opened",()=>play("door.open"));
  window.addEventListener("garden:screen-approaching",()=>play("door.approach"));
  window.addEventListener("garden:screen-tour-ended",()=>{resetGarden();if(stage()==="ready")play("room");});
- document.addEventListener("click",event=>{const target=event.target.closest?.("button");if(!target||target.disabled||["sound","mute","ready-mute","xr-mute"].includes(target.id))return;const id=target.id;play(/home|back|reset|leave|exit|skip/.test(id)?"ui.back":/motion|mrsha|height/.test(id)?"ui.toggle":/begin|wake|place|enter|continue/.test(id)?"ui.confirm":"ui.click");},true);
+ document.addEventListener("click",event=>{const target=event.target.closest?.("button");if(!target||target.disabled||["sound","mute","home-mute","audio-enable","audio-silent","ready-mute","xr-mute"].includes(target.id))return;const id=target.id;play(/home|back|reset|leave|exit|skip/.test(id)?"ui.back":/motion|mrsha|height/.test(id)?"ui.toggle":/begin|wake|place|enter|continue/.test(id)?"ui.confirm":"ui.click");},true);
  window.addEventListener("pagehide",()=>deactivate());
 }
