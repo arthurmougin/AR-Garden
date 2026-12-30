@@ -119,6 +119,7 @@ recenterButton.onclick=()=>garden?.recenterScreen();
 syncMotion();
 
 function show(page: Page) {
+  soundPreview.cancelHomeIntro();
   byId("warning").classList.remove("home-intro-animated");
   if(page!=="warning"&&!byId("audio-choice").hidden)dismissAudioChoice();
   byId("dream").inert=false;
@@ -138,11 +139,19 @@ function syncSound() {
   }
 
 }
-function dismissAudioChoice(){byId("audio-choice").hidden=true;byId("entry").hidden=false;button("home-mute").hidden=false;}
+let audioChoicePending=false,audioChoiceGeneration=0,soundRequest=0;
+function resetAudioChoice(){
+  audioChoiceGeneration++;audioChoicePending=false;
+  const yes=button("audio-enable");yes.disabled=false;yes.textContent="Enable sound";
+  button("audio-silent").disabled=false;
+  byId("audio-choice-status").textContent="";byId("audio-choice-status").hidden=true;
+}
+function dismissAudioChoice(){resetAudioChoice();byId("audio-choice").hidden=true;byId("entry").hidden=false;button("home-mute").hidden=false;}
 function toggleSound(uiFeedback=false) {
+  const request=++soundRequest;
   if(soundPreview.enabled){
     if(soundEnabled){soundEnabled=false;soundPreview.deactivate();syncSound();}
-    else {soundEnabled=true;syncSound();return soundPreview.activate(uiFeedback).catch(()=>{soundEnabled=false;syncSound();});}
+    else {soundEnabled=true;syncSound();return soundPreview.activate(uiFeedback).catch(()=>{if(request===soundRequest){soundEnabled=false;soundPreview.deactivate();syncSound();}});}
     return;
   }
   if (soundEnabled) {
@@ -156,7 +165,7 @@ function toggleSound(uiFeedback=false) {
     const context = audio;
     soundEnabled = true;
     syncSound();
-    return context.resume().catch(() => { soundEnabled = false; syncSound(); });
+    return context.resume().catch(() => { if(request===soundRequest){soundEnabled = false; syncSound();} });
   } catch {
     soundEnabled = false;
     syncSound();
@@ -179,18 +188,36 @@ function chime(index: number) {
   bell.stop(now + 1);
 }
 button("sound").onclick = button("home-mute").onclick = button("mute").onclick = button("ready-mute").onclick = button("xr-mute").onclick = ()=>toggleSound(true);
-let audioChoicePending=false;
 async function chooseInitialSound(enable:boolean){
-  if(audioChoicePending)return;audioChoicePending=true;
-  const yes=button("audio-enable"),no=button("audio-silent");
-  yes.disabled=no.disabled=true;
-  if(enable!==soundEnabled){
-    if(enable)yes.textContent="Starting sound...";
-    const starting=toggleSound();
-    await Promise.race([Promise.resolve(starting),new Promise<void>(resolve=>setTimeout(resolve,2000))]);
+  if(!enable){
+    if(soundEnabled)toggleSound();
+    dismissAudioChoice();soundPreview.prepareHomeIntro(false);byId("warning").focus({preventScroll:true});
+    return;
   }
-  soundPreview.prepareHomeIntro(enable);dismissAudioChoice();byId("warning").focus({preventScroll:true});
-  yes.disabled=no.disabled=false;yes.textContent="Enable sound";audioChoicePending=false;
+  if(audioChoicePending)return;
+  const attempt=++audioChoiceGeneration;
+  audioChoicePending=true;
+  const yes=button("audio-enable"),status=byId("audio-choice-status");
+  yes.disabled=true;yes.textContent="Loading sound...";
+  status.hidden=true;status.textContent="";
+  // Keep the silent option usable. On a genuine failure, offer a retry rather
+  // than opening the title with audio that may start several seconds later.
+  let timer=0;
+  try{
+    const ready=await Promise.race([
+      Promise.resolve(soundEnabled?undefined:toggleSound()).then(()=>true),
+      new Promise<boolean>(resolve=>{timer=window.setTimeout(()=>resolve(false),20000);})
+    ]);
+    if(attempt!==audioChoiceGeneration)return;
+    if(!ready||!soundEnabled||!soundPreview.homeThemeReady()){
+      if(soundEnabled)toggleSound();
+      resetAudioChoice();status.hidden=false;status.textContent="Sound could not start. Try again or continue silently.";
+      yes.focus({preventScroll:true});return;
+    }
+    // Make the elements renderable, then attach the audio-clock animation
+    // in the very same task, before the browser can paint the title.
+    dismissAudioChoice();soundPreview.prepareHomeIntro(true);byId("warning").focus({preventScroll:true});
+  }finally{clearTimeout(timer);}
 }
 button("audio-enable").onclick=()=>chooseInitialSound(true);
 button("audio-silent").onclick=()=>chooseInitialSound(false);
@@ -624,7 +651,7 @@ if(soundPreview.enabled){
   const result=(message:string)=>window.parent.postMessage({type:"garden-sound-event",id:"Preview",state:message},location.origin);
   const jump=(action:string,seconds=0)=>{
     const generation=++jumpGeneration;
-    if(action==="intro"){if(soundEnabled)toggleSound();showHome();byId("entry").hidden=true;byId("audio-choice").hidden=false;button("audio-enable").focus({preventScroll:true});return;}
+    if(action==="intro"){if(soundEnabled)toggleSound();resetAudioChoice();showHome();byId("entry").hidden=true;byId("audio-choice").hidden=false;button("audio-enable").focus({preventScroll:true});return;}
     if(action==="home"){dismissAudioChoice();showHome();return;}
     if(action==="prologue"){begin();return;}
     if(!garden||!loaded){pendingAction=action;pendingSeconds=seconds;result("Loading experience; shortcut queued.");return;}

@@ -13,7 +13,7 @@ function playUI(id){
  if(engine.config.cues[cue].mute||!engine.assetFor(cue))return false;
  play(cue);return true;
 }
-let themeAsset="";
+let themeAsset="",activationGeneration=0;
 let lastStage="",lastMode="",lastDoor=0,lastAvatar=-1,lastWriting=-1,finished=false,lastUpdate=0,ambience=false,mrshaMusicNeedsStart=true;
 const gardenCues=["garden","garden.wind","garden.birds","garden.pond","garden.leaves","garden.mushrooms"];
 const mrshaCues=["mrsha.music","mrsha.run","mrsha.grass","mrsha.stumble","mrsha.tumble","mrsha.land","mrsha.shake","mrsha.react"];
@@ -54,13 +54,47 @@ function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!f
  else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}play("room");}
  return themeStart;
 }
-export async function activate(uiFeedback=false){if(!engine)return;await engine.unlock();engine.update(loadSettings());const uiReady=engine.warmUI();const themeStart=syncStage(true);void engine.warm();if(uiFeedback){await uiReady;playUI("ui.toggle");}await themeStart;}
+export async function activate(uiFeedback=false){
+ if(!engine)return;
+ const generation=++activationGeneration;
+ await engine.unlock();
+ if(generation!==activationGeneration||!engine.running)return;
+ engine.update(loadSettings());
+ // Prioritise the opening music; avoid competing with all of the garden assets.
+ const themeStart=syncStage(true),uiReady=engine.warmUI();
+ await themeStart;
+ if(generation!==activationGeneration||!engine.running)return;
+ void engine.warm();
+ if(uiFeedback){await uiReady;if(generation===activationGeneration)playUI("ui.toggle");}
+}
+// An unassigned or deliberately muted theme is a valid silent opening.
+// An assigned theme must actually have a scheduled voice before revealing the title.
+export function homeThemeReady(){
+ if(!engine)return true;
+ const q=engine.config.cues.theme;
+ return engine.running&&(!q.asset||q.mute||engine.voices.has("theme"));
+}
 // Prepare once per opening, using the scheduled audio clock when there is a theme.
+let homeIntroFrame=0;
+export function cancelHomeIntro(){cancelAnimationFrame(homeIntroFrame);homeIntroFrame=0;}
+// Estimate the clock of the samples reaching the output device where supported.
+// The rendering clock is the fallback on devices without output timestamps.
+function playbackClock(ctx){
+ if(ctx.state==="running"&&typeof ctx.getOutputTimestamp==="function"){
+  const stamp=ctx.getOutputTimestamp(),age=(performance.now()-stamp.performanceTime)/1000;
+  if(stamp.performanceTime>0&&Number.isFinite(stamp.contextTime)&&age>=0&&age<.25)
+   return Math.min(ctx.currentTime,stamp.contextTime+age);
+ }
+ return ctx.currentTime;
+}
 export function prepareHomeIntro(syncToTheme=false){
+ cancelHomeIntro();
  const home=document.getElementById("warning");if(!home)return;
  const timing=enabled?loadSettings().homeIntro:defaultHomeIntro();
  const voice=syncToTheme&&engine?.running?engine.voices.get("theme"):null;
- const offset=voice&&engine.ctx?voice.start-engine.ctx.currentTime:0;
+ const ctx=voice&&engine.ctx;
+ const origin=ctx?playbackClock(ctx):0;
+ const offset=ctx?voice.start-origin:0;
  home.style.setProperty("--home-intro-offset",offset+"s");
  home.querySelectorAll("[data-home-reveal]").forEach(el=>{
   const q=timing[el.dataset.homeReveal];if(!q)return;
@@ -68,8 +102,30 @@ export function prepareHomeIntro(syncToTheme=false){
   el.style.setProperty("--home-reveal-fade",q.fade+"s");
  });
  home.classList.add("home-intro-animated");
+ // The CSS timings remain editable, including the theme's trigger delay. While
+ // music plays, drive the actual animation times from its audio clock instead
+ // of letting CSS and audio accumulate independent timing errors.
+ if(!ctx||typeof home.getAnimations!=="function")return;
+ const animations=[...home.querySelectorAll("[data-home-reveal]")].flatMap(el=>el.getAnimations().filter(a=>a.animationName==="home-intro-reveal"));
+ if(!animations.length)return; // Reduced motion, or no Web Animations support.
+ const end=Math.max(...animations.map(a=>a.effect.getComputedTiming().endTime));
+ for(const a of animations){a.pause();a.currentTime=0;}
+ let elapsed=0,wall=performance.now(),following=true;
+ const tick=()=>{
+  if(!home.classList.contains("home-intro-animated")||stage()!=="warning"){homeIntroFrame=0;return;}
+  const now=performance.now();
+  // If the visitor mutes the music, finish the intro from its current point
+  // on the wall clock, rather than freezing or replaying already revealed items.
+  if(following&&(!engine.running||engine.voices.get("theme")!==voice))following=false;
+  elapsed=following?Math.max(elapsed,(playbackClock(ctx)-origin)*1000):elapsed+Math.max(0,now-wall);
+  wall=now;
+  for(const a of animations)a.currentTime=Math.min(end,elapsed);
+  if(elapsed<end)homeIntroFrame=requestAnimationFrame(tick);
+  else homeIntroFrame=0;
+ };
+ tick();
 }
-export function deactivate(){void engine?.mute();lastStage="";themeAsset="";resetGarden();}
+export function deactivate(){activationGeneration++;void engine?.mute();lastStage="";themeAsset="";resetGarden();}
 export function line(index){if(enabled)play("dream.line."+index);}
 let cameraPoint,worldPoint;
 function relative(camera,obj,point){worldPoint??=obj.position.clone();cameraPoint??=obj.position.clone();worldPoint.set(...point);obj.localToWorld(worldPoint);cameraPoint.copy(worldPoint);camera.worldToLocal(cameraPoint);return cameraPoint.toArray();}

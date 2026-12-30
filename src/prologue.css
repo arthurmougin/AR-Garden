@@ -189,6 +189,7 @@ body[data-stage=xr-waking] #xr-dream-echo{animation:dream-dissolve var(--wake-du
 .audio-choice-panel{width:min(100%,23rem);padding:30px 24px 24px;border:1px solid #d8b77944;border-radius:6px;background:#1a1b18;box-shadow:0 12px 70px #0006}
 .audio-choice-icon{width:32px;height:32px;color:var(--gold);margin:0 auto 15px;display:block}
 .audio-choice p{margin:0 0 22px;color:var(--paper);font:500 24px/1.2 var(--serif)}
+.audio-choice-status{font:400 14px/1.5 var(--ui);color:var(--dim);margin:0 0 12px}
 .audio-choice-actions{display:flex;flex-direction:column;align-items:center;gap:6px}
 .audio-choice .primary{min-width:0;width:100%;min-height:44px;padding:8px 15px;font-size:13px}
 .audio-choice .text-button{min-height:40px}
