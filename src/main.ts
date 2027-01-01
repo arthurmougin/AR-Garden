@@ -473,7 +473,7 @@ window.addEventListener("garden:placement-state", event=>{
     };
     byId("xr-placement-title").textContent=descriptions[state][0];
     byId("xr-placement-detail").textContent=descriptions[state][1];
-    button("place-ar").disabled=overlay.classList.contains("tracking-paused")||state!=="candidate"&&state!=="placed";
+    button("place-ar").disabled=state!=="candidate"&&state!=="placed";
     button("place-ar").textContent=state==="placed"?"Open door":"Place door";
     if(state==="scan-floor"||state==="scan-wall"||state==="unavailable"){
       placementAdviceTimer=window.setTimeout(()=>{
@@ -485,7 +485,7 @@ window.addEventListener("garden:placement-state", event=>{
   }
 });
 window.addEventListener("garden:ar-tracking",event=>{
-  const {state,hint,placed}=(event as CustomEvent<{state:"tracking"|"lost"|"searching"|"relocate",hint:number,placed:boolean}>).detail;
+  const {state,hint}=(event as CustomEvent<{state:"tracking"|"lost"|"searching"|"relocate",hint:number}>).detail;
   const recovering=state!=="tracking";
   overlay.classList.toggle("tracking-paused",recovering);
   byId("xr-tracking-recovery").hidden=!recovering;
@@ -495,10 +495,9 @@ window.addEventListener("garden:ar-tracking",event=>{
     xrDrag=null;
     const title=state==="relocate"?"Door location lost":state==="searching"?"Find your doorway":"Tracking lost";
     const lostHints=["Take a small step back, if it is safe, and point at a textured part of the room.","Slowly look around the room, then back toward the doorway.","If tracking keeps failing, look toward a wall with more visual details, or tap Screen to continue without AR."];
-    const scanHints=["Take a small step back, if it is safe, and point at a surface with visible detail.","Slowly look around to help your device recover tracking.","Try a wall with more visual details, or tap Screen to explore without AR."];
     const searchHints=["Look around slowly for the golden rectangle where you placed the door.","If you are too close to the wall, take a small step back if it is safe.","Still cannot find the doorway? Tap Screen to continue exploring without AR."];
     byId("xr-tracking-title").textContent=title;
-    byId("xr-tracking-detail").textContent=state==="relocate"?"The original doorway could not be recovered. Tap Screen to explore the garden without AR.":(state==="searching"?searchHints:placed?lostHints:scanHints)[hint];
+    byId("xr-tracking-detail").textContent=state==="relocate"?"The original doorway could not be recovered. Tap Screen to explore the garden without AR.":(state==="searching"?searchHints:lostHints)[hint];
     button("place-ar").disabled=true;
   }else{
     button("place-ar").disabled=xrState!=="candidate"&&xrState!=="placed"||document.body.classList.contains("placement-blinking");
@@ -521,7 +520,7 @@ overlay.addEventListener("beforexrselect",event=>{
 });
 let xrDrag:{id:number;x:number;y:number;lastY:number;dragged:boolean;vertical:boolean}|null=null;
 gesture.addEventListener("pointerdown",e=>{
-  if(current!=="xr"||arDoorLocked||overlay.classList.contains("tracking-paused")||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
+  if(current!=="xr"||arDoorLocked||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
   xrDrag={id:e.pointerId,x:e.clientX,y:e.clientY,lastY:e.clientY,dragged:false,vertical:false};
   gesture.setPointerCapture(e.pointerId);
 });

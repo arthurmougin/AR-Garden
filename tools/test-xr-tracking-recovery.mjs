@@ -1,5 +1,18 @@
 import assert from "node:assert/strict";
-import {XRTrackingRecovery} from "../src/xrTrackingRecovery.ts";
+import {XRTrackingRecovery,XRPostOpenPose,shouldMonitorGardenTracking} from "../src/xrTrackingRecovery.ts";
+assert.equal(shouldMonitorGardenTracking(false,false),false); // scanning
+assert.equal(shouldMonitorGardenTracking(true,false),false); // placed, appearing, opening
+assert.equal(shouldMonitorGardenTracking(false,true),false);
+assert.equal(shouldMonitorGardenTracking(true,true),true); // fully opened
+const poseQuality=new XRPostOpenPose();
+assert.equal(poseQuality.usable({emulatedPosition:true},"visible"),true); // runtimes that never expose measured positions
+assert.equal(poseQuality.usable({emulatedPosition:false},"visible"),true);
+assert.equal(poseQuality.usable({emulatedPosition:true},"visible"),false); // actual degradation
+assert.equal(poseQuality.usable(null,"visible"),false);
+assert.equal(poseQuality.usable({emulatedPosition:false},"hidden"),false);
+assert.equal(poseQuality.usable({emulatedPosition:false},undefined),true);
+poseQuality.reset();
+assert.equal(poseQuality.usable({emulatedPosition:true},"visible"),true);
 const r=new XRTrackingRecovery();
 const step=(time,usable=true,placed=true,visible=true,anchor=true)=>r.update(time,usable,placed,visible,anchor);
 assert.equal(step(1000).clock,1000);

@@ -1,3 +1,17 @@
+// Never run tracking recovery during wall detection, door placement, or opening.
+export const shouldMonitorGardenTracking=(placed:boolean,opened:boolean)=>placed&&opened;
+
+// Some implementations report emulatedPosition from the outset; only treat it
+// as loss if previously observed positional tracking actually became emulated.
+export class XRPostOpenPose {
+ private measured=false;
+ reset(){this.measured=false;}
+ usable(pose:{emulatedPosition?:boolean}|null|undefined,visibility?:string){
+  if(!pose||visibility==="hidden"||visibility==="visible-blurred")return false;
+  if(pose.emulatedPosition===false)this.measured=true;
+  return !this.measured||pose.emulatedPosition!==true;
+ }
+}
 // WebXR may temporarily provide no pose, or only an emulated position.
 // Freeze the experience clock until positional tracking and the doorway return.
 export type TrackingState = "tracking"|"lost"|"searching"|"relocate";

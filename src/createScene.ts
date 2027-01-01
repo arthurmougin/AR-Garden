@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import {initRenderer} from "./initRenderer";
 import {makePlacementRoom,makeARPlacement,makeDoorHint,DOOR} from "./placement";
-import {XRTrackingRecovery,type TrackingState} from "./xrTrackingRecovery";
+import {XRTrackingRecovery,XRPostOpenPose,shouldMonitorGardenTracking,type TrackingState} from "./xrTrackingRecovery";
 import * as soundPreview from "./sound/sound-preview.js";
 import {makeFinalPortal} from "./portal";
 import {makeHybridGarden} from "./hybridGarden";
@@ -56,16 +56,31 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const canvas=renderer.domElement;
   let session:XRSession|null=null;
-  const tracking=new XRTrackingRecovery(),recoveryScene=new THREE.Scene(),recoveryMarker=makeDoorHint();
+  // This recovery layer is deliberately separate from placement/hit testing.
+  // It is armed only once the already placed door finishes opening.
+  const tracking=new XRTrackingRecovery(),poseQuality=new XRPostOpenPose(),recoveryScene=new THREE.Scene(),recoveryMarker=makeDoorHint();
   recoveryMarker.visible=false;recoveryScene.add(recoveryMarker);
   const localDoorBounds=new THREE.Box3(new THREE.Vector3(-DOOR.frameWidth/2,0,-.045),new THREE.Vector3(DOOR.frameWidth/2,DOOR.frameHeight,.045));
   const doorBounds=new THREE.Box3(),recoveryFrustum=new THREE.Frustum(),recoveryProjection=new THREE.Matrix4(),recoveryView=new THREE.Matrix4();
-  let publishedTracking="",publishedHint=-1,lastTrackingRevision=0;
+  let publishedTracking:TrackingState="tracking",publishedHint=-1,recoveryReference:XRReferenceSpace|null=null,anchorValid=true,referenceReset=false;
+  const monitorGarden=()=>shouldMonitorGardenTracking(placementAR.isPlaced,arPortal.isOpen);
   function publishTracking(state:TrackingState,hint:number){
-   soundPreview.setTrackingPaused(state!=="tracking");
    if(state===publishedTracking&&(state==="tracking"||hint===publishedHint))return;
    publishedTracking=state;publishedHint=hint;
+   soundPreview.setTrackingPaused(state!=="tracking");
    window.dispatchEvent(new CustomEvent("garden:ar-tracking",{detail:{state,hint,placed:placementAR.isPlaced}}));
+  }
+  function onOpenReferenceReset(event:XRReferenceSpaceEvent){
+   if(!monitorGarden())return;
+   referenceReset=true;
+   // The original placement code already handles a supplied rebase transform.
+   // Without one there is no trustworthy original doorway location.
+   if(!event.transform)anchorValid=false;
+  }
+  function resetGardenTracking(){
+   recoveryReference?.removeEventListener("reset",onOpenReferenceReset);
+   recoveryReference=null;anchorValid=true;referenceReset=false;poseQuality.reset();tracking.reset();recoveryMarker.visible=false;
+   publishTracking("tracking",0);
   }
   function doorInView(pose:XRViewerPose){
    placementAR.door.updateWorldMatrix(true,false);
@@ -345,7 +360,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);drawPreview();
   });
   function tapAR(x:number,y:number){
-   if(!session||tracking.paused)return false;
+   if(!session)return false;
    if(!placementAR.isPlaced)return placementAR.place();
    const view=renderer.xr.getCamera().cameras[0];if(!view)return false;
    const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x,y),view);
@@ -359,11 +374,11 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     try{await granted.requestReferenceSpace("local-floor");localFloor=true;}catch{}
     await placementAR.init(granted,localFloor);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType(localFloor?"local-floor":"local");
     let native=1;try{native=XRWebGLLayer.getNativeFramebufferScaleFactor(granted)||1;}catch{}
-    renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);arPortal.close();session=granted;lastXR=0;pacing.reset();tracking.reset();lastTrackingRevision=0;publishTracking("tracking",0);
+    renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);arPortal.close();session=granted;lastXR=0;pacing.reset();resetGardenTracking();
     if(xrEstimate)void arLighting.start(granted);
     if(debugEnabled){overlay.append(debug);demo.hidden=true;controls.hidden=!diagnostic;xrView="garden";viewSelect.value=xrView;resetMetrics();}
     const select=(event:XRInputSourceEvent)=>{
-     if(session!==granted||tracking.paused)return;if(!placementAR.isPlaced){placementAR.place();return;}
+     if(session!==granted)return;if(!placementAR.isPlaced){placementAR.place();return;}
      const ref=renderer.xr.getReferenceSpace();if(!ref)return;const pose=event.frame.getPose(event.inputSource.targetRaySpace,ref);if(!pose)return;
      const {position,orientation}=pose.transform,origin=new THREE.Vector3(position.x,position.y,position.z);
      const direction=new THREE.Vector3(0,0,-1).applyQuaternion(new THREE.Quaternion(orientation.x,orientation.y,orientation.z,orientation.w));
@@ -371,8 +386,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     };
     granted.addEventListener("select",select);
     const visibilityChanged=()=>{
-     if(granted.visibilityState!=="visible"&&placementAR.active){
-      const result=tracking.update(performance.now(),false,placementAR.isPlaced,false,placementAR.anchorValid);
+     if(monitorGarden()&&(granted.visibilityState==="hidden"||granted.visibilityState==="visible-blurred")){
+      const result=tracking.update(performance.now(),false,true,false,anchorValid);
       publishTracking(result.state,result.hint);
      }
     };
@@ -383,31 +398,39 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
      const dt=lastXR?Math.min(.1,Math.max(0,(time-lastXR)/1000)):0;lastXR=time;
      const sampleInterval=lightInterval();lightHz=xrEstimate?1000/sampleInterval:0;
      const light=arLighting.update(time,dt,frame,sampleInterval);if(debugEnabled)renderer.info.reset();
-     const reference=renderer.xr.getReferenceSpace();
-     if(reference&&placementAR.active)placementAR.observeReference(reference);
-     const reanchored=lastTrackingRevision!==placementAR.referenceRevision;lastTrackingRevision=placementAR.referenceRevision;
-     const pose=frame&&reference?frame.getViewerPose(reference):null;
-     const usable=!!pose&&!pose.emulatedPosition&&!reanchored&&granted.visibilityState==="visible";
-     const placed=placementAR.isPlaced;
-     const recovering=tracking.paused;
-     const result=tracking.update(time,!placementAR.active||usable,placed,!!pose&&usable&&recovering&&placed&&doorInView(pose),placementAR.anchorValid);
-     publishTracking(result.state,result.hint);
-     // No stale garden render or timeline advancement during a tracking outage.
-     // Only show the original doorway outline when positional tracking returns.
-     gpu.begin();
-     if(tracking.paused){
-      recoveryMarker.visible=usable&&placed&&placementAR.anchorValid&&result.state==="searching";
-      if(recoveryMarker.visible){recoveryMarker.position.copy(placementAR.door.position);recoveryMarker.quaternion.copy(placementAR.door.quaternion);}
-      renderer.render(recoveryScene,xrCamera);
+     if(!monitorGarden()){
+      // Original placement, door appearance and opening path, unchanged.
+      // No tracking quality checks, recovery state, or extra pose requests here.
+      placementAR.update(frame,renderer.xr.getReferenceSpace());
+      gpu.begin();
+      if(placementAR.isPlaced)arPortal.render(renderer,xrCamera,time,light,xrWind&&!reduced.matches,true,xrView);else renderer.render(xrScene,xrCamera);
      }else{
-      placementAR.update(frame,reference);
-      if(placed)arPortal.render(renderer,xrCamera,result.clock,light,xrWind&&!reduced.matches,true,xrView);else renderer.render(xrScene,xrCamera);
+      const reference=renderer.xr.getReferenceSpace();
+      if(reference&&reference!==recoveryReference){
+       if(recoveryReference){recoveryReference.removeEventListener("reset",onOpenReferenceReset);anchorValid=false;referenceReset=true;}
+       recoveryReference=reference;reference.addEventListener("reset",onOpenReferenceReset);
+      }
+      const pose=frame&&reference?frame.getViewerPose(reference):null;
+      const usable=poseQuality.usable(pose,granted.visibilityState)&&!referenceReset;
+      referenceReset=false;
+      const result=tracking.update(time,usable,true,!!pose&&usable&&tracking.paused&&doorInView(pose),anchorValid);
+      publishTracking(result.state,result.hint);
+      gpu.begin();
+      if(tracking.paused){
+       recoveryMarker.visible=usable&&anchorValid&&result.state==="searching";
+       if(recoveryMarker.visible){recoveryMarker.position.copy(placementAR.door.position);recoveryMarker.quaternion.copy(placementAR.door.quaternion);}
+       renderer.render(recoveryScene,xrCamera);
+      }else{
+       // Continue the established placement/floor refinement after recovery.
+       placementAR.update(frame,reference);
+       arPortal.render(renderer,xrCamera,result.clock,light,xrWind&&!reduced.matches,true,xrView);
+      }
      }
      gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;
      metrics(time,arPortal);
     });
     granted.addEventListener("end",()=>{
-     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);arPortal.close();arLighting.stop();placementAR.dispose();session=null;tracking.reset();publishTracking("tracking",0);
+     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);arPortal.close();arLighting.stop();placementAR.dispose();session=null;resetGardenTracking();
      renderer.setAnimationLoop(null);renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);
      renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);
      if(debugEnabled){document.body.append(debug);demo.hidden=false;controls.hidden=true;resetMetrics();}
@@ -419,8 +442,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   }
   const api={renderer,scene:room.scene,camera,drawPreview,enableMotion,disableMotion,recenterScreen,
    startScreenPlacement:startScreen,resumeScreenPlacement:resumeScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:()=>{const placed=room.place();if(placed)drawPreview();return placed;},resetScreenDoor:()=>startScreen(true),openScreenDoor,exitScreenTour:()=>startScreen(true),
-   enterAR,tapAR,adjustARHeight:(delta:number)=>!tracking.paused&&!arPortal.isOpening&&!arPortal.isOpen&&placementAR.adjustHeight(delta),autoARHeight:()=>{if(!tracking.paused&&!arPortal.isOpening&&!arPortal.isOpen)placementAR.autoHeight();},activateARPlacement:placementAR.activate,placeARDoor:()=>!tracking.paused&&placementAR.place(),openARDoor:()=>!tracking.paused&&arPortal.open(),
-   resetARDoor:()=>{arPortal.close();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
+   enterAR,tapAR,adjustARHeight:(delta:number)=>!arPortal.isOpening&&!arPortal.isOpen&&placementAR.adjustHeight(delta),autoARHeight:()=>{if(!arPortal.isOpening&&!arPortal.isOpen)placementAR.autoHeight();},activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
+   resetARDoor:()=>{arPortal.close();resetGardenTracking();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
    setMrshaEnabled:(enabled:boolean)=>{
     if(session&&tracking.paused)return;
     const active=session?arPortal:screenPortal,idle=session?screenPortal:arPortal;
