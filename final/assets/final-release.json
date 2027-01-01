@@ -1,6 +1,6 @@
 {
   "schema": "garden-final-v1",
-  "sourceCommit": "e833467bbcca749b2c2c8d2c03e88729ef4dda1a",
+  "sourceCommit": "e89372ebb2256d4f4cdc6ccf094214ac2a1a4c6e",
   "assets": {
     "assets/portal-25d/door-lite.glb": {
       "bytes": 1444756,
@@ -93,6 +93,122 @@
     "basis/basis_transcoder.wasm": {
       "bytes": 527333,
       "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a"
+    },
+    "assets/sound/theme-93de0f9ed7b8.mp3": {
+      "bytes": 3678920,
+      "sha256": "93de0f9ed7b8023d650db579133faaae82b37233914bcccd3a5bde09e6e02138"
+    },
+    "assets/sound/ui.click-b31f489e59cd.wav": {
+      "bytes": 16950,
+      "sha256": "b31f489e59cd7b6a8b33876bdf07c6116894dd88113c1eb419ce8d409f2dff0d"
+    },
+    "assets/sound/ui.back-1ab01b0fd08f.wav": {
+      "bytes": 17238,
+      "sha256": "1ab01b0fd08f3e27e7da9f1b15e06217f77cdf037cad67b411585bd62a23075e"
+    },
+    "assets/sound/dream-ed6fe4a82aa4.m4a": {
+      "bytes": 1246722,
+      "sha256": "ed6fe4a82aa4e8d773c3d35a81c7d7cab5f0491554038b6403f7d40b67b8d12a"
+    },
+    "assets/sound/dream.line.0-467681189f4a.wav": {
+      "bytes": 88278,
+      "sha256": "467681189f4a7891bca58699ff8331b22d4e06aacfb0c532461ff0a8773635cc"
+    },
+    "assets/sound/dream.line.1-3e430859656b.wav": {
+      "bytes": 88278,
+      "sha256": "3e430859656ba9e9d71d5f1fea1116d5891385d76882154449110a2bb754eac9"
+    },
+    "assets/sound/dream.line.2-50af8b5f51f1.wav": {
+      "bytes": 88278,
+      "sha256": "50af8b5f51f1b719f4a79a025c10cb6a677fa287a102d7d2b50aa4f5842786fd"
+    },
+    "assets/sound/wake-e29dcf319705.m4a": {
+      "bytes": 55391,
+      "sha256": "e29dcf319705d6068c3e94431b627b7d908cc2a946de2685f5dca586f5692eff"
+    },
+    "assets/sound/room-90b94d43b991.mp3": {
+      "bytes": 1281088,
+      "sha256": "90b94d43b9919309c332c14713600eb6c28f9fe5a8bfeae6e8d1e1ccd4ef4a8b"
+    },
+    "assets/sound/door.knob-d0d9e6cb56fe.wav": {
+      "bytes": 49470,
+      "sha256": "d0d9e6cb56fed37e855cdc827397effd65d10010c123fed27dad50157984681f"
+    },
+    "assets/sound/door.hinge-bf93447fc88b.wav": {
+      "bytes": 38496,
+      "sha256": "bf93447fc88ba04fcfc0c04e53238cd849436258464e29d0a800e97ce2a1b58a"
+    },
+    "assets/sound/garden.wind-7d9df5a93e40.m4a": {
+      "bytes": 1266002,
+      "sha256": "7d9df5a93e4001498ca471f471b277e40bb2736517e0ffb21a3c90dce830a2fa"
+    },
+    "assets/sound/garden.pond-66fd0d129ee1.m4a": {
+      "bytes": 1922930,
+      "sha256": "66fd0d129ee1b1f0bc84420b529212dab20b8f1cf940157ac238a2dfe18d9e22"
+    },
+    "assets/sound/garden.leaves-7897a306459f.m4a": {
+      "bytes": 2225881,
+      "sha256": "7897a306459fbeba713a5001d58674e87e6b5b81f6d979dd3045b90f006e259b"
+    },
+    "assets/sound/mrsha.music-38d8fc3a2925.m4a": {
+      "bytes": 563998,
+      "sha256": "38d8fc3a2925a0c45092bbed6ae6438c7a632c98a64fe227127a8d5c42913d76"
+    },
+    "assets/sound/mrsha.run-d14b031e1c90.mp3": {
+      "bytes": 517869,
+      "sha256": "d14b031e1c90bc054f0f425ea136df7aad0d215fb1c718c7f937e90e118d1735"
+    },
+    "assets/sound/mrsha.grass-99a01f42eabe.m4a": {
+      "bytes": 81296,
+      "sha256": "99a01f42eabe0349e281ead025dd8b19c90e1c012ee66df960d8177b2611307f"
+    },
+    "assets/sound/mrsha.yip-852c20e09ed0.wav": {
+      "bytes": 144006,
+      "sha256": "852c20e09ed0563bdcedb4e2414f10d2d998e1b3ff7eae951408222c2fadb3a1"
+    },
+    "assets/sound/mrsha.tumble-5062c760c2a4.m4a": {
+      "bytes": 83757,
+      "sha256": "5062c760c2a4c6c2309778a60df070514c2858107d9009be965c1fd0934d2f20"
+    },
+    "assets/sound/mrsha.land-710af8d39723.wav": {
+      "bytes": 158598,
+      "sha256": "710af8d397235d89a87fef3f5cfaf090616fb9e4b63d295885d9f6eca9ce3d76"
+    },
+    "assets/sound/mrsha.shake-06c8d1704671.m4a": {
+      "bytes": 38329,
+      "sha256": "06c8d1704671490bf574f9c203b25b77c3f3f6043cbe0a1daf83e35bcf243807"
+    },
+    "assets/sound/mrsha.react-48aef2580f8c.wav": {
+      "bytes": 248214,
+      "sha256": "48aef2580f8c4e4df9e5c5c52701f7a6d1acc99100914d6e1dbb411a813c2616"
+    },
+    "assets/sound/write.1037-ad36f76c782c.wav": {
+      "bytes": 172306,
+      "sha256": "ad36f76c782c68159024434c91a4509a5f2dfb4a3a76c8db5cfbf0572015edf8"
+    },
+    "assets/sound/write.1053-0f5fa0142822.wav": {
+      "bytes": 266526,
+      "sha256": "0f5fa0142822382959d346eb4efca48bff20a55d19f2ee2e1b23413562270c1a"
+    },
+    "assets/sound/write.1038-f2c25cb7f6df.wav": {
+      "bytes": 149034,
+      "sha256": "f2c25cb7f6dfba57a20478d05f22c2acf417fe1d4f95bbfdc87ad3e158b5d516"
+    },
+    "assets/sound/write.1039-88ec7240b534.wav": {
+      "bytes": 1041012,
+      "sha256": "88ec7240b53481dff95b504e49b586ae7f842d74040dce69aaae2b444d1dfa8f"
+    },
+    "assets/sound/write.1052-34e1f3418303.wav": {
+      "bytes": 298716,
+      "sha256": "34e1f341830355dff02f9b61510d97110f6dc9c2dfd4257b5e8cd381c3f5304e"
+    },
+    "assets/sound/custom.74e50fde-590b-46fb-8963-f79837c4caa4-2442613e3635.m4a": {
+      "bytes": 168675,
+      "sha256": "2442613e36353f8ab449b8bf7386f1ac555a67928823eca480ef9f16f8c59cd7"
+    },
+    "assets/sound/custom.e88ea0fb-afb5-472b-86a6-872ffea33d96-4ee271827420.m4a": {
+      "bytes": 98682,
+      "sha256": "4ee27182742009920090e4a40b973b26452f9ef2d6c2758ac2241eabf4d44383"
     }
   }
 }
