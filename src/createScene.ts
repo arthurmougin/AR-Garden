@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import {initRenderer} from "./initRenderer";
 import {makePlacementRoom,makeARPlacement,makeDoorHint,DOOR} from "./placement";
-import {XRTrackingRecovery,XRPostOpenPose,shouldMonitorGardenTracking,type TrackingState} from "./xrTrackingRecovery";
+import {XRTrackingRecovery,XRPostOpenPose,shouldMonitorGardenTracking,TRACKING_LOSS_GRACE_MS,type TrackingState} from "./xrTrackingRecovery";
 import * as soundPreview from "./sound/sound-preview.js";
 import {makeFinalPortal} from "./portal";
 import {makeHybridGarden} from "./hybridGarden";
@@ -62,7 +62,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   recoveryMarker.visible=false;recoveryScene.add(recoveryMarker);
   const localDoorBounds=new THREE.Box3(new THREE.Vector3(-DOOR.frameWidth/2,0,-.045),new THREE.Vector3(DOOR.frameWidth/2,DOOR.frameHeight,.045));
   const doorBounds=new THREE.Box3(),recoveryFrustum=new THREE.Frustum(),recoveryProjection=new THREE.Matrix4(),recoveryView=new THREE.Matrix4();
-  let publishedTracking:TrackingState="tracking",publishedHint=-1,recoveryReference:XRReferenceSpace|null=null,anchorValid=true,referenceReset=false;
+  let publishedTracking:TrackingState="tracking",publishedHint=-1,recoveryReference:XRReferenceSpace|null=null,anchorValid=true,referenceReset=false,hiddenTrackingTimer=0;
   const monitorGarden=()=>shouldMonitorGardenTracking(placementAR.isPlaced,arPortal.isOpen);
   function publishTracking(state:TrackingState,hint:number){
    if(state===publishedTracking&&(state==="tracking"||hint===publishedHint))return;
@@ -78,6 +78,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    if(!event.transform)anchorValid=false;
   }
   function resetGardenTracking(){
+   clearTimeout(hiddenTrackingTimer);hiddenTrackingTimer=0;
    recoveryReference?.removeEventListener("reset",onOpenReferenceReset);
    recoveryReference=null;anchorValid=true;referenceReset=false;poseQuality.reset();tracking.reset();recoveryMarker.visible=false;
    publishTracking("tracking",0);
@@ -385,10 +386,21 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
      if(rayHitsDoor(origin,direction,placementAR.door))arPortal.open();
     };
     granted.addEventListener("select",select);
+    const sessionUnavailable=()=>granted.visibilityState==="hidden"||granted.visibilityState==="visible-blurred";
     const visibilityChanged=()=>{
-     if(monitorGarden()&&(granted.visibilityState==="hidden"||granted.visibilityState==="visible-blurred")){
+     clearTimeout(hiddenTrackingTimer);hiddenTrackingTimer=0;
+     if(monitorGarden()&&sessionUnavailable()){
       const result=tracking.update(performance.now(),false,true,false,anchorValid);
       publishTracking(result.state,result.hint);
+      // A hidden session can stop delivering frames, so confirm sustained
+      // loss on a timer as well. Cancellation before 500 ms is invisible.
+      if(!tracking.paused)hiddenTrackingTimer=window.setTimeout(()=>{
+       hiddenTrackingTimer=0;
+       if(session===granted&&monitorGarden()&&sessionUnavailable()){
+        const next=tracking.update(performance.now(),false,true,false,anchorValid);
+        publishTracking(next.state,next.hint);
+       }
+      },TRACKING_LOSS_GRACE_MS);
      }
     };
     granted.addEventListener("visibilitychange",visibilityChanged);
@@ -421,8 +433,10 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
        if(recoveryMarker.visible){recoveryMarker.position.copy(placementAR.door.position);recoveryMarker.quaternion.copy(placementAR.door.quaternion);}
        renderer.render(recoveryScene,xrCamera);
       }else{
-       // Continue the established placement/floor refinement after recovery.
-       placementAR.update(frame,reference);
+       // In the grace period keep rendering the open portal with the
+       // runtime's last usable view, without sampling unreliable floor hits.
+       // The audio and animation clocks keep running, so short losses are silent.
+       if(usable&&anchorValid)placementAR.update(frame,reference);
        arPortal.render(renderer,xrCamera,result.clock,light,xrWind&&!reduced.matches,true,xrView);
       }
      }

@@ -207,7 +207,7 @@ body.placement-blinking #ready,body.placement-blinking #xr-overlay{opacity:0!imp
 /* Tracking recovery is independent of the normal hint, which fades after opening. */
 #xr-overlay .tracking-recovery[hidden]{display:none}
 #xr-overlay.tracking-paused .xr-top:not(.tracking-recovery){display:none}
-#xr-overlay.tracking-paused .tracking-recovery{opacity:1;pointer-events:none;border-color:#e9c786a0}
+#xr-overlay.tracking-paused .tracking-recovery{opacity:1;visibility:visible;transition:none;pointer-events:none;border-color:#e9c786a0}
 #xr-overlay.tracking-paused #xr-gesture{pointer-events:none}
 #xr-overlay.tracking-paused #auto-height{visibility:hidden}
 #xr-overlay.tracking-paused #reset-ar{display:none}

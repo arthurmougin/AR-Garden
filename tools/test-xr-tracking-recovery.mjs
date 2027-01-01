@@ -16,25 +16,40 @@ assert.equal(poseQuality.usable({emulatedPosition:true},"visible"),true);
 const r=new XRTrackingRecovery();
 const step=(time,usable=true,placed=true,visible=true,anchor=true)=>r.update(time,usable,placed,visible,anchor);
 assert.equal(step(1000).clock,1000);
-assert.equal(step(1100,true,true,false).state,"tracking"); // looking away is not tracking loss
-assert.equal(step(1200,false).state,"lost");
-assert.equal(step(6200,false).hint,1);
-const search=step(6300,true,true,false);assert.equal(search.state,"searching");assert.equal(search.hint,0);
-assert.equal(step(6900,true,true,false).clock,1100);
-assert.equal(step(7000,true).state,"searching");
-assert.equal(step(7449,true).state,"searching");
-assert.equal(step(7450,true).state,"tracking");
-assert.equal(r.clock,1100); // no countdown/animation jump
-assert.equal(step(7500).clock,1150);
-assert.equal(step(7600,false).state,"lost");
-assert.equal(step(7800,true).state,"searching");
-assert.equal(step(7900,false).state,"lost"); // intermittent poses cannot resume
-assert.equal(step(8100,true,true,true,false).state,"relocate");
-assert.equal(step(8300,true,true,true,false).state,"relocate");
-assert.equal(step(8400,true,false).state,"relocate");
-assert.equal(step(8750,true,false).state,"tracking"); // Move chooses a new anchor
+assert.equal(step(1100,true,true,false).state,"tracking"); // looking away isn't tracking loss
+assert.equal(step(1200,false).state,"tracking"); // one lost frame
+assert.equal(step(1217).state,"tracking");
+assert.equal(r.clock,1217);
+assert.equal(step(1300,false).state,"tracking");
+assert.equal(step(1799,false).state,"tracking"); // 499 ms: no visible recovery
+assert.equal(step(1799,true).state,"tracking"); // recovery without a marker or clock pause
+assert.equal(step(1900,false).state,"tracking");
+assert.equal(step(2399,false).state,"tracking");
+assert.equal(step(2400,false).state,"lost"); // 500 ms: genuine outage
+assert.equal(r.clock,2399);
+assert.equal(step(6400,false).hint,1);
+const search=step(6500,true,true,false);assert.equal(search.state,"searching");assert.equal(search.hint,0);
+assert.equal(step(7100,true,true,false).clock,2399);
+assert.equal(step(7200,true).state,"searching");
+assert.equal(step(7649,true).state,"searching");
+assert.equal(step(7650,true).state,"tracking");
+assert.equal(r.clock,2399); // no countdown/animation jump
+assert.equal(step(7700).clock,2449);
+assert.equal(step(7800,false).state,"tracking");
+assert.equal(step(8300,false).state,"lost");
+assert.equal(step(8400,true).state,"searching");
+assert.equal(step(8500,false).state,"lost"); // intermittent poses cannot resume
+assert.equal(step(8600,true,true,true,false).state,"relocate");
+assert.equal(step(8800,true,true,true,false).state,"relocate");
+assert.equal(step(8900,true,false).state,"relocate");
+assert.equal(step(9250,true,false).state,"tracking");
 r.reset();
-assert.equal(step(0,false,false).state,"lost");
-assert.equal(step(100,true,false).state,"lost");
-assert.equal(step(450,true,false).state,"tracking");
-console.log("XR recovery tests passed: loss, looking away, reacquisition, paused timing, invalid anchor and re-placement.");
+assert.equal(step(0,false,false).state,"tracking");
+assert.equal(step(500,false,false).state,"lost");
+assert.equal(step(600,true,false).state,"lost");
+assert.equal(step(950,true,false).state,"tracking");
+r.reset();
+assert.equal(step(0).state,"tracking");
+assert.equal(step(10,true,true,true,false).state,"tracking"); // invalid anchor also waits
+assert.equal(step(510,true,true,true,false).state,"relocate");
+console.log("XR recovery tests passed: single-frame and sub-500 ms dropouts, exact threshold, repeated loss, reacquisition, paused timing, invalid anchor and re-placement.");

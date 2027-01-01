@@ -25,7 +25,7 @@ const motionCapable=typeof window.DeviceOrientationEvent!=="undefined"&&
 let storyTimers: number[] = [];
 let wakeGeneration=0,arRequestPending=false;
 let arExitDestination:"home"|"screen"|null=null,arDoorLocked=false;
-let hintTimeout=0;
+let hintTimeout=0,trackingHadFadedHint=false;
 function clearHintTimeout(){clearTimeout(hintTimeout);hintTimeout=0;}
 function fadeHint(mode:"ready"|"xr"){
   clearHintTimeout();
@@ -486,7 +486,12 @@ window.addEventListener("garden:placement-state", event=>{
 });
 window.addEventListener("garden:ar-tracking",event=>{
   const {state,hint}=(event as CustomEvent<{state:"tracking"|"lost"|"searching"|"relocate",hint:number}>).detail;
-  const recovering=state!=="tracking";
+  const recovering=state!=="tracking",wasRecovering=overlay.classList.contains("tracking-paused");
+  if(recovering&&!wasRecovering){
+    trackingHadFadedHint=overlay.classList.contains("portal-open");
+    clearHintTimeout();
+    overlay.classList.remove("portal-open");
+  }
   overlay.classList.toggle("tracking-paused",recovering);
   byId("xr-tracking-recovery").hidden=!recovering;
   button("xr-mrsha").disabled=recovering;
@@ -500,6 +505,10 @@ window.addEventListener("garden:ar-tracking",event=>{
     byId("xr-tracking-detail").textContent=state==="relocate"?"The original doorway could not be recovered. Tap Screen to explore the garden without AR.":(state==="searching"?searchHints:lostHints)[hint];
     button("place-ar").disabled=true;
   }else{
+    if(wasRecovering&&current==="xr"&&arDoorLocked){
+      if(trackingHadFadedHint)overlay.classList.add("portal-open");else fadeHint("xr");
+    }
+    trackingHadFadedHint=false;
     button("place-ar").disabled=xrState!=="candidate"&&xrState!=="placed"||document.body.classList.contains("placement-blinking");
   }
 });
