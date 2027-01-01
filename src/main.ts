@@ -34,6 +34,8 @@ function fadeHint(mode:"ready"|"xr"){
   },5500);
 }
 let xrState:PlacementState="scan-wall";
+let placementAdviceTimer=0;
+function clearPlacementAdvice(){clearTimeout(placementAdviceTimer);placementAdviceTimer=0;}
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const WAKE_DURATION_MS = 4800;
 document.documentElement.style.setProperty("--wake-duration", `${WAKE_DURATION_MS}ms`);
@@ -458,7 +460,7 @@ window.addEventListener("garden:placement-state", event=>{
     button("place-screen").disabled=false;
   }else{
     if(arDoorLocked)return;
-    xrState=state;
+    xrState=state;clearPlacementAdvice();
     button("reset-ar").hidden=false;
     button("place-ar").hidden=false;
     overlay.classList.remove("portal-open");
@@ -473,6 +475,13 @@ window.addEventListener("garden:placement-state", event=>{
     byId("xr-placement-detail").textContent=descriptions[state][1];
     button("place-ar").disabled=overlay.classList.contains("tracking-paused")||state!=="candidate"&&state!=="placed";
     button("place-ar").textContent=state==="placed"?"Open door":"Place door";
+    if(state==="scan-floor"||state==="scan-wall"||state==="unavailable"){
+      placementAdviceTimer=window.setTimeout(()=>{
+        if(current==="xr"&&xrState===state&&!arDoorLocked){
+          byId("xr-placement-detail").textContent="Try a wall with more visual details, or tap Screen to explore without AR.";
+        }
+      },10000);
+    }
   }
 });
 window.addEventListener("garden:ar-tracking",event=>{
@@ -481,14 +490,15 @@ window.addEventListener("garden:ar-tracking",event=>{
   overlay.classList.toggle("tracking-paused",recovering);
   byId("xr-tracking-recovery").hidden=!recovering;
   button("xr-mrsha").disabled=recovering;
+  button("reset-ar").disabled=recovering;
   if(recovering){
     xrDrag=null;
     const title=state==="relocate"?"Door location lost":state==="searching"?"Find your doorway":"Tracking lost";
-    const lostHints=["Take a small step back, if it is safe, and point at a textured part of the room.","Slowly look around the room, then back toward the doorway.","If tracking keeps failing, use Move to place the door on a wall with more visual details."];
-    const scanHints=["Take a small step back, if it is safe, and point at a surface with visible detail.","Slowly look around to help your device recover tracking.","Try a wall with more visual details. A golden rectangle marks a possible doorway."];
-    const searchHints=["Look around slowly for the golden rectangle where you placed the door.","If you are too close to the wall, take a small step back if it is safe.","Still cannot find it? Use Move to choose a wall with more visual details."];
+    const lostHints=["Take a small step back, if it is safe, and point at a textured part of the room.","Slowly look around the room, then back toward the doorway.","If tracking keeps failing, look toward a wall with more visual details, or tap Screen to continue without AR."];
+    const scanHints=["Take a small step back, if it is safe, and point at a surface with visible detail.","Slowly look around to help your device recover tracking.","Try a wall with more visual details, or tap Screen to explore without AR."];
+    const searchHints=["Look around slowly for the golden rectangle where you placed the door.","If you are too close to the wall, take a small step back if it is safe.","Still cannot find the doorway? Tap Screen to continue exploring without AR."];
     byId("xr-tracking-title").textContent=title;
-    byId("xr-tracking-detail").textContent=state==="relocate"?"Use Move to place the door again, preferably on a wall with visible details.":(state==="searching"?searchHints:placed?lostHints:scanHints)[hint];
+    byId("xr-tracking-detail").textContent=state==="relocate"?"The original doorway could not be recovered. Tap Screen to explore the garden without AR.":(state==="searching"?searchHints:placed?lostHints:scanHints)[hint];
     button("place-ar").disabled=true;
   }else{
     button("place-ar").disabled=xrState!=="candidate"&&xrState!=="placed"||document.body.classList.contains("placement-blinking");
@@ -577,8 +587,8 @@ async function startAR(){
 }
 button("enter-ar").onclick=button("flat-enter-ar").onclick=()=>void startAR();
 button("reset-ar").onclick=()=>{
-  if(current!=="xr")return;
-  arDoorLocked=false;clearHintTimeout();xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;overlay.classList.remove("portal-open");
+  if(current!=="xr"||overlay.classList.contains("tracking-paused"))return;
+  arDoorLocked=false;clearHintTimeout();clearPlacementAdvice();xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;overlay.classList.remove("portal-open");
   garden?.resetARDoor();button("place-ar").hidden=false;button("reset-ar").hidden=false;
 };
 button("auto-height").onclick=()=>{if(current==="xr"&&!arDoorLocked){garden?.autoARHeight();button("auto-height").hidden=true;byId("height-status").textContent="";button("reset-ar").focus({preventScroll:true}); }};
@@ -602,10 +612,10 @@ function leaveAR(destination:"home"|"screen"){
 button("exit-ar").onclick=()=>leaveAR("screen");
 button("xr-home").onclick=()=>leaveAR("home");
 window.addEventListener("garden:ar-ended",()=>{
-  wakeGeneration++;arDoorLocked=false;clearHintTimeout();clearShareStatus();
+  wakeGeneration++;arDoorLocked=false;clearHintTimeout();clearPlacementAdvice();clearShareStatus();
   const destination=arExitDestination;arExitDestination=null;
   button("xr-home").disabled=button("exit-ar").disabled=false;
-  clearDreamEcho();overlay.hidden=true;overlay.classList.remove("portal-open","tracking-paused");byId("xr-tracking-recovery").hidden=true;button("xr-mrsha").disabled=false;xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
+  clearDreamEcho();overlay.hidden=true;overlay.classList.remove("portal-open","tracking-paused");byId("xr-tracking-recovery").hidden=true;button("xr-mrsha").disabled=false;button("reset-ar").disabled=false;xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
   // Only an explicit Home request changes the normal fallback to flat mode.
   if(destination==="home")showHome();else showScreen();
 });
