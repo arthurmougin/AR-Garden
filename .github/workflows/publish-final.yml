@@ -9,6 +9,7 @@ on:
       - "public/assets/portal-25d/**"
       - "public/assets/gaussian-experience/**"
       - "public/basis/**"
+      - "public/assets/sound/**"
       - "tools/build-final-experience.py"
       - "package*.json"
       - ".github/workflows/publish-final.yml"

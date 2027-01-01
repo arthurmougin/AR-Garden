@@ -193,3 +193,6 @@ body[data-stage=xr-waking] #xr-dream-echo{animation:dream-dissolve var(--wake-du
 .audio-choice-actions{display:flex;flex-direction:column;align-items:center;gap:6px}
 .audio-choice .primary{min-width:0;width:100%;min-height:44px;padding:8px 15px;font-size:13px}
 .audio-choice .text-button{min-height:40px}
+
+/* The placement blink conceals the extradiegetic interface too. */
+body.placement-blinking #ready,body.placement-blinking #xr-overlay{opacity:0!important;transition:none!important}

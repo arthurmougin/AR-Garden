@@ -1,0 +1,52 @@
+import {createRequire} from "node:module";
+import assert from "node:assert/strict";
+import {clipBounds,normalizedSelection} from "./src/sound/clip-selection.js";
+import {normalize} from "./src/sound/sound-catalog.js";
+assert.deepEqual(clipBounds({trim:2,clipEnd:3},10),{start:2,end:3});
+assert.deepEqual(clipBounds({trim:2,clipEnd:0},10),{start:2,end:10});
+assert.equal(normalize({cues:{"mrsha.react":{clipEnd:4.7}}}).cues["mrsha.react"].clipEnd,4.7);
+const req=createRequire(import.meta.url);let pw;try{pw=req("playwright")}catch{pw=req("../AR-Garden-gaussian/node_modules/playwright")}
+const browser=await pw.chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ const errors=[];page.on("pageerror",e=>errors.push(String(e)));
+ await page.addInitScript(()=>{window.__testAudio=[];const create=AudioContext.prototype.createBufferSource;AudioContext.prototype.createBufferSource=function(){const ctx=this,s=create.call(this);for(const method of ["start","stop"]){const orig=s[method];s[method]=function(...args){window.__testAudio.push({method,args,ctx:ctx.currentTime,state:ctx.state});return orig.apply(this,args);};}s.addEventListener("ended",()=>window.__testAudio.push({method:"ended",ctx:ctx.currentTime,state:ctx.state}));window.__testCtx=ctx;return s;};});
+ const id="mrsha.react";
+ const cfg=()=>page.evaluate(id=>JSON.parse(localStorage.getItem("ar-garden-sound-lab-v1")).cues[id],id);
+ await page.goto("http://127.0.0.1:5197/sound-lab.html");
+ await page.locator(".cue").filter({hasText:"Happy reaction / breath"}).click();
+ const assign=page.getByRole("button",{name:"Assign 518395__justinamolsch__bird-whistle-1.wav to selected cue",exact:true});
+ await assign.waitFor({timeout:15000});await assign.click();
+ await page.locator("#clip-start").waitFor();
+ await page.locator("#clip-start").fill("3.2");await page.locator("#clip-start").press("Tab");
+ await page.locator("#clip-end").fill("4.7");await page.locator("#clip-end").press("Tab");
+ let q=await cfg();assert.equal(q.trim,3.2);assert.equal(q.clipEnd,4.7);assert.equal(q.duration,0);
+ await page.locator("#clip-preview").click();
+ await page.waitForFunction(()=>window.__testAudio.some(x=>x.method==="stop"),null,{timeout:8000});
+ let scheduled=await page.evaluate(()=>window.__testAudio);let start=scheduled.find(x=>x.method==="start"),stop=scheduled.find(x=>x.method==="stop");
+ assert.ok(Math.abs(start.args[1]-3.2)<.002);assert.ok(Math.abs(stop.args[0]-start.args[0]-1.505)<.01);
+ // A looping cue must still audition just one excerpt.
+ await page.locator('[data-bool="loop"]').check();
+ await page.locator("#clip-preview").click();await page.waitForFunction(()=>window.__testAudio.filter(x=>x.method==="start").length>=2);
+ scheduled=await page.evaluate(()=>window.__testAudio);start=scheduled.filter(x=>x.method==="start").at(-1);stop=scheduled.filter(x=>x.method==="stop").at(-1);
+ assert.ok(Math.abs(stop.args[0]-start.args[0]-1.505)<.01);
+ await page.locator('[data-bool="loop"]').uncheck();
+ await page.reload();await page.locator(".cue").filter({hasText:"Happy reaction / breath"}).click();await page.locator("#clip-start").waitFor();
+ assert.equal(await page.locator("#clip-start").inputValue(),"3.200");
+ assert.equal(await page.locator("#clip-end").inputValue(),"4.700");
+ await page.locator("#clip-zoom").click();assert.equal(await page.locator("#clip-zoom").innerText(),"Fit waveform");await page.locator("#clip-zoom").click();
+ let box=await page.locator(".trim-end").boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+15,box.y+box.height/2,{steps:5});await page.mouse.up();
+ q=await cfg();assert.ok(q.clipEnd>4.7);await page.locator("#undo").click();q=await cfg();assert.equal(q.clipEnd,4.7);
+ console.log("Waveform: precise trim, excerpt playback, reload, zoom, draggable handle and undo verified.");
+ await page.locator("#timeline-tab").click();await page.locator("#scene").selectOption("Mrsha");
+ const row=page.locator(".track").filter({hasText:"Happy reaction / breath"});await row.locator(".track-name").click();
+ let clip=page.locator(".track").filter({hasText:"Happy reaction / breath"}).locator(".editable-clip");
+ box=await clip.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2+2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+18,box.y+box.height/2+2,{steps:5});await page.mouse.up();
+ q=await cfg();assert.ok(q.delay>0);
+ let handle=row.locator('[data-edit="duration"]');box=await handle.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height-2);await page.mouse.down();await page.mouse.move(box.x+box.width/2-9,box.y+box.height-2,{steps:5});await page.mouse.up();
+ q=await cfg();assert.ok(q.duration>0&&q.duration<1.5);
+ await page.locator("#range-fadeIn").fill("0.12");q=await cfg();assert.equal(q.fadeIn,.12);
+ await page.locator("#range-fadeOut").fill("0.2");q=await cfg();assert.equal(q.fadeOut,.2);
+ await page.screenshot({path:"sound-lab-trim-smoke.png"});
+ assert.deepEqual(errors,[]);console.log("Timeline: move, resize and fade sliders verified; no page errors.");
+}finally{await browser.close()}

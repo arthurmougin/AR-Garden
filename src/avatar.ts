@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {WRITING_RECORDINGS,WRITING_DURATION} from "./sound/writing-timing.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {A,assetURL,getBuffer,getJSON,type Bundle} from "./finalAssets";
 type Vec=[number,number,number];
@@ -57,7 +58,8 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
  const root=new THREE.Group();root.name="Mrsha — original hand-painted finale";
  const writing=manifest.finaleExport?.writingStrokes??[];
  const writingDelay=manifest.finaleExport?.delay??.35;
- const writingDuration=writing.reduce((t,s)=>t+s.duration,0);
+ const writingDuration=writing.length?WRITING_DURATION:0;
+ if(writing.length&&(writing.length!==WRITING_RECORDINGS.length||writing.some((s,i)=>s.material!=="MrshaWriting_"+WRITING_RECORDINGS[i].id)))throw Error("Writing geometry no longer matches the recording schedule");
  const writingMeshes=new Map<string,AnyMesh[]>();
  const materials:THREE.Material[]=[];
  const frames=await Promise.all(names.map(async name=>{
@@ -82,7 +84,7 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
    const count=(writingMeshes.get(stroke.material)??[]).reduce((n,m)=>n+(m.geometry.index?.count??m.geometry.attributes.position.count)/3,0);
    if(count!==stroke.triangles)throw Error("Missing writing geometry "+stroke.material);
  }
- const strokes=writing.map(stroke=>({...stroke,meshes:writingMeshes.get(stroke.material)??[]}));
+ const strokes=writing.map((stroke,i)=>({...stroke,start:WRITING_RECORDINGS[i].start,duration:WRITING_RECORDINGS[i].duration,meshes:writingMeshes.get(stroke.material)??[]}));
  // The 17 strokes can be emitted in a single draw call by concatenating
  // their indices in exactly manifest order. The reveal still respects every
  // authored stroke's duration and triangle order.
@@ -106,24 +108,23 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
    if(i!==frame){if(frame>=0)root.remove(frames[frame]);frame=i;root.add(frames[i]);root.position.copy(points[i]);}
    if(lastElapsed===elapsed)return;
    lastElapsed=elapsed;
-   let start=0;
    if(writingBatch){
      let drawn=0;
      for(const stroke of strokes){
-       const progress=THREE.MathUtils.clamp((elapsed-start)/stroke.duration,0,1);
-       drawn+=Math.floor(stroke.triangles*progress)*3;start+=stroke.duration;
+       const progress=THREE.MathUtils.clamp((elapsed-stroke.start)/stroke.duration,0,1);
+       drawn+=Math.floor(stroke.triangles*progress)*3;
      }
      if(writingBatch.geometry.drawRange.count!==drawn)writingBatch.geometry.setDrawRange(0,drawn);
      writingBatch.visible=drawn>0;return;
    }
    for(const stroke of strokes){
-     const progress=THREE.MathUtils.clamp((elapsed-start)/stroke.duration,0,1);
+     const progress=THREE.MathUtils.clamp((elapsed-stroke.start)/stroke.duration,0,1);
      for(const m of stroke.meshes){
        const count=m.geometry.index?.count??m.geometry.attributes.position.count;
        const drawn=Math.floor(count/3*progress)*3;
        if(m.geometry.drawRange.count!==drawn)m.geometry.setDrawRange(0,drawn);
        if(m.visible!==(drawn>0))m.visible=drawn>0;
-     }start+=stroke.duration;
+     }
    }
  }
  function reset(){time=0;choose(0,0);}

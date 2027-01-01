@@ -1,0 +1,1383 @@
+{
+  "schema": "garden-production-audio-v1",
+  "sourceSha256": "296c32844724baf9c0806abf7d06fae7bef542dbc1c764a11a4d88e7abed81a9",
+  "assets": {
+    "assets/sound/theme-93de0f9ed7b8.mp3": {
+      "bytes": 3678920,
+      "sha256": "93de0f9ed7b8023d650db579133faaae82b37233914bcccd3a5bde09e6e02138",
+      "duration": 229.854331,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    "assets/sound/ui.click-b31f489e59cd.wav": {
+      "bytes": 16950,
+      "sha256": "b31f489e59cd7b6a8b33876bdf07c6116894dd88113c1eb419ce8d409f2dff0d",
+      "duration": 0.117,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/ui.back-1ab01b0fd08f.wav": {
+      "bytes": 17238,
+      "sha256": "1ab01b0fd08f3e27e7da9f1b15e06217f77cdf037cad67b411585bd62a23075e",
+      "duration": 0.119,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/dream-ed6fe4a82aa4.m4a": {
+      "bytes": 1246722,
+      "sha256": "ed6fe4a82aa4e8d773c3d35a81c7d7cab5f0491554038b6403f7d40b67b8d12a",
+      "duration": 87.75,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    "assets/sound/dream.line.0-467681189f4a.wav": {
+      "bytes": 88278,
+      "sha256": "467681189f4a7891bca58699ff8331b22d4e06aacfb0c532461ff0a8773635cc",
+      "duration": 1.0,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    "assets/sound/dream.line.1-3e430859656b.wav": {
+      "bytes": 88278,
+      "sha256": "3e430859656ba9e9d71d5f1fea1116d5891385d76882154449110a2bb754eac9",
+      "duration": 1.0,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    "assets/sound/dream.line.2-50af8b5f51f1.wav": {
+      "bytes": 88278,
+      "sha256": "50af8b5f51f1b719f4a79a025c10cb6a677fa287a102d7d2b50aa4f5842786fd",
+      "duration": 1.0,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    "assets/sound/wake-e29dcf319705.m4a": {
+      "bytes": 55391,
+      "sha256": "e29dcf319705d6068c3e94431b627b7d908cc2a946de2685f5dca586f5692eff",
+      "duration": 5.31,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/room-90b94d43b991.mp3": {
+      "bytes": 1281088,
+      "sha256": "90b94d43b9919309c332c14713600eb6c28f9fe5a8bfeae6e8d1e1ccd4ef4a8b",
+      "duration": 80.0,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    "assets/sound/door.knob-d0d9e6cb56fe.wav": {
+      "bytes": 49470,
+      "sha256": "d0d9e6cb56fed37e855cdc827397effd65d10010c123fed27dad50157984681f",
+      "duration": 0.28,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    "assets/sound/door.hinge-bf93447fc88b.wav": {
+      "bytes": 38496,
+      "sha256": "bf93447fc88ba04fcfc0c04e53238cd849436258464e29d0a800e97ce2a1b58a",
+      "duration": 0.435578,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    "assets/sound/garden.wind-7d9df5a93e40.m4a": {
+      "bytes": 1266002,
+      "sha256": "7d9df5a93e4001498ca471f471b277e40bb2736517e0ffb21a3c90dce830a2fa",
+      "duration": 89.0,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    "assets/sound/garden.pond-66fd0d129ee1.m4a": {
+      "bytes": 1922930,
+      "sha256": "66fd0d129ee1b1f0bc84420b529212dab20b8f1cf940157ac238a2dfe18d9e22",
+      "duration": 135.071,
+      "channels": 2,
+      "sampleRate": 48000
+    },
+    "assets/sound/garden.leaves-7897a306459f.m4a": {
+      "bytes": 2225881,
+      "sha256": "7897a306459fbeba713a5001d58674e87e6b5b81f6d979dd3045b90f006e259b",
+      "duration": 156.586009,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    "assets/sound/mrsha.music-38d8fc3a2925.m4a": {
+      "bytes": 563998,
+      "sha256": "38d8fc3a2925a0c45092bbed6ae6438c7a632c98a64fe227127a8d5c42913d76",
+      "duration": 34.755011,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    "assets/sound/mrsha.run-d14b031e1c90.mp3": {
+      "bytes": 517869,
+      "sha256": "d14b031e1c90bc054f0f425ea136df7aad0d215fb1c718c7f937e90e118d1735",
+      "duration": 21.507667,
+      "channels": 2,
+      "sampleRate": 48000
+    },
+    "assets/sound/mrsha.grass-99a01f42eabe.m4a": {
+      "bytes": 81296,
+      "sha256": "99a01f42eabe0349e281ead025dd8b19c90e1c012ee66df960d8177b2611307f",
+      "duration": 4.934,
+      "channels": 2,
+      "sampleRate": 48000
+    },
+    "assets/sound/mrsha.yip-852c20e09ed0.wav": {
+      "bytes": 144006,
+      "sha256": "852c20e09ed0563bdcedb4e2414f10d2d998e1b3ff7eae951408222c2fadb3a1",
+      "duration": 0.749625,
+      "channels": 2,
+      "sampleRate": 48000
+    },
+    "assets/sound/mrsha.tumble-5062c760c2a4.m4a": {
+      "bytes": 83757,
+      "sha256": "5062c760c2a4c6c2309778a60df070514c2858107d9009be965c1fd0934d2f20",
+      "duration": 5.099,
+      "channels": 2,
+      "sampleRate": 48000
+    },
+    "assets/sound/mrsha.land-710af8d39723.wav": {
+      "bytes": 158598,
+      "sha256": "710af8d397235d89a87fef3f5cfaf090616fb9e4b63d295885d9f6eca9ce3d76",
+      "duration": 1.65125,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/mrsha.shake-06c8d1704671.m4a": {
+      "bytes": 38329,
+      "sha256": "06c8d1704671490bf574f9c203b25b77c3f3f6043cbe0a1daf83e35bcf243807",
+      "duration": 2.064,
+      "channels": 2,
+      "sampleRate": 48000
+    },
+    "assets/sound/mrsha.react-48aef2580f8c.wav": {
+      "bytes": 248214,
+      "sha256": "48aef2580f8c4e4df9e5c5c52701f7a6d1acc99100914d6e1dbb411a813c2616",
+      "duration": 2.813333,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    "assets/sound/write.1037-ad36f76c782c.wav": {
+      "bytes": 172306,
+      "sha256": "ad36f76c782c68159024434c91a4509a5f2dfb4a3a76c8db5cfbf0572015edf8",
+      "duration": 1.794042,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/write.1053-0f5fa0142822.wav": {
+      "bytes": 266526,
+      "sha256": "0f5fa0142822382959d346eb4efca48bff20a55d19f2ee2e1b23413562270c1a",
+      "duration": 2.7755,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/write.1038-f2c25cb7f6df.wav": {
+      "bytes": 149034,
+      "sha256": "f2c25cb7f6dfba57a20478d05f22c2acf417fe1d4f95bbfdc87ad3e158b5d516",
+      "duration": 1.551625,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/write.1039-88ec7240b534.wav": {
+      "bytes": 1041012,
+      "sha256": "88ec7240b53481dff95b504e49b586ae7f842d74040dce69aaae2b444d1dfa8f",
+      "duration": 7.228542,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/write.1052-34e1f3418303.wav": {
+      "bytes": 298716,
+      "sha256": "34e1f341830355dff02f9b61510d97110f6dc9c2dfd4257b5e8cd381c3f5304e",
+      "duration": 3.110812,
+      "channels": 1,
+      "sampleRate": 48000
+    },
+    "assets/sound/custom.74e50fde-590b-46fb-8963-f79837c4caa4-2442613e3635.m4a": {
+      "bytes": 168675,
+      "sha256": "2442613e36353f8ab449b8bf7386f1ac555a67928823eca480ef9f16f8c59cd7",
+      "duration": 10.356,
+      "channels": 2,
+      "sampleRate": 48000
+    },
+    "assets/sound/custom.e88ea0fb-afb5-472b-86a6-872ffea33d96-4ee271827420.m4a": {
+      "bytes": 98682,
+      "sha256": "4ee27182742009920090e4a40b973b26452f9ef2d6c2758ac2241eabf4d44383",
+      "duration": 6.0,
+      "channels": 2,
+      "sampleRate": 44100
+    }
+  },
+  "settings": {
+    "version": 4,
+    "mrshaGardenGain": 0.5,
+    "customCues": [
+      {
+        "id": "custom.74e50fde-590b-46fb-8963-f79837c4caa4",
+        "name": "Dizzy birds",
+        "group": "Mrsha",
+        "source": "mrsha",
+        "custom": true,
+        "time": 8.002,
+        "duration": 0,
+        "loop": false
+      },
+      {
+        "id": "custom.e88ea0fb-afb5-472b-86a6-872ffea33d96",
+        "name": "Standing up",
+        "group": "Mrsha",
+        "source": "mrsha",
+        "custom": true,
+        "time": 10,
+        "duration": 0,
+        "loop": false
+      }
+    ],
+    "trackOrder": {
+      "Mrsha": [
+        "mrsha.music",
+        "mrsha.run",
+        "mrsha.grass",
+        "mrsha.stumble",
+        "mrsha.yip",
+        "mrsha.tumble",
+        "mrsha.land",
+        "custom.74e50fde-590b-46fb-8963-f79837c4caa4",
+        "mrsha.shake",
+        "custom.e88ea0fb-afb5-472b-86a6-872ffea33d96",
+        "mrsha.react",
+        "write.1037",
+        "write.1053",
+        "write.1038",
+        "write.1039",
+        "write.1040",
+        "write.1041",
+        "write.1042",
+        "write.1043",
+        "write.1044",
+        "write.1045",
+        "write.1046",
+        "write.1047",
+        "write.1048",
+        "write.1049",
+        "write.1050",
+        "write.1051",
+        "write.1052",
+        "write.finish"
+      ]
+    },
+    "master": 0.85,
+    "homeIntro": {
+      "title": {
+        "start": 0.65,
+        "fade": 1.4
+      },
+      "subtitle": {
+        "start": 2,
+        "fade": 1.4
+      },
+      "spoiler": {
+        "start": 5,
+        "fade": 1.4
+      },
+      "actions": {
+        "start": 6.5,
+        "fade": 1.4
+      },
+      "credits": {
+        "start": 7.25,
+        "fade": 1.25
+      }
+    },
+    "buses": {
+      "Menu": 1,
+      "Music": 1,
+      "Prologue": 1,
+      "Door": 1,
+      "Garden": 1,
+      "Mrsha": 1,
+      "Writing": 0.17
+    },
+    "cues": {
+      "theme": {
+        "asset": "assets/sound/theme-93de0f9ed7b8.mp3",
+        "name": "The Wandering Inn Unofficial Soundtrack - Main Theme.mp3",
+        "volume": 0.32,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.6,
+        "fadeOut": 0.7,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "ui.click": {
+        "asset": "assets/sound/ui.click-b31f489e59cd.wav",
+        "name": "452621__kyles__tap-B-doux.wav",
+        "volume": 0.32,
+        "delay": 0,
+        "trim": 0.003,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0,
+        "fadeOut": 0.5,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "ui.toggle": {
+        "asset": "assets/sound/ui.click-b31f489e59cd.wav",
+        "name": "452621__kyles__tap-B-doux.wav",
+        "volume": 0.33,
+        "delay": 0,
+        "trim": 0.003,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.002,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "ui.confirm": {
+        "asset": "assets/sound/ui.click-b31f489e59cd.wav",
+        "name": "452621__kyles__tap-B-doux.wav",
+        "volume": 0.33,
+        "delay": 0,
+        "trim": 0.003,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.002,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "ui.back": {
+        "asset": "assets/sound/ui.back-1ab01b0fd08f.wav",
+        "name": "452621__kyles__tap-C-rond.wav",
+        "volume": 0.33,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "dream": {
+        "asset": "assets/sound/dream-ed6fe4a82aa4.m4a",
+        "name": "712233__audiocoffee__for-meditation-short-ver2.wav",
+        "volume": 0.22,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.12,
+        "fadeOut": 0.5,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "dream.line.0": {
+        "asset": "assets/sound/dream.line.0-467681189f4a.wav",
+        "name": "prologue-original-chime-1.wav",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "dream.line.1": {
+        "asset": "assets/sound/dream.line.1-3e430859656b.wav",
+        "name": "prologue-original-chime-2.wav",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "dream.line.2": {
+        "asset": "assets/sound/dream.line.2-50af8b5f51f1.wav",
+        "name": "prologue-original-chime-3.wav",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "wake": {
+        "asset": "assets/sound/wake-e29dcf319705.m4a",
+        "name": "breathing_arthur.wav",
+        "volume": 1.36,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "room": {
+        "asset": "assets/sound/room-90b94d43b991.mp3",
+        "name": "inn-ambience-loop-271325-173890.mp3",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.5,
+        "fadeOut": 0.6,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "door.knob": {
+        "asset": "assets/sound/door.knob-d0d9e6cb56fe.wav",
+        "name": "door-knob-open-first-turn-455404.wav",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0.35,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 1.5,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "door.latch": {
+        "asset": "",
+        "name": "",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 1.5,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "door.hinge": {
+        "asset": "assets/sound/door.hinge-bf93447fc88b.wav",
+        "name": "429146__cazadordoblekatana__13-wooddooropening.wav",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 1.5,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "garden.wind": {
+        "asset": "assets/sound/garden.wind-7d9df5a93e40.m4a",
+        "name": "meadow-87289-layered-breeze-loop.wav",
+        "volume": 0.18,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.12,
+        "fadeOut": 0.22,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "garden.pond": {
+        "asset": "assets/sound/garden.pond-66fd0d129ee1.m4a",
+        "name": "pond-674083-spectral-repair-v2-loop.wav",
+        "volume": 0.15,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.12,
+        "fadeOut": 0.22,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": true,
+        "refDistance": 25,
+        "rolloff": 1,
+        "position": [
+          -37,
+          0,
+          -12
+        ],
+        "mute": false
+      },
+      "garden.leaves": {
+        "asset": "assets/sound/garden.leaves-7897a306459f.m4a",
+        "name": "forest-savanna-159606-softened-loop.wav",
+        "volume": 0.19,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.12,
+        "fadeOut": 0.22,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          5,
+          0,
+          18
+        ],
+        "mute": false
+      },
+      "mrsha.music": {
+        "asset": "assets/sound/mrsha.music-38d8fc3a2925.m4a",
+        "name": "The Wandering Inn Unofficial Soundtrack - Doombringer.mp3",
+        "volume": 0.06,
+        "delay": 0,
+        "trim": 0.0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.15,
+        "fadeOut": 0.5,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": false,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.run": {
+        "asset": "assets/sound/mrsha.run-d14b031e1c90.mp3",
+        "name": "215765__stevenpam__dog-panting.mp3",
+        "volume": 0.45,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 4,
+        "fadeIn": 0.12,
+        "fadeOut": 0.22,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.grass": {
+        "asset": "assets/sound/mrsha.grass-99a01f42eabe.m4a",
+        "name": "running_grass_v1.wav",
+        "volume": 1.46,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 4,
+        "fadeIn": 0.12,
+        "fadeOut": 0.22,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.stumble": {
+        "asset": "",
+        "name": "",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.09,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.yip": {
+        "asset": "assets/sound/mrsha.yip-852c20e09ed0.wav",
+        "name": "mrsha_yip.wav",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.tumble": {
+        "asset": "assets/sound/mrsha.tumble-5062c760c2a4.m4a",
+        "name": "rolling.wav",
+        "volume": 1.4,
+        "delay": -1.978,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 3.927,
+        "fadeIn": 0,
+        "fadeOut": 0.835,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.land": {
+        "asset": "assets/sound/mrsha.land-710af8d39723.wav",
+        "name": "797798__quartzmmn__log-drop_trimmed.wav",
+        "volume": 0.21,
+        "delay": 0,
+        "trim": 0.057,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.shake": {
+        "asset": "assets/sound/mrsha.shake-06c8d1704671.m4a",
+        "name": "24947__terwelp__dog-splashing-in-a-lake_trimmed.wav",
+        "volume": 0.8,
+        "delay": -0.852,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 1.265,
+        "fadeIn": 0.372,
+        "fadeOut": 0.677,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "mrsha.react": {
+        "asset": "assets/sound/mrsha.react-48aef2580f8c.wav",
+        "name": "235553__simosco__swish_looped_and_trimmed_declicked.wav",
+        "volume": 3.07,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.399,
+        "fadeOut": 0.859,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.base": {
+        "asset": "",
+        "name": "",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.12,
+        "fadeOut": 0.22,
+        "rate": 1,
+        "variation": 0,
+        "loop": true,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1037": {
+        "asset": "assets/sound/write.1037-ad36f76c782c.wav",
+        "name": "mrsha-the.wav",
+        "volume": 6.5,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 1.635,
+        "duration": 1.635,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1053": {
+        "asset": "assets/sound/write.1053-0f5fa0142822.wav",
+        "name": "mrsha-great.wav",
+        "volume": 8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 2.775,
+        "duration": 2.775,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1038": {
+        "asset": "assets/sound/write.1038-f2c25cb7f6df.wav",
+        "name": "mrsha-and.wav",
+        "volume": 8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 1.551,
+        "duration": 1.551,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1039": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 2.85,
+        "delay": 0,
+        "trim": 0.055,
+        "clipEnd": 0.235,
+        "duration": 0.18,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1040": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 2.35,
+        "delay": 0,
+        "trim": 0.235,
+        "clipEnd": 0.54,
+        "duration": 0.305,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1041": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 3.25,
+        "delay": 0,
+        "trim": 0.71,
+        "clipEnd": 1.015,
+        "duration": 0.305,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1042": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 3.23,
+        "delay": 0,
+        "trim": 1.17,
+        "clipEnd": 1.3,
+        "duration": 0.13,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1043": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 2.67,
+        "delay": 0,
+        "trim": 1.425,
+        "clipEnd": 1.55,
+        "duration": 0.125,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1044": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 4.29,
+        "delay": 0,
+        "trim": 1.84,
+        "clipEnd": 2.65,
+        "duration": 0.81,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1045": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 4.82,
+        "delay": 0,
+        "trim": 2.92,
+        "clipEnd": 3.73,
+        "duration": 0.81,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1046": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 6.78,
+        "delay": 0,
+        "trim": 4.03,
+        "clipEnd": 4.24,
+        "duration": 0.21,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1047": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 6.96,
+        "delay": 0,
+        "trim": 4.46,
+        "clipEnd": 5.21,
+        "duration": 0.75,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1048": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 6.45,
+        "delay": 0,
+        "trim": 5.51,
+        "clipEnd": 5.82,
+        "duration": 0.31,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1049": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 5.84,
+        "delay": 0,
+        "trim": 6.07,
+        "clipEnd": 6.32,
+        "duration": 0.25,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1050": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 5.12,
+        "delay": 0,
+        "trim": 6.445,
+        "clipEnd": 6.56,
+        "duration": 0.115,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1051": {
+        "asset": "assets/sound/write.1039-88ec7240b534.wav",
+        "name": "mrsha-terrible-clean.wav",
+        "volume": 3.95,
+        "delay": 0,
+        "trim": 6.635,
+        "clipEnd": 6.81,
+        "duration": 0.175,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.1052": {
+        "asset": "assets/sound/write.1052-34e1f3418303.wav",
+        "name": "mrsha-strock.wav",
+        "volume": 4.54,
+        "delay": 0,
+        "trim": 0.043,
+        "clipEnd": 2.8,
+        "duration": 2.757,
+        "fadeIn": 0.008,
+        "fadeOut": 0.015,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 55,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "write.finish": {
+        "asset": "",
+        "name": "",
+        "volume": 0.8,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "custom.74e50fde-590b-46fb-8963-f79837c4caa4": {
+        "asset": "assets/sound/custom.74e50fde-590b-46fb-8963-f79837c4caa4-2442613e3635.m4a",
+        "name": "518395__justinamolsch__bird-whistle-1_trimmed.wav",
+        "volume": 0.12,
+        "delay": 0,
+        "trim": 0.952,
+        "clipEnd": 0,
+        "duration": 1.348,
+        "fadeIn": 0.3,
+        "fadeOut": 0.83,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      },
+      "custom.e88ea0fb-afb5-472b-86a6-872ffea33d96": {
+        "asset": "assets/sound/custom.e88ea0fb-afb5-472b-86a6-872ffea33d96-4ee271827420.m4a",
+        "name": "529551__drmrsir__falling_grass_twostep.wav",
+        "volume": 1.07,
+        "delay": 0,
+        "trim": 0,
+        "clipEnd": 0.864,
+        "duration": 0,
+        "fadeIn": 0.015,
+        "fadeOut": 0.07,
+        "rate": 1,
+        "variation": 0,
+        "loop": false,
+        "spatial": true,
+        "refDistance": 15,
+        "rolloff": 1,
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "mute": false
+      }
+    }
+  }
+}

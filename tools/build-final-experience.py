@@ -15,6 +15,19 @@ avatar='assets/gaussian-experience/'
 files=[portal+x for x in ('door-lite.glb','metadata.json','hybrid.json','hybrid-foundation.ktx2','hybrid-appearance.ktx2','hybrid-terrain.bin','hybrid-dome.bin','hybrid-objects.bin','hybrid-grass.bin','hybrid-final-grass-mask.ktx2','hybrid-final-flower-relief.json','hybrid-final-flower-relief.ktx2','hybrid-final-flower-relief.bin')]
 files += [avatar+'envelope.json',avatar+'mrsha/manifest.json']+[avatar+f'mrsha/finale-{i:02}.glb' for i in range(1,7)]
 files += ['basis/basis_transcoder.js','basis/basis_transcoder.wasm']
+mix=json.loads((root/'src/sound/production-mix.json').read_text(encoding='utf-8'))
+assert mix['schema']=='garden-production-audio-v1'
+audio=mix['assets']
+used={q['asset'] for q in mix['settings']['cues'].values() if q.get('asset')}
+assert used==set(audio), 'Production mix and asset inventory disagree'
+for rel,meta in audio.items():
+    assert rel.startswith('assets/sound/') and len(Path(rel).parts)==3 and '..' not in Path(rel).parts
+    data=(root/'public'/rel).read_bytes()
+    assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'], f'Audio integrity failure: {rel}'
+files += list(audio)
+audio_bytes=sum(meta['bytes'] for meta in audio.values())
+assert audio_bytes<16*1024*1024, 'Audio exceeds 16 MiB'
+
 parts=root/'public'/portal/'hybrid-texture-parts'
 manifest=json.loads((parts/'manifest.json').read_text(encoding='utf-8-sig'))
 for rel in files:
@@ -35,5 +48,6 @@ paths=[p for p in out.rglob('*') if p.is_file()]
 total=sum(p.stat().st_size for p in paths)
 assert (out/'index.html').exists() and all((out/rel).exists() for rel in files)
 assert not any(p.suffix=='.spz' or 'models' in p.relative_to(out).parts for p in paths)
-assert total<15*1024*1024, f'Release exceeds 15 MiB: {total}'
+assert total-audio_bytes<15*1024*1024, f'Visual release exceeds 15 MiB: {total-audio_bytes}'
+assert total<31*1024*1024, f'Total release exceeds 31 MiB: {total}'
 print(f'FINAL BUILD: {len(paths)} files, {total:,} bytes at {out}',flush=True)

@@ -623,16 +623,20 @@ window.addEventListener("garden:screen-tour-ended",()=>{
 window.addEventListener("garden:door-appearing",event=>{
   const {mode}=(event as CustomEvent<{mode:"screen"|"ar"}>).detail;
   if(mode==="screen"){
-    byId("ready-title").textContent="A doorway takes shape…";
-    byId("entry-status").textContent="Golden threads weave the door into being.";
+    document.body.classList.add("placement-blinking");
+    byId("ready-title").textContent="";
+    byId("entry-status").textContent="";
     button("place-screen").disabled=true;
   }else{
-    byId("xr-placement-title").textContent="A doorway takes shape…";
-    byId("xr-placement-detail").textContent="A little magic gathers against the wall.";
+    document.body.classList.add("placement-blinking");
+    byId("xr-placement-title").textContent="";
+    byId("xr-placement-detail").textContent="";
     button("place-ar").disabled=true;
   }
 });
+window.addEventListener("garden:door-appearance-cancelled",()=>document.body.classList.remove("placement-blinking"));
 window.addEventListener("garden:door-appeared",event=>{
+  document.body.classList.remove("placement-blinking");
   const {mode}=(event as CustomEvent<{mode:"screen"|"ar"}>).detail;
   if(mode==="screen"){
     button("place-screen").disabled=false;
@@ -646,7 +650,7 @@ window.addEventListener("garden:door-appeared",event=>{
 });
 
 /** Sound Lab-only shortcuts, deliberately unavailable during ordinary visits. */
-if(soundPreview.enabled){
+if(soundPreview.labMode){
   let pendingAction="",pendingSeconds=0,jumpGeneration=0;
   const result=(message:string)=>window.parent.postMessage({type:"garden-sound-event",id:"Preview",state:message},location.origin);
   const jump=(action:string,seconds=0)=>{

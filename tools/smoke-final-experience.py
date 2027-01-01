@@ -65,7 +65,7 @@ try:
         assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='true'
         assert page.locator('#flat-mrsha-countdown').is_hidden()
         print('MRSHA DELAY PASS',round(delay,1),'ms',flush=True)
-        assert in_d['poseHold']==2 and abs(in_d['writingDuration']-10.9)<.01
+        assert in_d['poseHold']==2 and abs(in_d['writingDuration']-16.808)<.01
         first=page.evaluate('performance.now()');page.wait_for_function('gardenFinal.diagnostics.frame===1',timeout=4000)
         assert 1900<=page.evaluate('performance.now()')-first<=2300
         page.get_by_label('Lighting simulation').select_option('warm');page.wait_for_timeout(1400)

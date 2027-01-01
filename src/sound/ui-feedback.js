@@ -1,9 +1,10 @@
 // Real interaction feedback independent of the scene lifecycle.
-const wakeButtons=new Set(["wake","enter-ar"]);
+// The doorway itself provides feedback: neither placement nor opening adds a UI tap.
+const wakeButtons=new Set(["wake","enter-ar","place-screen","place-ar"]);
 const audioControls=new Set(["sound","mute","home-mute","ready-mute","xr-mute","audio-enable","audio-silent"]);
 const backButtons=new Set(["back","credits-back","skip","flat-home","xr-home","leave-tour","reset-ar","exit-ar"]);
 const toggleButtons=new Set(["setup-motion","motion","flat-mrsha","xr-mrsha","auto-height"]);
-const confirmButtons=new Set(["accept","begin","place-screen","place-ar","flat-enter-ar","retry","recenter"]);
+const confirmButtons=new Set(["accept","begin","flat-enter-ar","retry","recenter"]);
 export function cueForControl(id=""){
  if(wakeButtons.has(id)||audioControls.has(id))return null;
  if(backButtons.has(id))return "ui.back";

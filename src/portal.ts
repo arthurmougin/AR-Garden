@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import * as soundPreview from "./sound/sound-preview.js";
-import {createDoorMaterialization} from "./doorMaterialization";
+import {makeDoorHint} from "./placement";
 import {withDoorOpeningPause} from "./doorOpeningTiming";
 import {simplifyDoor} from "./optimizedDoor";
 import type {HybridGarden} from "./hybridGarden";
@@ -20,7 +20,31 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  const opaqueDoor:THREE.Mesh[]=[];door.traverse(o=>{if(o instanceof THREE.Mesh&&o.renderOrder===20)opaqueDoor.push(o);});
  function setFrontOrder(front:boolean){for(const mesh of opaqueDoor)mesh.renderOrder=front?-95:20;}
  door.parent?.remove(door);scene.add(door);
- const materialization=createDoorMaterialization(door);
+ // A single screen-space blink, independent of the prologue. The existing
+ // authored door material stays intact. The same quad works in flat and XR.
+ const BLINK_CLOSE=.09, BLINK_HOLD=.07, BLINK_OPEN=.15, BLINK_DURATION=BLINK_CLOSE+BLINK_HOLD+BLINK_OPEN;
+ const eyelidMaterial=new THREE.ShaderMaterial({
+  uniforms:{closure:{value:0}},transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
+  vertexShader:`varying vec2 vUV; void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`varying vec2 vUV;uniform float closure;void main(){
+    float x=abs(vUV.x-.5)*2.;
+    float halfGap=(1.-closure)*(.60-.10*x*x);
+    float lid=smoothstep(halfGap-.003,halfGap+.003,abs(vUV.y-.5));
+    if(closure>=.999)lid=1.;
+    if(lid<=.001)discard;
+    gl_FragColor=vec4(0.,0.,0.,lid);
+  }`
+ });
+ const eyelids=new THREE.Mesh(new THREE.PlaneGeometry(2,2),eyelidMaterial);
+ eyelids.name="Silent placement blink";eyelids.renderOrder=10000;eyelids.frustumCulled=false;eyelids.visible=false;scene.add(eyelids);
+ const blinkMarker=makeDoorHint();blinkMarker.visible=false;scene.add(blinkMarker);
+ let blinkElapsed=0;
+ const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+ function blinkClosure(t:number){
+  if(t<BLINK_CLOSE)return THREE.MathUtils.smoothstep(t,0,BLINK_CLOSE);
+  if(t<BLINK_CLOSE+BLINK_HOLD)return 1;
+  return 1-THREE.MathUtils.smoothstep(t,BLINK_CLOSE+BLINK_HOLD,BLINK_DURATION);
+ }
  const stencilTop=a.top+overlap,stencilBottom=a.bottom+STENCIL_BOTTOM;
  const lightAperture=new THREE.Vector4(a.left,a.right,a.bottom,a.top);
  const aperture=new THREE.Mesh(new THREE.PlaneGeometry(a.right-a.left+2*overlap,stencilTop-stencilBottom),new THREE.MeshBasicMaterial({
@@ -85,23 +109,44 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   avatar.root.visible=avatarStarted;
  }
  function appear(mode:"screen"|"ar"){
-  if(!door.visible)return;appearanceMode=mode;materialization.begin();
+  if(!door.visible)return;
+  // Flat mode auto-places during the existing wake sequence: no second blink.
+  // AR placement is an independent, ordinary blink after the marker is placed.
+  const instant=reducedMotion.matches||(mode==="screen"&&document.body.dataset.stage==="waking");
+  appearanceMode=instant?null:mode;blinkElapsed=0;lastTime=undefined;
+  eyelidMaterial.uniforms.closure.value=0;eyelids.visible=!instant;
+  blinkMarker.visible=!instant&&mode==="ar";
+  blinkMarker.position.copy(door.position);blinkMarker.quaternion.copy(door.quaternion);
   window.dispatchEvent(new CustomEvent("garden:door-appearing",{detail:{mode}}));
+  if(instant)window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode}}));
  }
  function open(){
-  if(!door.visible||materialization.isActive||opening||opened)return false;
+  if(!door.visible||appearanceMode!==null||opening||opened)return false;
   action.reset().play();opening=true;lastTime=undefined;resetAvatar();
   window.dispatchEvent(new CustomEvent("garden:door-opening"));return true;
  }
  function close(){
   soundPreview.close(mode);
-  materialization.reset();appearanceMode=null;action.stop();mixer.stopAllAction();mixer.setTime(0);
+  if(appearanceMode)window.dispatchEvent(new Event("garden:door-appearance-cancelled"));
+  appearanceMode=null;blinkElapsed=0;eyelids.visible=false;blinkMarker.visible=false;
+  action.stop();mixer.stopAllAction();mixer.setTime(0);
   opening=false;opened=false;lastTime=undefined;openness=0;inside=false;aperture.visible=false;root.visible=false;gardenBounce.intensity=0;resetAvatar();publishAvatarState();
  }
  function tick(time:number,light:RoomLight,wind:boolean){
   const dt=lastTime===undefined?0:Math.min(.10,Math.max(0,(time-lastTime)/1000));lastTime=Math.max(lastTime??time,time);
-  const wasAppearing=materialization.isActive;materialization.update(dt);if(wasAppearing)materialization.updateMatrix();
-  if(wasAppearing&&!materialization.isActive&&appearanceMode){window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:appearanceMode}}));appearanceMode=null;}
+  if(appearanceMode){
+   // Cap the blink step so even a slow frame has a fully closed frame
+   // before the marker is replaced by the door.
+   blinkElapsed+=Math.min(.045,dt);
+   eyelidMaterial.uniforms.closure.value=blinkClosure(blinkElapsed);
+   blinkMarker.visible=appearanceMode==="ar"&&blinkElapsed<BLINK_CLOSE;
+   blinkMarker.position.copy(door.position);blinkMarker.quaternion.copy(door.quaternion);
+   if(blinkElapsed>=BLINK_DURATION){
+    const finishedMode=appearanceMode;appearanceMode=null;
+    eyelids.visible=false;blinkMarker.visible=false;
+    window.dispatchEvent(new CustomEvent("garden:door-appeared",{detail:{mode:finishedMode}}));
+   }
+  }
   if(opening){mixer.update(dt);if(action.time>=clip!.duration-.001){opening=false;opened=true;openedAt=avatarAllowed?time:undefined;window.dispatchEvent(new CustomEvent("garden:door-opened"));}}
   openness=opened?1:THREE.MathUtils.clamp(hinge!.quaternion.angleTo(rest)/(Math.PI*2/3),0,1);
   const showing=opening||opened;root.visible=showing;aperture.visible=showing&&!inside;
@@ -150,14 +195,14 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  }
  function audioTick(camera:THREE.Camera,time:number){
   if(!soundPreview.enabled)return;
-  soundPreview.portal({mode,camera,door,world:garden.world,avatar:avatar.root,avatarTime:avatarStarted?avatar.elapsed:-1,openness,doorTime:action.time,doorSpeed:openingSpeed,opened,opening,appearing:materialization.isActive,now:time});
+  soundPreview.portal({mode,camera,door,world:garden.world,avatar:avatar.root,avatarTime:avatarStarted?avatar.elapsed:-1,openness,doorTime:action.time,doorSpeed:openingSpeed,opened,opening,appearing:appearanceMode!==null,now:time});
  }
  function render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true,standalone=false,view:"garden"|"door"|"camera"="garden"){
   if(!door.visible)return;
   inside=false;tick(time,light,wind);
   const previous=renderer.autoClear,wasRoot=root.visible,wasAperture=aperture.visible;
   if(view!=="garden"){root.visible=false;aperture.visible=false;}
-  if(view==="camera")door.visible=false;
+  if(view==="camera"||(appearanceMode!==null&&blinkElapsed<BLINK_CLOSE))door.visible=false;
   if(!standalone){renderer.autoClear=false;renderer.clear(false,true,true);}
   renderer.render(scene,camera);
   audioTick(renderer.xr.isPresenting?renderer.xr.getCamera():camera,time);
@@ -170,6 +215,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  }
  async function prepare(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
   const was=door.visible;door.visible=true;root.visible=true;aperture.visible=true;syncRoot();
+  const wasBlink=eyelids.visible,wasMarker=blinkMarker.visible;eyelids.visible=true;blinkMarker.visible=true;
   const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),test=renderer.getScissorTest();
   const culled:THREE.Object3D[]=[];
   scene.traverse(o=>{if(o.frustumCulled){culled.push(o);o.frustumCulled=false;}});
@@ -180,15 +226,15 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   }finally{
    renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(test);
    for(const o of culled)o.frustumCulled=true;
-   door.visible=was;root.visible=false;aperture.visible=false;
+   door.visible=was;root.visible=false;aperture.visible=false;eyelids.visible=wasBlink;blinkMarker.visible=wasMarker;
   }
  }
  function seekSoundLabAvatar(seconds:number){
-  if(!soundPreview.enabled||!opened||!showAvatar)return false;
+  if(!soundPreview.labMode||!opened||!showAvatar)return false;
   setAvatarEnabled(true);avatar.seek(seconds);soundPreview.seek(mode,seconds);return true;
  }
  return {scene,door,aperture,stats,render,renderInside,appear,open,close,prepare,setFrontOrder,setAvatarEnabled,setAvatarPreference,seekSoundLabAvatar,
-  get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return materialization.isActive;},
+  get isOpen(){return opened;},get isOpening(){return opening;},get isAppearing(){return appearanceMode!==null;},
   get progress(){return action.time/clip!.duration;},get diagnostics(){return {openness,spillPower,lightingMode,avatarFrame:avatarStarted?avatar.frame:-1,avatarVisible:avatarStarted,avatarEnabled:avatarStarted,avatarAllowed,avatarCountdown:countdown(),openingDuration:clip!.duration/openingSpeed,avatarDelay:MRSHA_START_DELAY_SECONDS,apertureBottom:stencilBottom,doorCalls:stats.calls};}
  };
 }

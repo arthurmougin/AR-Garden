@@ -1,5 +1,6 @@
 import type { Camera, Object3D } from "three";
 export const enabled:boolean;
+export const labMode:boolean;
 export function activate(uiFeedback?:boolean):Promise<void>;
 export function deactivate():void;
 export function homeThemeReady():boolean;
