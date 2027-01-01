@@ -44,6 +44,9 @@ inventory={rel:{'bytes':(src/'public'/rel).stat().st_size,'sha256':hashlib.sha25
 (src/'public/assets/final-release.json').write_text(json.dumps({'schema':'garden-final-v1','sourceCommit':sp.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'assets':inventory},indent=2),encoding='utf-8')
 sp.run(['node',str(root/'node_modules/typescript/bin/tsc'),'--noEmit'],cwd=root,check=True)
 sp.run(['node',str(root/'node_modules/vite/bin/vite.js'),'build',str(src),'--base','./','--outDir',str(out),'--emptyOutDir'],cwd=root,check=True)
+# Alternate HTML entry points share exactly the production bundles/assets.
+for name in ('ios-door.html','ios-garden.html'):
+    shutil.copy2(out/'index.html',out/name)
 paths=[p for p in out.rglob('*') if p.is_file()]
 total=sum(p.stat().st_size for p in paths)
 assert (out/'index.html').exists() and all((out/rel).exists() for rel in files)

@@ -19,7 +19,11 @@ export type {LoadUpdate} from "./finalAssets";
 
 export async function createScene(onProgress:(progress:LoadUpdate)=>void){
  const renderer=initRenderer(),controller=new AbortController();
- const query=new URLSearchParams(location.search),diagnostic=query.has("diagnostic"),debugEnabled=query.has("debug")||diagnostic;
+ const query=new URLSearchParams(location.search);
+ const iosTest=location.pathname.endsWith("/ios-door.html")?"door":location.pathname.endsWith("/ios-garden.html")?"garden":null;
+ // Named entry points avoid App Clip launchers discarding nested query parameters.
+ const diagnostic=query.has("diagnostic"),debugEnabled=query.has("debug")||diagnostic||!!iosTest;
+ if(iosTest)query.set("profile","baseline");
  const requested=query.get("profile");
  const profile=requested==="no-estimation"||requested==="no-avatar"||requested==="baseline"?requested:"full";
  const xrEstimate=profile!=="no-estimation"&&profile!=="baseline";
@@ -43,7 +47,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const screenPortal=makeFinalPortal(room.door,garden,avatar),arPortal=makeFinalPortal(placementAR.door,garden,avatar,xrAvatar,xrEstimate,.65,"ar");
   const screenLighting=new RoomLighting(),arLighting=new RoomLighting();
   const gpu=new GpuPacing(renderer.getContext() as WebGL2RenderingContext,debugEnabled&&query.has("gpu"));
-  let xrView:"garden"|"door"|"camera"="garden";
+  let xrView:"garden"|"door"|"camera"=iosTest??"garden";
   let frontOrder=query.get("order")!=="legacy",xrWind=query.get("wind")!=="off";
  const pacing=new XRPacing();
  let lightPolicy:"adaptive"|"live"|"slow"=query.get("light")==="live"?"live":query.get("light")==="slow"?"slow":"adaptive";
@@ -130,6 +134,13 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const drag={active:false,id:-1,x:0,y:0,startX:0,startY:0,moved:false};
   const debug=document.createElement("aside");debug.className="final-debug";debug.hidden=!debugEnabled;
   const debugText=document.createElement("pre");debug.append(debugText);
+  let diagnosticError="";
+  if(iosTest){
+   const report=(message:string)=>{diagnosticError=message.slice(0,200);debugText.textContent+="\n"+diagnosticError;};
+   canvas.addEventListener("webglcontextlost",()=>report("WEBGL CONTEXT LOST"));
+   canvas.addEventListener("webglcontextrestored",()=>report("WEBGL CONTEXT RESTORED"));
+   window.addEventListener("error",event=>report("ERROR: "+event.message));
+  }
   const demo=document.createElement("select");demo.setAttribute("aria-label","Lighting simulation");
   for(const [value,title] of [["","Default room light"],["warm","Warm room light"],["cool","Cool room light"],["dim","Dim room light"]]){
    const o=document.createElement("option");o.value=value;o.textContent=title;demo.append(o);
@@ -182,6 +193,13 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     debugText.textContent+="\nFloor "+(floor.height===null?"scanning":floor.height.toFixed(2)+"m")+
      (floor.target!==null&&floor.height!==null&&Math.abs(floor.target-floor.height)>.02?" -> "+floor.target.toFixed(2)+"m":"")+
      " | "+(floor.confirmed?"confirmed":floor.source??"no estimate");
+    if(iosTest){
+     const gl=renderer.getContext();
+     debugText.textContent+="\nFIXED TEST: "+iosTest.toUpperCase()+" | stencil "+gl.getParameter(gl.STENCIL_BITS)+"b"+
+       "\n"+(portal.isOpening?"OPENING":portal.isOpen?"OPEN":"CLOSED")+" / "+tracking.state+
+       " | XR "+session.visibilityState+" | "+(gl.isContextLost()?"CONTEXT LOST":"GL OK")+
+       (diagnosticError?"\n"+diagnosticError:"");
+    }
    }
   }
   // Keep the rectilinear projection comfortable in portrait and landscape.
@@ -400,7 +418,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     let native=1;try{native=XRWebGLLayer.getNativeFramebufferScaleFactor(granted)||1;}catch{}
     renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);arPortal.close();session=granted;lastXR=0;pacing.reset();shareFocus.reset();resetGardenTracking();
     if(xrEstimate)void arLighting.start(granted);
-    if(debugEnabled){overlay.append(debug);demo.hidden=true;controls.hidden=!diagnostic;xrView="garden";viewSelect.value=xrView;resetMetrics();}
+    if(debugEnabled){overlay.append(debug);demo.hidden=true;controls.hidden=!diagnostic;xrView=iosTest??"garden";viewSelect.value=xrView;resetMetrics();}
     const select=(event:XRInputSourceEvent)=>{
      if(session!==granted)return;if(!placementAR.isPlaced){placementAR.place();return;}
      const ref=renderer.xr.getReferenceSpace();if(!ref)return;const pose=event.frame.getPose(event.inputSource.targetRaySpace,ref);if(!pose)return;

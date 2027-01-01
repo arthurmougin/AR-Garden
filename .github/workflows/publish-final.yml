@@ -64,7 +64,7 @@ jobs:
           # Existing /final/ links continue to work with the same production build.
           mkdir -p "$target/final"
           rsync -ac --delete .release-work/final/ "$target/final/"
-          git -C "$target" add -- index.html assets basis final
+          git -C "$target" add -- index.html ios-door.html ios-garden.html assets basis final
           if [ -f "$target/legacy-index.html" ]; then git -C "$target" add -- legacy-index.html; fi
           if git -C "$target" diff --cached --quiet; then
             echo "Final build is already current."
