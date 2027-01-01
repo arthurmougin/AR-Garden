@@ -44,9 +44,9 @@ const pose=(position,rotation=new THREE.Quaternion())=>{
 };
 const result=(p)=>({getPose:()=>p});
 const viewer=new THREE.Vector3(0,.75,2.4),wallQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
-let aimX=0,floor=-.82,table=.40,aimFloor=false,hasSurface=true;
+let aimX=0,floor=-.82,table=.40,aimFloor=false,hasSurface=true,emulatedPosition=true;
 const frame={
- getViewerPose:()=>pose(viewer),
+ getViewerPose:()=>({...pose(viewer),emulatedPosition}),
  getHitTestResults(source){
   assert.ok(!source.cancelled,"cancelled source read");
   if(!hasSurface)return [];
@@ -61,6 +61,7 @@ const tick=async(seconds)=>{
 };
 await placement.init(session,true);placement.activate();await tick(3.2);
 assert.equal(placement.diagnostics.confirmed,true);near(placement.hint.position.y,floor);
+assert.equal(placement.hint.visible,true,"A provided pose and valid wall hit remain placeable even if emulatedPosition is reported");
 assert.equal(sources.filter(s=>!s.cancelled).length,2);
 assert.equal(sources.length,2,"stationary ray should not be recreated");
 near(sources[1].options.offsetRay.origin.y,viewer.y+.15);
@@ -68,7 +69,7 @@ aimX=.85;await tick(1.0);near(placement.hint.position.x,.85);
 assert.ok(sources.length===3&&sources[1].cancelled,"ray follows the current wall");
 assert.ok(placement.adjustHeight(.25));await tick(.1);near(placement.hint.position.y,floor+.25);
 placement.autoHeight();await tick(1.5);near(placement.hint.position.y,floor);
-assert.ok(placement.place());const fixed=placement.door.position.clone(),q=placement.door.quaternion.clone();
+assert.ok(placement.place(),"Placement must not be gated by post-open tracking recovery");emulatedPosition=false;const fixed=placement.door.position.clone(),q=placement.door.quaternion.clone();
 assert.equal(sources.filter(s=>!s.cancelled).length,1,"viewer source released at placement");
 floor=-.35;aimX=-1.7;await tick(3.0);
 near(placement.door.position.y,floor);near(placement.door.position.x,fixed.x);near(placement.door.position.z,fixed.z);
