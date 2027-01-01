@@ -37,7 +37,7 @@ try:
     g.openARDoor=()=>{window.dispatchEvent(new Event('garden:door-opening'));return true};
     g.exitAR=async()=>window.dispatchEvent(new Event('garden:ar-ended'));}""")
   page.goto(base,wait_until="domcontentloaded")
-  page.locator("#audio-enable").click();page.locator("#audio-choice").wait_for(state="hidden",timeout=30000)
+  page.locator("#audio-silent").click();page.locator("#audio-choice").wait_for(state="hidden",timeout=30000)
   page.evaluate("""()=>{window.shared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async(data)=>{shared.push(data)}})}""")
   icons(["home-share"]);page.locator("#home-share").click()
   assert page.evaluate("shared.length===1 && shared[0].url==='https://arthurmougin.github.io/AR-Garden/final/'")
