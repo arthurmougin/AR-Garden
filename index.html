@@ -1,79 +1,143 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" href="data:,"><title>Grass Lab — Garden of Sanctuary</title>
-  <script type="module" crossorigin src="./assets/index-C6Lmx3gd.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DWIlox1_.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111313" />
+  <meta name="author" content="Arthur Mougin" />
+  <title>AR Garden · The Wandering Inn</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-DjoZJzny.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-VpYoktOZ.css">
 </head>
-<body>
-<header><div class="brand"><div class="mark">✳</div><div><strong>Garden of Sanctuary</strong><small>Grass & painted assets laboratory · V7</small></div></div><div id="status" role="status">Loading original garden…</div></header>
-<main>
-<section class="viewport" id="viewport">
-  <div id="stage"></div>
-  <div class="viewbar"><label>View <select id="view"><option value="first-person" selected>Doorway - first person</option><option value="entrance">Entrance · wide</option><option value="portal">Through the door</option><option value="mrsha">Mrsha - fixed sequence view</option><option value="meadow">Meadow</option><option value="hill">Memorial hill</option><option value="flower">Flowers · close-up</option><option value="acacia">Acacia · close-up</option><option value="ivy">Climbing ivy</option><option value="dry">Savanna</option><option value="shore">Pond bank</option><option value="jungle">Jungle</option><option value="mushroom">Mushroom forest</option><option value="ring">Fairy ring</option><option value="shaft">Sunlight shaft</option><option value="ceiling">Roof opening</option><option value="aerial">Overhead (cutaway)</option></select></label><button id="reset">Reset camera</button><button id="full">Fullscreen</button></div>
-  <div class="metrics" id="metrics">Preparing terrain…</div>
-  <div id="portalControls" hidden><label>Sideways <input id="lateral" type="range" min="-.9" max=".9" step=".01" value="0"></label><label>Eye height <input id="eye" type="range" min=".65" max="1.95" step=".01" value="1.6"></label></div>
-  <div class="hint" id="hint">Drag to orbit · scroll to zoom</div>
-  <div id="loading" class="loading">Preparing the garden…</div>
-</section>
-<aside>
-  <div class="section"><button id="copyConfig" disabled>Copy all garden settings</button><p id="configFeedback" role="status" aria-live="polite"></p><textarea id="configText" aria-label="Garden configuration JSON" readonly hidden rows="8"></textarea></div>
-  <div class="section"><h2>Mrsha - animation preview</h2>
-    <label class="check"><input id="mrshaVisible" type="checkbox" checked> Show painted Mrsha</label>
-    <div style="display:flex;gap:6px;margin-top:8px"><button id="mrshaPlay">Play</button><button id="mrshaRestart">Restart</button><button id="mrshaClose">Close-up</button></div>
-    <label class="line">Pose <output id="mrshaPoseOut">1 / 6</output></label><input id="mrshaFrame" type="range" min="1" max="6" step="1" value="1">
-    <label class="line">Drawing style<select id="mrshaVariant"><option value="latest" selected>Latest Pico poses</option><option value="matched">Previous aligned color</option><option value="line">Previous line art</option><option value="loose">Previous loose color / overflow</option></select></label>
-    <label class="line">Route<select id="mrshaRoute"><option value="meadow">Meadow to pond (new)</option><option value="original">Previous descent</option></select></label>
-    <label class="line">Distance test<select id="mrshaDistance"><option value="0">Route positions</option><option value="30">30 m</option><option value="15">15 m</option><option value="8">8 m</option></select></label>
-    <label class="check"><input id="mrshaGrassTest" type="checkbox" disabled> Test beside path (in grass)</label>
-    <label class="line">Brush rendering<select id="mrshaRenderMode"><option value="lit">Lit (original)</option><option value="unlit">Unlit (OpenBrush)</option><option value="unlit-mist" selected>Unlit + atmosphere</option><option value="emissive">Lit + emissive</option></select></label>
-    <p id="mrshaModeNote">Flat brush colors with garden mist and sunbeam.</p>
-    <label class="line">Self-emission <output id="mrshaGlowOut">0.65</output></label><input id="mrshaGlow" type="range" min="0" max="2" step=".05" value=".65" disabled>
-    <label class="check"><input id="mrshaLocalLight" type="checkbox" checked> Light surrounding vegetation</label>
-    <label class="line">Local light intensity <output id="mrshaLightStrengthOut">100%</output></label><input id="mrshaLightStrength" type="range" min="0" max="2" step=".05" value="1">
-    <label class="line">Local light radius <output id="mrshaLightRadiusOut">5.0 m</output></label><input id="mrshaLightRadius" type="range" min=".5" max="5" step=".1" value="5">
-    <button id="mrshaPortal">First-person at door</button>
-    <p id="mrshaDistanceNote">Meadow: right to left, toward the pond.</p>
+<body data-stage="warning">
+  <canvas id="ar-garden-canvas" aria-label="Door placement view"></canvas>
+  <div class="audio-choice" id="audio-choice" role="dialog" aria-modal="true" aria-labelledby="audio-choice-label">
+    <div class="audio-choice-panel">
+      <svg class="audio-choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 8a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14"/></svg>
+      <p id="audio-choice-label">Enjoy the experience with sound.</p>
+      <p id="audio-choice-status" class="audio-choice-status" role="status" hidden></p>
+      <span id="audio-loading-announcement" class="sr-only" role="status" aria-live="polite"></span>
+      <div class="audio-choice-actions"><button type="button" class="primary" id="audio-enable">Enable sound</button><button type="button" class="text-button" id="audio-silent">Continue silently</button></div>
+    </div>
   </div>
-  <div class="section"><h1>Atmosphere</h1><label class="line">Light preset<select id="lighting"><option value="hill">Sun on memorial hill</option><option value="meadow" selected>Sun on central meadow</option><option value="overcast">Soft aperture daylight</option></select></label>
-    <label class="line">Beam direction <output id="azimuthOut">4?</output></label><input id="azimuth" type="range" min="-180" max="180" step="1" value="4">
-    <label class="line">Tilt from vertical <output id="tiltOut">5?</output></label><input id="tilt" type="range" min="0" max="60" step="1" value="5">
-    <label class="line">Beam spread <output id="spreadOut">8?</output></label><input id="spread" type="range" min="0" max="15" step="1" value="8">
-    <label class="line">Ambient bounce light <output id="ambientOut">300%</output></label><input id="ambient" type="range" min=".3" max="3" step=".05" value="3">
-    <label class="line">Fog method<select id="fog"><option value="volume">Peripheral + jungle mist</option><option value="off">None</option></select></label>
-    <label class="line">Mist intensity <output id="fogOut">65%</output></label><input id="fogAmount" type="range" min="0" max="1.5" step=".05" value=".65">
-    <label class="line">Sunbeam <output id="beamOut">35%</output></label><input id="beam" type="range" min="0" max="1.5" step=".05" value="0.35">
-    <button id="copyLight">Copy light settings</button>
-    <label class="check"><input id="fungus" type="checkbox" checked> Painted glowing mushrooms</label>
-    <label class="line">Mushroom light <output id="mushroomLightOut">115%</output></label><input id="mushroomLight" type="range" min="0" max="2.5" step=".05" value="1.15">
-    <label class="check"><input id="pause" type="checkbox"> Freeze wind & fog</label>
+  <main id="entry" class="entry" hidden>
+    <section class="page introduction" id="warning" aria-labelledby="warning-title" tabindex="-1">
+      <div class="scene-sound"><button type="button" class="icon-button" id="home-mute" aria-label="Sound" title="Sound" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg><span class="icon-label" aria-hidden="true">Sound</span></button><button type="button" class="icon-button" id="home-share" aria-label="Share AR Garden" title="Share AR Garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span class="icon-label" aria-hidden="true">Share</span></button></div>
+      <div class="page-inner">
+        <div class="intro-heading">
+          <h1 id="warning-title" class="project-title" tabindex="-1" data-home-reveal="title">AR Garden</h1>
+          <p class="project-subtitle" data-home-reveal="subtitle">Inspired by <em>The Wandering Inn</em></p>
+          <div class="ornament" aria-hidden="true" data-home-reveal="subtitle"><span></span><i></i><span></span></div>
+        </div>
+        <div class="spoiler-note" data-home-reveal="spoiler">
+          <p class="warning-label">Spoiler warning</p>
+          <p class="lead">Story and visual spoilers through Chapter 7.07.</p>
+        </div>
+        <div class="actions" data-home-reveal="actions">
+          <button type="button" class="primary" id="accept">I've read that far</button>
+          <a class="secondary" href="https://wanderinginn.com/2017/03/03/rw1-00/" target="_blank" rel="noopener noreferrer">Start reading The Wandering Inn</a>
+        </div>
+      </div>
+      <p id="home-share-status" class="share-status" role="status"></p>
+      <footer data-home-reveal="credits">Unofficial <a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> fan project by <a href="https://github.com/arthurmougin" target="_blank" rel="noopener noreferrer">Arthur Mougin</a> &middot; <a href="#credits" id="credits-link">Credits</a>.</footer>
+    </section>
+    <section class="page introduction credits" id="credits" aria-labelledby="credits-title" hidden>
+      <div class="page-inner">
+        <h2 id="credits-title" class="project-title" tabindex="-1">Credits</h2>
+        <p class="project-subtitle">Garden of Sanctuary</p>
+        <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        <div class="credit-list">
+          <section><h3>Original world &amp; story</h3><p><a href="https://wanderinginn.com/" target="_blank" rel="noopener noreferrer">The Wandering Inn</a> by pirateaba. This is an <strong>unofficial fan-made experience</strong>, not affiliated with or endorsed by the author. The world, story and characters belong to their respective rights holders.</p><p>Story reference: <a href="https://wanderinginn.com/2020/01/01/6-68/#:~:text=%5BSkill%20%E2%80%93%20Inn%3A%20Garden%20of%20Sanctuary%20obtained!%5D" target="_blank" rel="noopener noreferrer">Chapter 6.68 (Garden of Sanctuary skill)</a>.</p></section>
+          <section><h3>Fan project created by <a href="https://github.com/arthurmougin" target="_blank" rel="noopener noreferrer">Arthur Mougin</a></h3><p>Concept, artistic direction, environment and interaction design, creative iteration and device testing.</p><p><strong>Most of the 3D assets were made by hand in VR</strong> by Arthur using <a href="https://openbrush.app/" target="_blank" rel="noopener noreferrer">Open Brush</a> and <a href="https://www.gravitysketch.com/" target="_blank" rel="noopener noreferrer">Gravity Sketch</a>, including the hand-drawn Mrsha animation.</p></section>
+          <section><h3>The Wandering Inn music contribution</h3><p><em>Main Theme</em> and <em>Doombringer</em> from <em>The Wandering Inn Unofficial Soundtrack</em> by <a href="https://www.youtube.com/channel/UCR7Cvy8TIrLuaMorljxVchQ" target="_blank" rel="noopener noreferrer">SystemGlitch</a>. Used with the artist's permission.</p><p>Prologue music: <a href="https://freesound.org/people/AudioCoffee/sounds/712233/" target="_blank" rel="noopener noreferrer">For Meditation (short ver.2)</a> by <a href="https://www.audiocoffee.net/" target="_blank" rel="noopener noreferrer">AudioCoffee</a> (Freesound).</p></section>
+          <section><h3>Sound effects</h3><p><a href="https://freesound.org/people/kyles/sounds/452621/" target="_blank" rel="noopener noreferrer">finger tap table counter wood various.wav</a> by kyles (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; trimmed into interface taps.</p><p><a href="https://freesound.org/people/azraelecho/sounds/455404/" target="_blank" rel="noopener noreferrer">Door Knob Open</a> by azraelecho (Freesound), <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>; trimmed to the first turn.</p><p><a href="https://freesound.org/people/arnaud%20coutancier/sounds/271325/" target="_blank" rel="noopener noreferrer">village bar.wav</a> by arnaud coutancier (Freesound), <a href="https://creativecommons.org/licenses/by-nc/3.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 3.0</a>; edited and mixed into the inn ambience.</p><p><a href="https://freesound.org/people/mmiron/sounds/173890/" target="_blank" rel="noopener noreferrer">STE-002-dishes_lisbon_restaurant.wav</a> by mmiron (Freesound), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; edited and mixed into the inn ambience.</p><p><a href="https://freesound.org/people/stevenpam/sounds/215765/" target="_blank" rel="noopener noreferrer">Dog panting</a> by stevenpam (Freesound), <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>; Mrsha running breath.</p><p><a href="https://freesound.org/people/worthahep88/sounds/319208/" target="_blank" rel="noopener noreferrer">Hitting Tall Grass.wav</a> by worthahep88 (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; mixed into the running grass foley.</p><p><a href="https://freesound.org/people/Robinhood76/sounds/78013/" target="_blank" rel="noopener noreferrer">01219 running through tall grass2.wav</a> by Robinhood76 (Freesound), <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>; mixed into the running grass foley.</p><p><a href="https://freesound.org/people/QuartzMMN/sounds/797798/" target="_blank" rel="noopener noreferrer">Log Drop</a> by QuartzMMN (Freesound), <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>; trimmed for Mrsha landing.</p><p><a href="https://freesound.org/people/drmrsir/sounds/529551/" target="_blank" rel="noopener noreferrer">Falling grass two step</a> by drmrsir (Freesound); trimmed grass foley.</p><p>Handwriting and waking breath recordings by Arthur Mougin; recorded and edited for this experience.</p><p><a href="https://freesound.org/people/cazadordoblekatana/sounds/429146/" target="_blank" rel="noopener noreferrer">13-WoodDoorOpening.wav</a> by cazadordoblekatana (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>.</p><p><a href="https://freesound.org/people/felix.blume/sounds/674083/" target="_blank" rel="noopener noreferrer">River bank with birds, insects and soft lapping water (Amazon rainforest)</a> by Félix Blume (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; spectrally edited to reduce bird calls and looped.</p><p><a href="https://freesound.org/people/Spleencast/sounds/87289/" target="_blank" rel="noopener noreferrer">tree-leaves-rustling.aif</a> by Spleencast (Freesound), <a href="https://creativecommons.org/licenses/by-nc/3.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 3.0</a>; layered and looped for the meadow.</p><p><a href="https://freesound.org/people/klangfabrik/sounds/159606/" target="_blank" rel="noopener noreferrer">windinleaves.wav</a> by klangfabrik (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; softened and looped for the forest and savanna.</p><p><a href="https://freesound.org/people/be-steele/sounds/128030/" target="_blank" rel="noopener noreferrer">Igor-3 yips.wav</a> by be-steele (Freesound), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; source for Mrsha's stumble yip.</p><p><a href="https://freesound.org/people/Mewsel/sounds/208031/" target="_blank" rel="noopener noreferrer">Chihuahua Whines</a> by Mewsel (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; source for Mrsha's stumble yip.</p><p><a href="https://freesound.org/people/JustinAmolsch/sounds/518395/" target="_blank" rel="noopener noreferrer">Bird Whistle 1.wav</a> by JustinAmolsch (Freesound), <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>; source for Mrsha's dizzy bird effect.</p><p><a href="https://freesound.org/people/Oldome/sounds/853612/" target="_blank" rel="noopener noreferrer">Vegetation, grass, moss, foliage, handling, rustling, bushes, light_footsteps</a> by Oldome (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; mixed into Mrsha's stumble and tumble sounds.</p><p><a href="https://freesound.org/people/giddster/sounds/437356/" target="_blank" rel="noopener noreferrer">Rustling leaves</a> by giddster (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; mixed into Mrsha's stumble and tumble sounds.</p><p><a href="https://freesound.org/people/Terwelp/sounds/24947/" target="_blank" rel="noopener noreferrer">Dog splashing in a lake.wav</a> by Terwelp (Freesound), <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>; trimmed for Mrsha shaking herself off.</p><p><a href="https://freesound.org/people/simosco/sounds/235553/" target="_blank" rel="noopener noreferrer">swish.wav</a> by simosco (Freesound), <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a>; trimmed, looped and declicked for Mrsha&apos;s tail wag.</p></section>
+          <section><h3>Tools &amp; source</h3><p>Built with <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js</a>, WebXR and Vite. Typefaces: <a href="https://fonts.google.com/specimen/Cinzel" target="_blank" rel="noopener noreferrer">Cinzel</a> and <a href="https://fonts.google.com/specimen/Cormorant+Garamond" target="_blank" rel="noopener noreferrer">Cormorant Garamond</a>.</p><p><a href="https://github.com/arthurmougin/AR-Garden" target="_blank" rel="noopener noreferrer">Project repository</a></p></section>
+          <section><h3>AI collaboration</h3><p>ChatGPT (OpenAI) wrote the application code and developed the WebXR and on-screen rendering, asset optimization, shaders, testing and deployment pipeline. AI assisted with design exploration and asset preparation. Arthur led the creative process, created most of the artwork by hand, and made the final artistic decisions.</p></section>
+        </div>
+        <a class="secondary credit-back" href="#warning" id="credits-back">Back to AR Garden</a>
+      </div>
+    </section>
+    <section class="page introduction" id="setup" aria-labelledby="setup-title" hidden>
+      <div class="page-inner">
+        <div class="intro-heading" data-reveal="0">
+          <h2 id="setup-title" class="project-title garden-title" tabindex="-1">Garden of <span>Sanctuary</span></h2>
+          <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        </div>
+        <div class="preferences">
+          <button type="button" class="setting" id="sound" aria-pressed="false" data-reveal="1">
+            <span><strong>Sound</strong><small>Music and sound effects throughout the experience.</small></span><span class="switch" aria-hidden="true"><i></i></span>
+          </button>
+          <button type="button" class="setting" id="setup-motion" aria-pressed="false" data-reveal="1" hidden>
+            <span><strong>Motion controls</strong><small id="setup-motion-detail">Move your phone to look around on screen.</small></span><span class="switch" aria-hidden="true"><i></i></span>
+          </button>
+          <div class="setting static" data-reveal="2"><span><strong>Augmented reality</strong><small id="xr-status">Checking this device…</small></span><span id="xr-indicator" class="status-dot" aria-hidden="true"></span></div>
+        </div>
+        <p class="detail" id="setup-hint" data-reveal="2">Camera access is requested only if you choose AR.</p>
+        <div class="actions" data-reveal="3">
+          <button type="button" class="primary" id="begin">Begin the prologue</button>
+          <button type="button" class="text-button" id="back">Back</button>
+        </div>
+      </div>
+    </section>
+    <section class="page dream" id="dream" aria-labelledby="dream-title" hidden>
+      <div class="dream-top"><button type="button" class="icon-button" id="mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg><span class="icon-label" aria-hidden="true">Sound</span></button></div>
+      <div class="dream-center">
+        <h2 class="sr-only" id="dream-title" tabindex="-1">The prologue</h2>
+        <div class="dream-lines" aria-live="polite">
+          <p class="line" data-line="0">[Magical Innkeeper Level 40!]</p>
+          <p class="line skill" data-line="1">[Skill – Inn: Garden of Sanctuary obtained!]</p>
+          <p class="line" data-line="2">[Skill – Like Fire, Memory obtained!]</p>
+        </div>
+        <a class="source" id="source" href="https://wanderinginn.com/2020/01/01/6-68/#:~:text=%5BSkill%20%E2%80%93%20Inn%3A%20Garden%20of%20Sanctuary%20obtained!%5D" target="_blank" rel="noopener noreferrer" hidden>pirateaba · Chapter 6.68, Hells Wardens</a>
+      </div>
+      <div class="load-panel">
+        <div id="load-status" role="status" aria-live="polite" hidden>Preparing the garden…</div>
+        <p id="load-detail" class="load-detail" hidden></p>
+        <div class="dream-actions">
+          <button type="button" class="text-button" id="skip">Skip the prologue</button>
+          <button type="button" class="primary" id="enter-ar" hidden>Wake up in AR</button>
+          <button type="button" class="primary" id="wake" hidden>Wake up</button>
+          <button type="button" class="primary" id="retry" hidden>Try again</button>
+        </div>
+        <p id="wake-status" class="load-detail" role="status"></p>
+      </div>
+    </section>
+    <section class="page ready" id="ready" aria-labelledby="ready-title" hidden>
+      <div class="scene-sound"><button type="button" class="icon-button" id="ready-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg><span class="icon-label" aria-hidden="true">Sound</span></button><button type="button" class="icon-button" id="motion" aria-label="Motion controls" title="Motion controls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-20 12 12)"/><path d="M2 8a10 10 0 0 1 3-4m17 12a10 10 0 0 1-3 4"/><g class="motion-slash"><path d="m3 3 18 18" stroke="#101914" stroke-width="4"/><path d="m3 3 18 18"/></g></svg><span class="icon-label" aria-hidden="true">Motion</span></button><div class="mrsha-control" id="flat-mrsha-control" hidden><span class="mrsha-countdown" id="flat-mrsha-countdown" aria-hidden="true" hidden></span><button type="button" class="icon-button mrsha-button" id="flat-mrsha" aria-label="Mrsha animation" aria-pressed="false" aria-describedby="flat-mrsha-status" title="Show Mrsha"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#fff" d="M5.2 9.5C2.8 7.1 2.6 3.1 5 2.8c2.2-.3 3.8 3.4 4.1 4.1L12 5.2l2.9 1.7c.3-.7 1.9-4.4 4.1-4.1 2.4.3 2.2 4.3-.2 6.7l1.5 4.2-2 2.3.8 2.1-3.1-.6L12 21l-4-3.5-3.1.6.8-2.1-2-2.3z"/><path fill="#29302c" d="M7.4 11.6a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0Zm6.8 0a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0ZM10 15.1q2-1.6 4 0l-2 2.2z"/><path class="mrsha-slash-shadow" d="M3 3 21 21" fill="none" stroke="#101914" stroke-width="4" stroke-linecap="round"/><path class="mrsha-slash" d="M3 3 21 21" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg><span class="icon-label" aria-hidden="true">Mrsha</span></button><span id="flat-mrsha-status" class="sr-only" role="status"></span></div><button type="button" class="icon-button" id="flat-share" aria-label="Share AR Garden" title="Share AR Garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span class="icon-label" aria-hidden="true">Share</span></button></div>
+      <div class="placement-top">
+        <h2 id="ready-title" tabindex="-1">A doorway awaits.</h2>
+        <p id="entry-status" class="detail" role="status">Tap the door to open it.</p>
+      </div>
+      <div class="ready-panel scene-controls">
+        <button type="button" class="primary scene-primary" id="place-screen" disabled>Open door</button>
+        <div class="icon-bar" role="group" aria-label="Garden controls"><button type="button" class="icon-button" id="flat-home" aria-label="Return to home" title="Return to home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9Z"/><path d="M9 21v-7h6v7"/></svg><span class="icon-label" aria-hidden="true">Home</span></button><button type="button" class="icon-button" id="leave-tour" aria-label="Reset door" title="Reset door" hidden ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2.7 6.4M3 5v6h6"/></svg><span class="icon-label" aria-hidden="true">Reset</span></button><button type="button" class="icon-button" id="recenter" aria-label="Recenter orientation" title="Recenter orientation" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1.5"/></svg><span class="icon-label" aria-hidden="true">Recenter</span></button><button type="button" class="icon-button" id="flat-enter-ar" aria-label="Enter augmented reality" title="Enter augmented reality" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4M3 16v4a1 1 0 0 0 1 1h4"/><path d="m12 7 5 2.8v5.5L12 18l-5-2.7V9.8L12 7Zm0 5 5-2.2M12 12 7 9.8m5 2.2v6"/></svg><span class="icon-label" aria-hidden="true">AR</span></button></div>
+        <p id="flat-share-status" class="share-status" role="status"></p>
+        <p id="flat-status" class="load-detail" role="status"></p>
+      </div>
+    </section>
+  </main>
+  <progress id="load-progress" aria-label="Garden asset download" hidden></progress>
+  <div id="eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
+  <div id="xr-overlay" hidden>
+    <div id="xr-dream-echo" class="page dream" aria-hidden="true" inert hidden></div>
+    <div id="xr-eyelids" class="eyelids" aria-hidden="true"><div class="wake-mask"></div></div>
+    <div class="xr-veil" aria-hidden="true"></div>
+    <div id="xr-gesture" aria-label="Tap to place or open the door; drag vertically to adjust the height"></div>
+    <div class="xr-instructions" id="xr-controls">
+      <div class="scene-sound"><button type="button" class="icon-button" id="xr-mute" aria-label="Sound" title="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg><span class="icon-label" aria-hidden="true">Sound</span></button><div class="mrsha-control" id="xr-mrsha-control" hidden><span class="mrsha-countdown" id="xr-mrsha-countdown" aria-hidden="true" hidden></span><button type="button" class="icon-button mrsha-button" id="xr-mrsha" aria-label="Mrsha animation" aria-pressed="false" aria-describedby="xr-mrsha-status" title="Show Mrsha"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#fff" d="M5.2 9.5C2.8 7.1 2.6 3.1 5 2.8c2.2-.3 3.8 3.4 4.1 4.1L12 5.2l2.9 1.7c.3-.7 1.9-4.4 4.1-4.1 2.4.3 2.2 4.3-.2 6.7l1.5 4.2-2 2.3.8 2.1-3.1-.6L12 21l-4-3.5-3.1.6.8-2.1-2-2.3z"/><path fill="#29302c" d="M7.4 11.6a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0Zm6.8 0a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0ZM10 15.1q2-1.6 4 0l-2 2.2z"/><path class="mrsha-slash-shadow" d="M3 3 21 21" fill="none" stroke="#101914" stroke-width="4" stroke-linecap="round"/><path class="mrsha-slash" d="M3 3 21 21" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg><span class="icon-label" aria-hidden="true">Mrsha</span></button><span id="xr-mrsha-status" class="sr-only" role="status"></span></div><button type="button" class="icon-button" id="xr-share" aria-label="Share AR Garden" title="Share AR Garden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg><span class="icon-label" aria-hidden="true">Share</span></button></div>
+      <div class="xr-top"><p id="xr-placement-title">Find a wall</p><p id="xr-placement-detail" role="status">Aim at a wall with visible details.</p></div>
+      <div id="xr-tracking-recovery" class="xr-top tracking-recovery" hidden role="status" aria-live="polite"><p id="xr-tracking-title">Tracking lost</p><p id="xr-tracking-detail"></p></div>
+      <div class="xr-bottom scene-controls">
+        <button type="button" class="primary scene-primary" id="place-ar" disabled>Place door</button>
+        <div class="icon-bar" role="group" aria-label="Garden controls"><button type="button" class="icon-button" id="xr-home" aria-label="Return to home" title="Return to home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9Z"/><path d="M9 21v-7h6v7"/></svg><span class="icon-label" aria-hidden="true">Home</span></button><button type="button" class="icon-button" id="reset-ar" aria-label="Move door" title="Move door" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2.7 6.4M3 5v6h6"/></svg><span class="icon-label" aria-hidden="true">Move</span></button><button type="button" class="icon-button" id="auto-height" aria-label="Restore automatic floor height" title="Restore automatic floor height" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="7" width="18" height="7" rx="2"/><circle cx="12" cy="10.5" r="2"/><path d="M3 19h18m-15-2-2 2m8-2-2 2m8-2-2 2"/></svg><span class="icon-label" aria-hidden="true">Auto floor</span></button><button type="button" class="icon-button" id="exit-ar" aria-label="Continue on screen" title="Continue on screen" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4M3 16v4a1 1 0 0 0 1 1h4"/><path d="m12 7 5 2.8v5.5L12 18l-5-2.7V9.8L12 7Zm0 5 5-2.2M12 12 7 9.8m5 2.2v6"/><path d="M3 3 21 21" stroke="#101914" stroke-width="4"/><path d="M3 3 21 21"/></svg><span class="icon-label" aria-hidden="true">Screen</span></button></div>
+        <p id="xr-share-status" class="share-status" role="status"></p>
+        <p id="height-status" class="load-detail" role="status"></p>
+      </div>
+    </div>
   </div>
-  <div class="section"><h2>Vegetation</h2><p>Validated field blend + your painted vegetation.</p>
-  <div id="styles" class="styles">
-    <button data-style="hybrid" class="chosen"><i class="swatch hybrid"></i><span><b>01 · Field blend (3 + 4)</b><small>Individual blades near + wild tufts in the meadow</small></span></button>
-    <button data-style="painted"><i class="swatch painted"></i><span><b>02 · Painted ribbons</b><small>Curved, bold strokes</small></span></button>
-    <button data-style="fine"><i class="swatch fine"></i><span><b>03 · Wild meadow</b><small>Dense blades · correlated height patches</small></span></button>
-    <button data-style="cards"><i class="swatch cards"></i><span><b>04 · Brush tufts</b><small>Four organic clump silhouettes</small></span></button>
-    <button data-style="brush"><i class="swatch cards"></i><span><b>05 · Open Brush bristles</b><small>Four baked views of your five strokes · test</small></span></button>
-    <button data-style="off"><i class="swatch off"></i><span><b>Original bare terrain</b><small>Baseline without procedural grass</small></span></button>
-  </div></div>
-  <div class="section">
-    <label class="line">Quality<select id="quality"><option value="mobile">Mobile / XR</option><option value="balanced" selected>Balanced</option><option value="high">High density</option></select></label>
-    <label class="line">Density <output id="densityOut">120%</output></label><input id="density" type="range" min="0.35" max="2.4" step=".05" value="1.2">
-    <label class="line">Growth variation <output id="variationOut">100%</output></label><input id="variation" type="range" min="0" max="1.5" step=".05" value="1">
-    <label class="line">Breeze <output id="windOut">Strong / test</output></label><input id="wind" type="range" min="0" max="3.1" step=".05" value="2.6">
-    <label class="check"><input id="paintedAssets" type="checkbox" checked> Use other painted Open Brush assets</label>
-    <label class="line">Meadow flowers<select id="flowerMode"><option value="painted" selected>Open Brush</option><option value="original">Original low-poly</option><option value="off">No flowers</option></select></label>
-    <label class="line">Flower size <output id="flowerScaleOut">90%</output></label><input id="flowerScale" type="range" min=".25" max="1.25" step=".05" value=".9">
-    <div style="display:flex;gap:6px;margin:6px 0"><button id="flowerHalf">50%</button><button id="flowerFull">Original size</button></div>
-    <p id="flowerCost"></p>
-    <button id="benchmarkFlowers">Compare flower performance</button><div id="flowerBenchResults" aria-live="polite"></div>
-    <label class="check"><input id="dome" type="checkbox" checked> Wooden enclosure</label>
-    <label class="check"><input id="raw" type="checkbox"> Original terrain colours</label>
-  </div>
-  <div class="section mapSection"><h2>Biome map</h2><canvas id="map" width="220" height="220" aria-label="Biome map of the real garden"></canvas><div class="legend"><span><i style="background:#91a951"></i> Meadow</span><span><i style="background:#c9aa63"></i> Savanna</span><span><i style="background:#3e7456"></i> Jungle</span><span><i style="background:#667e56"></i> Shade</span><span><i style="background:#9dac83"></i> Hill</span><span><i style="background:#648a9e"></i> Pond</span></div></div>
-  <div class="section notes"><h2>Field notes</h2><p id="method"></p><p>Chapters <a href="https://wanderinginn.com/2020/02/12/7-06/" target="_blank" rel="noopener">7.06</a> & <a href="https://wanderinginn.com/2020/02/16/7-07/" target="_blank" rel="noopener">7.07</a>. Light enters through the original circular opening. Mist follows the perimeter and avoids the mushroom forest.</p><button id="benchmark">Benchmark every style</button><div id="benchResults" aria-live="polite"></div></div>
-</aside>
-</main>
-</body></html>
+</body>
+</html>
