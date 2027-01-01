@@ -1,7 +1,8 @@
 import type { Camera, Object3D } from "three";
 export const enabled:boolean;
 export const labMode:boolean;
-export function activate(uiFeedback?:boolean):Promise<void>;
+export type AudioLoadProgress={phase:"unlocking"|"downloading"|"preparing"|"ready";progress:number|null};
+export function activate(uiFeedback?:boolean,onProgress?:(update:AudioLoadProgress)=>void):Promise<void>;
 export function deactivate():void;
 export function homeThemeReady():boolean;
 export function cancelHomeIntro():void;

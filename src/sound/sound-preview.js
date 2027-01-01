@@ -7,11 +7,34 @@ import {doorwayListenerMix} from "./garden-mix.js";
 export const labMode=import.meta.env.DEV&&new URLSearchParams(location.search).get("soundLab")==="1";
 const releaseConfig=normalize(productionMix.settings);
 export const enabled=labMode||productionMix.schema==="garden-production-audio-v1";
+// Only the opening soundtrack blocks the consent dialog. Other sounds keep
+// their bounded background preload and don't inflate this progress indicator.
+let openingLoad=null;
+function reportOpeningAsset(id,phase,progress){
+ if(openingLoad?.asset===id&&openingLoad.generation===activationGeneration)openingLoad.report({phase,progress});
+}
 async function releaseAsset(id){
  if(!Object.hasOwn(productionMix.assets,id))throw Error("Unknown production recording "+id);
  const response=await fetch(new URL(import.meta.env.BASE_URL+id,location.href));
  if(!response.ok)throw Error("Audio download "+response.status+": "+id);
- return response.blob();
+ if(id!==releaseConfig.cues.theme.asset)return response.blob();
+ // The manifest gives the byte count even when the response omits Content-Length.
+ // Reserve the final tenth for decoding and scheduling the soundtrack.
+ const total=productionMix.assets[id].bytes;
+ if(!response.body?.getReader||!total){
+  reportOpeningAsset(id,"downloading",null);
+  const blob=await response.blob();reportOpeningAsset(id,"preparing",.9);return blob;
+ }
+ const reader=response.body.getReader(),chunks=[];
+ let received=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();if(done)break;
+   if(value){chunks.push(value);received+=value.byteLength;reportOpeningAsset(id,"downloading",Math.min(.9,.9*received/total));}
+  }
+ }finally{reader.releaseLock();}
+ reportOpeningAsset(id,"preparing",.9);
+ return new Blob(chunks,{type:response.headers.get("Content-Type")||"application/octet-stream"});
 }
 export const engine=enabled?(labMode?new SoundEngine():new SoundEngine(releaseConfig,releaseAsset)):null;
 const stage=()=>document.body.dataset.stage||"warning";
@@ -98,18 +121,30 @@ function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!f
  else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}ensureRoom();}
  syncCustomClock(s,force);if(!force)warmProductionStage(s);return themeStart;
 }
-export async function activate(uiFeedback=false){
+export async function activate(uiFeedback=false,onProgress){
  if(!engine)return;
  const generation=++activationGeneration;
- await engine.unlock();
- if(generation!==activationGeneration||!engine.running)return;
- engine.update(labMode?loadSettings():releaseConfig);
- // Prioritise the opening music; avoid competing with all of the garden assets.
- const themeStart=syncStage(true),uiReady=engine.warmUI();
- await themeStart;
- if(generation!==activationGeneration||!engine.running)return;
- if(labMode)void engine.warm();else warmProductionStage(stage());
- if(uiFeedback){await uiReady;if(generation===activationGeneration)playUI("ui.toggle");}
+ onProgress?.({phase:"unlocking",progress:null});
+ try{
+  await engine.unlock();
+  if(generation!==activationGeneration||!engine.running)return;
+  engine.update(labMode?loadSettings():releaseConfig);
+  if(onProgress){
+   const q=engine.config.cues.theme,asset=!q.mute?q.asset:"";
+   openingLoad={generation,asset,report:onProgress};
+   const cached=engine.buffers.get(asset);
+   const phase=labMode||!asset||cached?"preparing":"downloading";
+   const progress=!asset||cached?.getChannelData? .9:labMode||cached?null:0;
+   onProgress({phase,progress});
+  }
+  // Prioritise the opening music; avoid competing with all of the garden assets.
+  const themeStart=syncStage(true),uiReady=engine.warmUI();
+  await themeStart;
+  if(generation!==activationGeneration||!engine.running)return;
+  if(homeThemeReady())onProgress?.({phase:"ready",progress:1});
+  if(labMode)void engine.warm();else warmProductionStage(stage());
+  if(uiFeedback){await uiReady;if(generation===activationGeneration)playUI("ui.toggle");}
+ }finally{if(openingLoad?.generation===generation)openingLoad=null;}
 }
 // An unassigned or deliberately muted theme is a valid silent opening.
 // An assigned theme must actually have a scheduled voice before revealing the title.
@@ -169,7 +204,7 @@ export function prepareHomeIntro(syncToTheme=false){
  };
  tick();
 }
-export function deactivate(){productionWarmGeneration++;cancelAnimationFrame(customClockFrame);customClockFrame=0;stageGroup=null;activationGeneration++;void engine?.mute();lastStage="";themeAsset="";resetGarden();}
+export function deactivate(){openingLoad=null;productionWarmGeneration++;cancelAnimationFrame(customClockFrame);customClockFrame=0;stageGroup=null;activationGeneration++;void engine?.mute();lastStage="";themeAsset="";resetGarden();}
 export function line(index){if(enabled)play("dream.line."+index);}
 let cameraPoint,worldPoint;
 function relative(camera,obj,point){worldPoint??=obj.position.clone();cameraPoint??=obj.position.clone();worldPoint.set(...point);obj.localToWorld(worldPoint);cameraPoint.copy(worldPoint);camera.worldToLocal(cameraPoint);return cameraPoint.toArray();}

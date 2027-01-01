@@ -143,15 +143,17 @@ let audioChoicePending=false,audioChoiceGeneration=0,soundRequest=0;
 function resetAudioChoice(){
   audioChoiceGeneration++;audioChoicePending=false;
   const yes=button("audio-enable");yes.disabled=false;yes.textContent="Enable sound";
+  delete yes.dataset.loading;yes.removeAttribute("aria-busy");yes.style.removeProperty("--audio-progress");
+  byId("audio-loading-announcement").textContent="";
   button("audio-silent").disabled=false;
   byId("audio-choice-status").textContent="";byId("audio-choice-status").hidden=true;
 }
 function dismissAudioChoice(){resetAudioChoice();byId("audio-choice").hidden=true;byId("entry").hidden=false;button("home-mute").hidden=false;}
-function toggleSound(uiFeedback=false) {
+function toggleSound(uiFeedback=false,onProgress?:(update:soundPreview.AudioLoadProgress)=>void) {
   const request=++soundRequest;
   if(soundPreview.enabled){
     if(soundEnabled){soundEnabled=false;soundPreview.deactivate();syncSound();}
-    else {soundEnabled=true;syncSound();return soundPreview.activate(uiFeedback).catch(()=>{if(request===soundRequest){soundEnabled=false;soundPreview.deactivate();syncSound();}});}
+    else {soundEnabled=true;syncSound();return soundPreview.activate(uiFeedback,onProgress).catch(()=>{if(request===soundRequest){soundEnabled=false;soundPreview.deactivate();syncSound();}});}
     return;
   }
   if (soundEnabled) {
@@ -198,14 +200,25 @@ async function chooseInitialSound(enable:boolean){
   const attempt=++audioChoiceGeneration;
   audioChoicePending=true;
   const yes=button("audio-enable"),status=byId("audio-choice-status");
-  yes.disabled=true;yes.textContent="Loading sound...";
+  yes.disabled=true;yes.setAttribute("aria-busy","true");
+  const announce=byId("audio-loading-announcement");
+  const setProgress=(update:soundPreview.AudioLoadProgress)=>{
+    if(attempt!==audioChoiceGeneration||!audioChoicePending)return;
+    const label=update.phase==="preparing"?"Preparing sound?":update.phase==="ready"?"Sound ready":"Loading sound?";
+    if(yes.textContent!==label)yes.textContent=label;
+    if(announce.textContent!==label)announce.textContent=label;
+    yes.dataset.loading=update.progress===null?"indeterminate":"determinate";
+    if(update.progress!==null)yes.style.setProperty("--audio-progress",Math.round(update.progress*1000)/10+"%");
+    else yes.style.removeProperty("--audio-progress");
+  };
+  setProgress({phase:"unlocking",progress:null});
   status.hidden=true;status.textContent="";
   // Keep the silent option usable. On a genuine failure, offer a retry rather
   // than opening the title with audio that may start several seconds later.
   let timer=0;
   try{
     const ready=await Promise.race([
-      Promise.resolve(soundEnabled?undefined:toggleSound()).then(()=>true),
+      Promise.resolve(soundEnabled?undefined:toggleSound(false,setProgress)).then(()=>true),
       new Promise<boolean>(resolve=>{timer=window.setTimeout(()=>resolve(false),20000);})
     ]);
     if(attempt!==audioChoiceGeneration)return;

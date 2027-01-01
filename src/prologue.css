@@ -192,6 +192,13 @@ body[data-stage=xr-waking] #xr-dream-echo{animation:dream-dissolve var(--wake-du
 .audio-choice-status{font:400 14px/1.5 var(--ui);color:var(--dim);margin:0 0 12px}
 .audio-choice-actions{display:flex;flex-direction:column;align-items:center;gap:6px}
 .audio-choice .primary{min-width:0;width:100%;min-height:44px;padding:8px 15px;font-size:13px}
+/* Keep the label legible on both sides of the gold fill. No extra layout
+   or artificial minimum loading time: the title appears when audio is ready. */
+.audio-choice .primary[data-loading]{position:relative;isolation:isolate;overflow:hidden;opacity:1;background:#a89065;color:#171510;transition:none}
+.audio-choice .primary[data-loading]::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--audio-progress,0%);background:#e8c994;z-index:-1;transition:width .18s ease-out}
+.audio-choice .primary[data-loading="indeterminate"]::before{width:30%;animation:audio-load-sweep 1.65s ease-in-out infinite;transition:none}
+@keyframes audio-load-sweep{from{transform:translateX(-100%)}to{transform:translateX(335%)}}
+@media(prefers-reduced-motion:reduce){.audio-choice .primary[data-loading]::before{transition:none;animation:none}.audio-choice .primary[data-loading="indeterminate"]::before{width:30%;opacity:.6}}
 .audio-choice .text-button{min-height:40px}
 
 /* The placement blink conceals the extradiegetic interface too. */
