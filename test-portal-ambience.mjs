@@ -30,9 +30,12 @@ camera.fov=60;camera.updateProjectionMatrix();assert.ok(real(0,1,1.65).room>0);
 // The actual engine gates an existing continuous voice; no stop/restart.
 const cfg=defaults(),eng=new SoundEngine(cfg);eng.ctx={currentTime:1};
 const fake=id=>({id,gate:{gain:{value:0,setTargetAtTime(v){this.value=v;}}}});
-const inn=fake("room"),wind=fake("garden.wind");eng.voices.set("room",inn);eng.voices.set("garden.wind",wind);
+const inn=fake("room"),wind=fake("garden.wind"),mrsha=fake("mrsha.music"),step=fake("mrsha.run"),writing=fake("write.finish");
+for(const v of [inn,wind,mrsha,step,writing])eng.voices.set(v.id,v);
 eng.setSpatial({},1,true,at(.1));assert.equal(inn.gate.gain.value,0);assert.equal(wind.gate.gain.value,1);
 eng.setSpatial({},1,true,at(2));assert.equal(inn.gate.gain.value,1);assert.ok(wind.gate.gain.value<1);
+for(const v of [mrsha,step,writing])assert.equal(v.gate.gain.value,wind.gate.gain.value);
+eng.setSpatial({},1,true,at(.1));for(const v of [mrsha,step,writing]){assert.equal(v.gate.gain.value,1);assert.equal(eng.voices.get(v.id),v);}
 assert.equal(eng.voices.get("room"),inn);
 assert.equal(gardenMixGain("garden.wind",[0,0,-1],0),0);
 assert.equal(cfg.cues.room.fadeIn,2.5);

@@ -32,10 +32,10 @@ export class SoundEngine{
  await Promise.allSettled(Array.from({length:Math.min(concurrency,assets.length)},worker));
  }
  setSpatial(positions,openness=1,crossfadeRoom=false,listenerMix){this.positions=positions;this.openness=Math.max(0,Math.min(1,openness));this.gardenListenerGain=listenerMix?.garden??1;this.roomGain=listenerMix?.room??(crossfadeRoom?1-this.openness:1);for(const v of this.voices.values())this.positionVoice(v);}
- gateGain(c,id,p,q){return c.group==="Garden"?this.gardenListenerGain*(c.custom?this.openness:gardenMixGain(id,p,this.openness,q.spatial)):id==="room"?this.roomGain:1;}
+ gateGain(c,id,p,q){return c.group==="Garden"?this.gardenListenerGain*(c.custom?this.openness:gardenMixGain(id,p,this.openness,q.spatial)):c.group==="Mrsha"||c.group==="Writing"?this.gardenListenerGain:id==="room"?this.roomGain:1;}
  positionVoice(v){if(!this.ctx)return;const q=this.config.cues[v.id],c=cueDef(this.config,v.id),p=this.positions[v.id]||this.positions[c?.source]||[0,0,-1],t=this.ctx.currentTime;if(!q||!c)return;
  if(v.panner){v.panner.positionX.setTargetAtTime(p[0],t,.05);v.panner.positionY.setTargetAtTime(p[1],t,.05);v.panner.positionZ.setTargetAtTime(p[2],t,.05);v.panner.refDistance=q.refDistance;v.panner.rolloffFactor=q.rolloff;}
- v.gate.gain.setTargetAtTime(this.gateGain(c,v.id,p,q),t,c.group==="Garden"||v.id==="room"?.24:.08);}
+ v.gate.gain.setTargetAtTime(this.gateGain(c,v.id,p,q),t,c.group==="Garden"||c.group==="Mrsha"||c.group==="Writing"||v.id==="room"?.24:.08);}
  async play(id,{duration,at,offset=0,force=false,clipOnly=false,ignoreDelay=false}={}){if(!this.running||!this.ctx)return;const q=this.config.cues[id],c=cueDef(this.config,id);if(!q||!c||c.archived||q.mute&&!force)return;const asset=this.assetFor(id);this.onEvent(id,asset?"trigger":"unassigned");if(!asset)return;
  const generation=this.generation;const token=Symbol(id);this.pending??=new Map();this.pending.set(id,token);let buffer;try{const cached=this.buffers.get(asset);buffer=cached?.getChannelData?cached:await this.decode(asset);}catch(e){if(this.pending.get(id)===token)this.pending.delete(id);this.onError(id,e.message);return;}if(generation!==this.generation||this.pending.get(id)!==token||!this.running)return;this.pending.delete(id);
  this.stop(id,.03,false);const ctx=this.ctx,source=ctx.createBufferSource(),env=ctx.createGain(),level=ctx.createGain(),gate=ctx.createGain();source.buffer=buffer;source.playbackRate.value=q.rate*(1+(clipOnly?0:(Math.random()*2-1)*q.variation));source.loop=q.loop&&!clipOnly;

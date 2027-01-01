@@ -44,7 +44,7 @@ jobs:
           node test-portal-ambience.mjs
       - name: Build from approved asset allowlist (no LFS assets)
         run: python tools/build-final-experience.py
-      - name: Publish final only, preserve existing experiences and labs
+      - name: Publish at project root and preserve legacy links and labs
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -55,9 +55,16 @@ jobs:
           git fetch origin gh-pages
           target="$RUNNER_TEMP/garden-final-pages"
           git worktree add --detach "$target" origin/gh-pages
+          # Preserve the old root experiment once, and never delete unrelated labs.
+          if [ -f "$target/index.html" ] && [ ! -f "$target/assets/final-release.json" ] && [ ! -f "$target/legacy-index.html" ]; then
+            cp "$target/index.html" "$target/legacy-index.html"
+          fi
+          rsync -ac .release-work/final/ "$target/"
+          # Existing /final/ links continue to work with the same production build.
           mkdir -p "$target/final"
           rsync -ac --delete .release-work/final/ "$target/final/"
-          git -C "$target" add -- final
+          git -C "$target" add -- index.html assets basis final
+          if [ -f "$target/legacy-index.html" ]; then git -C "$target" add -- legacy-index.html; fi
           if git -C "$target" diff --cached --quiet; then
             echo "Final build is already current."
             exit 0

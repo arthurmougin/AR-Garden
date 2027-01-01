@@ -25,7 +25,7 @@ try:
   def mock_ar():
    page.evaluate("""()=>{window.mock={height:0,taps:0,moves:0,auto:0,mrsha:true};const g=gardenFinal;
     const state=(state)=>window.dispatchEvent(new CustomEvent('garden:placement-state',{detail:{mode:'ar',state}}));
-    g.enterAR=async()=>{g.suspendScreenPlacement();return {hasOverlay:true}};
+    g.enterAR=async()=>{g.suspendScreenPlacement();return {hasOverlay:true}};g.captureShareImage=async()=>null;
     g.activateARPlacement=()=>state('candidate');
     g.tapAR=()=>{mock.taps++;state('placed');return true};
     g.adjustARHeight=d=>{mock.height+=d;return true};
@@ -40,7 +40,7 @@ try:
   page.locator("#audio-silent").click();page.locator("#audio-choice").wait_for(state="hidden",timeout=30000)
   page.evaluate("""()=>{window.shared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async(data)=>{shared.push(data)}})}""")
   icons(["home-share"]);page.locator("#home-share").click()
-  assert page.evaluate("shared.length===1 && shared[0].url==='https://arthurmougin.github.io/AR-Garden/final/'")
+  assert page.evaluate("shared.length===1 && shared[0].url==='https://arthurmougin.github.io/AR-Garden/'")
   page.locator("#credits-link").click();page.locator("#credits").wait_for()
   assert "Arthur Mougin" in page.locator("#credits").inner_text() and "ChatGPT (OpenAI)" in page.locator("#credits").inner_text()
   assert page.locator('#credits a[href="https://wanderinginn.com/"]').is_visible()
@@ -74,9 +74,17 @@ try:
   share=page.locator("#flat-share").bounding_box()
   assert abs(share["x"]-motion["x"])<1 and share["y"]>=motion["y"]+motion["height"]
   page.evaluate("""()=>{window.copied=[];Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(url)=>copied.push(url)}})}""")
+  with page.expect_download() as downloaded:
+   page.locator("#flat-share").click()
+  picture=Path(downloaded.value.path()).read_bytes()
+  assert picture.startswith(bytes([255,216])) and len(picture)>1000
+  page.wait_for_function("copied[0]==='https://arthurmougin.github.io/AR-Garden/'")
+  assert page.locator("#flat-share-status").inner_text()=="Picture saved. Link copied."
+  page.evaluate("()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async(data)=>{shared.push(data)}});Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});}")
   page.locator("#flat-share").click()
-  assert page.evaluate("copied[0]==='https://arthurmougin.github.io/AR-Garden/final/'")
-  assert page.locator("#flat-share-status").inner_text()=="Link copied."
+  page.wait_for_function("shared.at(-1)?.files?.[0]?.size>1000")
+  assert page.evaluate("shared.at(-1).url==='https://arthurmougin.github.io/AR-Garden/' && shared.at(-1).files[0].type==='image/jpeg'")
+  page.evaluate("Object.defineProperty(navigator,'share',{configurable:true,value:undefined})")
   page.screenshot(path=str(out/"flat-closed.png"))
   assert page.locator("#ready-mute").get_attribute("aria-pressed")=="false"
   page.locator("#ready-mute").click()
@@ -186,7 +194,7 @@ try:
   assert page.locator("#xr-overlay").evaluate("el=>el.classList.contains('portal-open')")
   assert page.locator("#reset-ar").is_visible() and page.locator("#reset-ar").is_enabled()
   page.locator("#xr-share").click()
-  assert page.evaluate("copied.at(-1)==='https://arthurmougin.github.io/AR-Garden/final/'")
+  assert page.evaluate("copied.at(-1)==='https://arthurmougin.github.io/AR-Garden/'")
   icons(["xr-mute","xr-home","xr-share","reset-ar","exit-ar"])
   page.screenshot(path=str(out/"ar-open.png"))
   page.locator("#reset-ar").click();assert page.evaluate("mock.moves===1")

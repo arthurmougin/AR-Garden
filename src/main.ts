@@ -239,12 +239,17 @@ button("audio-silent").onclick=()=>chooseInitialSound(false);
 button("audio-enable").focus({preventScroll:true});
 syncSound();
 
-const shareUrl="https://arthurmougin.github.io/AR-Garden/final/";
+const shareUrl="https://arthurmougin.github.io/AR-Garden/";
 let sharePending=false,shareTimer=0;
 const shareButtons=["home-share","flat-share","xr-share"];
 function clearShareStatus(){
   clearTimeout(shareTimer);
   for(const id of shareButtons)byId(id+"-status").textContent="";
+}
+function downloadShareImage(photo:File){
+  const url=URL.createObjectURL(photo),link=document.createElement("a");
+  link.href=url;link.download=photo.name;document.body.append(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function shareGarden(id:string){
   if(sharePending)return;
@@ -252,14 +257,32 @@ async function shareGarden(id:string){
   for(const name of shareButtons)button(name).disabled=true;
   const status=byId(id+"-status");
   try{
+    const payload={title:"AR Garden",text:"An unofficial The Wandering Inn fan experience",url:shareUrl};
+    let photo:File|null=null,saved=false;
+    // The title screen has no garden view; its Share remains a link.
+    if(id!=="home-share"&&garden){
+      status.textContent="Taking picture...";
+      try{
+        const blob=await garden.captureShareImage();
+        if(blob?.size)photo=new File([blob],"AR-Garden.jpg",{type:"image/jpeg"});
+      }catch(error){console.warn("Share picture",error);}
+      status.textContent="";
+    }
+    if(photo&&navigator.share&&navigator.canShare?.({files:[photo]})){
+      try{await navigator.share({...payload,files:[photo]});return;}
+      catch(error){if((error as Error)?.name==="AbortError")return;}
+    }
+    // Old browsers/desktops and share targets that reject file sharing:
+    // keep the photo available as a local download and share the link normally.
+    if(photo){downloadShareImage(photo);saved=true;}
     if(navigator.share){
-      try{await navigator.share({title:"AR Garden",text:"An unofficial The Wandering Inn fan experience",url:shareUrl});return;}
+      try{await navigator.share(payload);if(saved){status.textContent="Picture saved.";shareTimer=window.setTimeout(clearShareStatus,9000);}return;}
       catch(error){if((error as Error)?.name==="AbortError")return;}
     }
     try{
       if(!navigator.clipboard)throw Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(shareUrl);status.textContent="Link copied.";
-    }catch{status.textContent="Share this link: "+shareUrl;}
+      await navigator.clipboard.writeText(shareUrl);status.textContent=saved?"Picture saved. Link copied.":"Link copied.";
+    }catch{status.textContent=(saved?"Picture saved. ":"")+"Share this link: "+shareUrl;}
     shareTimer=window.setTimeout(clearShareStatus,9000);
   }finally{sharePending=false;for(const name of shareButtons)button(name).disabled=false;}
 }

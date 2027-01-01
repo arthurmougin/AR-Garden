@@ -5,6 +5,7 @@ import {initRenderer} from "./initRenderer";
 import {makePlacementRoom,makeARPlacement,makeDoorHint,DOOR} from "./placement";
 import {XRTrackingRecovery,XRPostOpenPose,shouldMonitorGardenTracking,TRACKING_LOSS_GRACE_MS,type TrackingState} from "./xrTrackingRecovery";
 import * as soundPreview from "./sound/sound-preview.js";
+import {captureScreen,captureARFrame} from "./shareCapture";
 import {makeFinalPortal} from "./portal";
 import {makeHybridGarden} from "./hybridGarden";
 import {loadAvatar} from "./avatar";
@@ -56,6 +57,25 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const canvas=renderer.domElement;
   let session:XRSession|null=null;
+  let pendingPhoto:{resolve:(blob:Blob|null)=>void;timer:number}|null=null;
+  function cancelPhoto(){if(pendingPhoto){clearTimeout(pendingPhoto.timer);pendingPhoto.resolve(null);pendingPhoto=null;}}
+  function captureShareImage():Promise<Blob|null>{
+   if(!session){drawPreview();return captureScreen(canvas);}
+   if(pendingPhoto||tracking.paused)return Promise.resolve(null);
+   return new Promise(resolve=>{
+    const timer=window.setTimeout(cancelPhoto,1200);
+    pendingPhoto={resolve,timer};
+   });
+  }
+  function captureRequestedPhoto(frame:XRFrame|undefined){
+   if(!pendingPhoto||!frame||tracking.paused)return;
+   const reference=renderer.xr.getReferenceSpace();
+   if(!reference)return;
+   const request=pendingPhoto;pendingPhoto=null;clearTimeout(request.timer);
+   const placed=placementAR.isPlaced;
+   try{void captureARFrame(renderer,frame,reference,placed?arPortal.scene:xrScene,placed).then(request.resolve,()=>request.resolve(null));}
+   catch(error){console.warn("Share snapshot",error);request.resolve(null);}
+  }
   // This recovery layer is deliberately separate from placement/hit testing.
   // It is armed only once the already placed door finishes opening.
   const tracking=new XRTrackingRecovery(),poseQuality=new XRPostOpenPose(),recoveryScene=new THREE.Scene(),recoveryMarker=makeDoorHint();
@@ -369,7 +389,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   }
   async function enterAR(overlay:HTMLElement){
    if(!navigator.xr)throw Error("WebXR is unavailable on this device.");
-   const granted=await navigator.xr.requestSession("immersive-ar",{requiredFeatures:["hit-test"],optionalFeatures:xrEstimate?["dom-overlay","local-floor","light-estimation"]:["dom-overlay","local-floor"],domOverlay:{root:overlay}});
+   const granted=await navigator.xr.requestSession("immersive-ar",{requiredFeatures:["hit-test"],optionalFeatures:xrEstimate?["dom-overlay","local-floor","light-estimation","camera-access"]:["dom-overlay","local-floor","camera-access"],domOverlay:{root:overlay}});
    try{
     pauseFlat();let localFloor=false;
     try{await granted.requestReferenceSpace("local-floor");localFloor=true;}catch{}
@@ -442,9 +462,10 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
      }
      gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;
      metrics(time,arPortal);
+     captureRequestedPhoto(frame);
     });
     granted.addEventListener("end",()=>{
-     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);arPortal.close();arLighting.stop();placementAR.dispose();session=null;resetGardenTracking();
+     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);cancelPhoto();arPortal.close();arLighting.stop();placementAR.dispose();session=null;resetGardenTracking();
      renderer.setAnimationLoop(null);renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);
      renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);
      if(debugEnabled){document.body.append(debug);demo.hidden=false;controls.hidden=true;resetMetrics();}
@@ -454,7 +475,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     return {hasOverlay:!!granted.domOverlayState,localFloor};
    }catch(error){arLighting.stop();placementAR.dispose();await granted.end().catch(()=>{});renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);throw error;}
   }
-  const api={renderer,scene:room.scene,camera,drawPreview,enableMotion,disableMotion,recenterScreen,
+  const api={renderer,scene:room.scene,camera,drawPreview,captureShareImage,enableMotion,disableMotion,recenterScreen,
    startScreenPlacement:startScreen,resumeScreenPlacement:resumeScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:()=>{const placed=room.place();if(placed)drawPreview();return placed;},resetScreenDoor:()=>startScreen(true),openScreenDoor,exitScreenTour:()=>startScreen(true),
    enterAR,tapAR,adjustARHeight:(delta:number)=>!arPortal.isOpening&&!arPortal.isOpen&&placementAR.adjustHeight(delta),autoARHeight:()=>{if(!arPortal.isOpening&&!arPortal.isOpen)placementAR.autoHeight();},activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();resetGardenTracking();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
