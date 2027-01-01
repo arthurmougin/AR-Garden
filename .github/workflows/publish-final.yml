@@ -39,6 +39,7 @@ jobs:
           node tools/test-flat-pose.mjs
           node tools/test-xr-pacing.mjs
           node tools/test-xr-tracking-recovery.mjs
+          node tools/test-xr-share.mjs
           node tools/test-ar-ground.mjs
           node test-garden-mix.mjs
           node test-portal-ambience.mjs

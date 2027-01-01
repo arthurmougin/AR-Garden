@@ -530,7 +530,7 @@
       "room": {
         "asset": "assets/sound/room-90b94d43b991.mp3",
         "name": "inn-ambience-loop-271325-173890.mp3",
-        "volume": 0.8,
+        "volume": 0.72,
         "delay": 0,
         "trim": 0,
         "clipEnd": 0,

@@ -61,7 +61,7 @@ export function quickTapTiming(id,q){
  }
  return q;
 }
-export const defaultCue=c=>({asset:"",name:"",volume:c.id==="mrsha.music"?.4:c.group==="Music"?.32:c.group==="Garden"?.45:.8,delay:0,trim:0,clipEnd:0,duration:c.id==="mrsha.music"?0:c.duration||0,fadeIn:c.id==="room"?2.5:c.id==="mrsha.music"?.15:c.group==="Music"?.6:c.loop?.12:isUiCue(c.id)?.002:.015,fadeOut:c.id==="mrsha.music"?.5:c.group==="Music"?.7:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.id==="garden.pond"?25:(c.id==="garden.leaves"||c.id==="mrsha.tumble")?55:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
+export const defaultCue=c=>({asset:"",name:"",volume:c.id==="room"?.72:c.id==="mrsha.music"?.4:c.group==="Music"?.32:c.group==="Garden"?.45:.8,delay:0,trim:0,clipEnd:0,duration:c.id==="mrsha.music"?0:c.duration||0,fadeIn:c.id==="room"?2.5:c.id==="mrsha.music"?.15:c.group==="Music"?.6:c.loop?.12:isUiCue(c.id)?.002:.015,fadeOut:c.id==="mrsha.music"?.5:c.group==="Music"?.7:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.id==="garden.pond"?25:(c.id==="garden.leaves"||c.id==="mrsha.tumble")?55:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
 // Absolute reveal times and fade lengths, in seconds from the theme's scheduled start.
 export const HOME_REVEALS=[
  {id:"title",label:"Title",start:.25,fade:1.4},

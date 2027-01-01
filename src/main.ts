@@ -251,13 +251,18 @@ function downloadShareImage(photo:File){
   link.href=url;link.download=photo.name;document.body.append(link);link.click();link.remove();
   window.setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+async function nativeGardenShare(payload:ShareData){
+  garden?.setShareFocus(true);
+  try{await navigator.share(payload);}
+  finally{garden?.setShareFocus(false);}
+}
 async function shareGarden(id:string){
   if(sharePending)return;
   sharePending=true;clearShareStatus();
   for(const name of shareButtons)button(name).disabled=true;
   const status=byId(id+"-status");
   try{
-    const payload={title:"AR Garden",text:"An unofficial The Wandering Inn fan experience",url:shareUrl};
+    const payload={title:"The Garden of Sanctuary | AR Garden",text:"What if a magical door could open onto the Garden of Sanctuary? Discover it in your own space in this free, unofficial fan experience inspired by The Wandering Inn. Open the door and meet Mrsha!",url:shareUrl};
     let photo:File|null=null,saved=false;
     // The title screen has no garden view; its Share remains a link.
     if(id!=="home-share"&&garden){
@@ -268,15 +273,15 @@ async function shareGarden(id:string){
       }catch(error){console.warn("Share picture",error);}
       status.textContent="";
     }
-    if(photo&&navigator.share&&navigator.canShare?.({files:[photo]})){
-      try{await navigator.share({...payload,files:[photo]});return;}
+    if(photo&&typeof navigator.share==="function"&&navigator.canShare?.({files:[photo]})){
+      try{await nativeGardenShare({...payload,files:[photo]});return;}
       catch(error){if((error as Error)?.name==="AbortError")return;}
     }
     // Old browsers/desktops and share targets that reject file sharing:
     // keep the photo available as a local download and share the link normally.
-    if(photo){downloadShareImage(photo);saved=true;}
-    if(navigator.share){
-      try{await navigator.share(payload);if(saved){status.textContent="Picture saved.";shareTimer=window.setTimeout(clearShareStatus,9000);}return;}
+    if(photo){garden?.setShareFocus(true);try{downloadShareImage(photo);saved=true;}finally{garden?.setShareFocus(false);}}
+    if(typeof navigator.share==="function"){
+      try{await nativeGardenShare(payload);if(saved){status.textContent="Picture saved.";shareTimer=window.setTimeout(clearShareStatus,9000);}return;}
       catch(error){if((error as Error)?.name==="AbortError")return;}
     }
     try{

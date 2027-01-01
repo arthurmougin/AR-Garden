@@ -41,6 +41,7 @@ assert.equal(gardenMixGain("garden.wind",[0,0,-1],0),0);
 assert.equal(cfg.cues.room.fadeIn,2.5);
 const mix=JSON.parse(fs.readFileSync("src/sound/production-mix.json","utf8"));
 assert.equal(mix.settings.cues.room.fadeIn,2.5);
+assert.equal(mix.settings.cues.room.volume,.72);assert.equal(cfg.cues.room.volume,.72);
 assert.ok(Math.abs(MR_DURATION-MR_PERFORMANCE_DURATION-3)<1e-6);
 assert.ok(Math.abs(MR_PERFORMANCE_DURATION-WRITING_START-WRITING_DURATION-3)<1e-6);
 assert.equal(PREVIEWS.Mrsha.length,MR_DURATION);

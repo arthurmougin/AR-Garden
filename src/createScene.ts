@@ -6,6 +6,7 @@ import {makePlacementRoom,makeARPlacement,makeDoorHint,DOOR} from "./placement";
 import {XRTrackingRecovery,XRPostOpenPose,shouldMonitorGardenTracking,TRACKING_LOSS_GRACE_MS,type TrackingState} from "./xrTrackingRecovery";
 import * as soundPreview from "./sound/sound-preview.js";
 import {captureScreen,captureARFrame} from "./shareCapture";
+import {XRShareFocus} from "./xrShareFocus";
 import {makeFinalPortal} from "./portal";
 import {makeHybridGarden} from "./hybridGarden";
 import {loadAvatar} from "./avatar";
@@ -57,10 +58,12 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const canvas=renderer.domElement;
   let session:XRSession|null=null;
+  const shareFocus=new XRShareFocus();
+  function setShareFocus(active:boolean){if(!session)return;if(active)shareFocus.begin();else shareFocus.finish(performance.now(),session.visibilityState);}
   let pendingPhoto:{resolve:(blob:Blob|null)=>void;timer:number}|null=null;
   function cancelPhoto(){if(pendingPhoto){clearTimeout(pendingPhoto.timer);pendingPhoto.resolve(null);pendingPhoto=null;}}
   function captureShareImage():Promise<Blob|null>{
-   if(!session){drawPreview();return captureScreen(canvas);}
+   if(!session){drawPreview();return captureScreen(canvas,pose.posture==="upright"?camera.matrixWorld.elements:undefined);}
    if(pendingPhoto||tracking.paused)return Promise.resolve(null);
    return new Promise(resolve=>{
     const timer=window.setTimeout(cancelPhoto,1200);
@@ -395,7 +398,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     try{await granted.requestReferenceSpace("local-floor");localFloor=true;}catch{}
     await placementAR.init(granted,localFloor);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType(localFloor?"local-floor":"local");
     let native=1;try{native=XRWebGLLayer.getNativeFramebufferScaleFactor(granted)||1;}catch{}
-    renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);arPortal.close();session=granted;lastXR=0;pacing.reset();resetGardenTracking();
+    renderer.xr.setFramebufferScaleFactor(native);renderer.setClearColor(0x000000,0);await renderer.xr.setSession(granted);arPortal.close();session=granted;lastXR=0;pacing.reset();shareFocus.reset();resetGardenTracking();
     if(xrEstimate)void arLighting.start(granted);
     if(debugEnabled){overlay.append(debug);demo.hidden=true;controls.hidden=!diagnostic;xrView="garden";viewSelect.value=xrView;resetMetrics();}
     const select=(event:XRInputSourceEvent)=>{
@@ -409,14 +412,15 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     const sessionUnavailable=()=>granted.visibilityState==="hidden"||granted.visibilityState==="visible-blurred";
     const visibilityChanged=()=>{
      clearTimeout(hiddenTrackingTimer);hiddenTrackingTimer=0;
-     if(monitorGarden()&&sessionUnavailable()){
+     shareFocus.obscured(performance.now(),granted.visibilityState);
+     if(monitorGarden()&&sessionUnavailable()&&!shareFocus.obscured(performance.now(),granted.visibilityState)){
       const result=tracking.update(performance.now(),false,true,false,anchorValid);
       publishTracking(result.state,result.hint);
       // A hidden session can stop delivering frames, so confirm sustained
       // loss on a timer as well. Cancellation before 500 ms is invisible.
       if(!tracking.paused)hiddenTrackingTimer=window.setTimeout(()=>{
        hiddenTrackingTimer=0;
-       if(session===granted&&monitorGarden()&&sessionUnavailable()){
+       if(session===granted&&monitorGarden()&&sessionUnavailable()&&!shareFocus.obscured(performance.now(),granted.visibilityState)){
         const next=tracking.update(performance.now(),false,true,false,anchorValid);
         publishTracking(next.state,next.hint);
        }
@@ -430,6 +434,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
      const dt=lastXR?Math.min(.1,Math.max(0,(time-lastXR)/1000)):0;lastXR=time;
      const sampleInterval=lightInterval();lightHz=xrEstimate?1000/sampleInterval:0;
      const light=arLighting.update(time,dt,frame,sampleInterval);if(debugEnabled)renderer.info.reset();
+     // Render the photo before the normal XR draw, leaving the headset framebuffer last.
+     captureRequestedPhoto(frame);
      if(!monitorGarden()){
       // Original placement, door appearance and opening path, unchanged.
       // No tracking quality checks, recovery state, or extra pose requests here.
@@ -443,9 +449,13 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
        recoveryReference=reference;reference.addEventListener("reset",onOpenReferenceReset);
       }
       const pose=frame&&reference?frame.getViewerPose(reference):null;
-      const usable=poseQuality.usable(pose,granted.visibilityState)&&!referenceReset;
+      const shareObscured=shareFocus.obscured(performance.now(),granted.visibilityState);
+      const usable=poseQuality.usable(pose,shareObscured?undefined:granted.visibilityState)&&!referenceReset;
+      // Preserve the open garden while the native sheet owns focus. Never
+      // ignore a real reference-space reset, invalid anchor, or visible pose loss.
+      const keepDuringShare=shareObscured&&!referenceReset&&anchorValid&&!tracking.paused;
       referenceReset=false;
-      const result=tracking.update(time,usable,true,!!pose&&usable&&tracking.paused&&doorInView(pose),anchorValid);
+      const result=tracking.update(time,usable||keepDuringShare,true,!!pose&&usable&&tracking.paused&&doorInView(pose),anchorValid);
       publishTracking(result.state,result.hint);
       gpu.begin();
       if(tracking.paused){
@@ -462,10 +472,9 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
      }
      gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;
      metrics(time,arPortal);
-     captureRequestedPhoto(frame);
     });
     granted.addEventListener("end",()=>{
-     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);cancelPhoto();arPortal.close();arLighting.stop();placementAR.dispose();session=null;resetGardenTracking();
+     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);cancelPhoto();arPortal.close();arLighting.stop();placementAR.dispose();session=null;shareFocus.reset();resetGardenTracking();
      renderer.setAnimationLoop(null);renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);
      renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);
      if(debugEnabled){document.body.append(debug);demo.hidden=false;controls.hidden=true;resetMetrics();}
@@ -475,7 +484,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
     return {hasOverlay:!!granted.domOverlayState,localFloor};
    }catch(error){arLighting.stop();placementAR.dispose();await granted.end().catch(()=>{});renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);throw error;}
   }
-  const api={renderer,scene:room.scene,camera,drawPreview,captureShareImage,enableMotion,disableMotion,recenterScreen,
+  const api={renderer,scene:room.scene,camera,drawPreview,captureShareImage,setShareFocus,enableMotion,disableMotion,recenterScreen,
    startScreenPlacement:startScreen,resumeScreenPlacement:resumeScreen,suspendScreenPlacement:pauseFlat,placeScreenDoor:()=>{const placed=room.place();if(placed)drawPreview();return placed;},resetScreenDoor:()=>startScreen(true),openScreenDoor,exitScreenTour:()=>startScreen(true),
    enterAR,tapAR,adjustARHeight:(delta:number)=>!arPortal.isOpening&&!arPortal.isOpen&&placementAR.adjustHeight(delta),autoARHeight:()=>{if(!arPortal.isOpening&&!arPortal.isOpen)placementAR.autoHeight();},activateARPlacement:placementAR.activate,placeARDoor:placementAR.place,openARDoor:arPortal.open,
    resetARDoor:()=>{arPortal.close();resetGardenTracking();placementAR.reset();placementAR.activate();},exitAR:()=>session?.end(),
