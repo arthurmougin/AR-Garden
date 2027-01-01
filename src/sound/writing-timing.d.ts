@@ -3,3 +3,6 @@ export const WRITING_RECORDINGS: WritingRecording[];
 export const WRITING_DURATION: number;
 export const WRITING_START: number;
 export const MR_DURATION: number;
+export const MR_FINAL_HOLD_SECONDS: number;
+export const MR_REST_SECONDS: number;
+export const MR_PERFORMANCE_DURATION: number;

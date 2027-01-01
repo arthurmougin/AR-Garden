@@ -1,8 +1,9 @@
 // Shared playback for the public release and the opt-in Sound Lab editor preview.
 import {SoundEngine} from "./sound-engine.js";
 import productionMix from "./production-mix.json";
-import {customEvents,loadSettings,normalize,activeCues,STORAGE,STROKES,WRITING_START,WRITING_DURATION,MR_DURATION,defaultHomeIntro,UI_CUE_IDS,GARDEN_CUE_IDS} from "./sound-catalog.js";
+import {customEvents,loadSettings,normalize,activeCues,STORAGE,STROKES,WRITING_START,WRITING_DURATION,MR_PERFORMANCE_DURATION,defaultHomeIntro,UI_CUE_IDS,GARDEN_CUE_IDS} from "./sound-catalog.js";
 import {attachUIFeedback} from "./ui-feedback.js";
+import {doorwayListenerMix} from "./garden-mix.js";
 export const labMode=import.meta.env.DEV&&new URLSearchParams(location.search).get("soundLab")==="1";
 const releaseConfig=normalize(productionMix.settings);
 export const enabled=labMode||productionMix.schema==="garden-production-audio-v1";
@@ -16,6 +17,7 @@ export const engine=enabled?(labMode?new SoundEngine():new SoundEngine(releaseCo
 const stage=()=>document.body.dataset.stage||"warning";
 const activeMode=()=>stage()==="xr"||stage()==="xr-waking"||stage()==="xr-requesting"?"ar":"screen";
 const play=(id,options)=>void engine?.play(id,options);
+function ensureRoom(){if(engine?.running&&!engine.voices.has("room")&&!engine.pending?.has("room"))play("room");}
 function playUI(id){
  if(!engine?.running||engine.config.cues[id].mute)return false;
  const cue=engine.assetFor(id)?id:"ui.click";
@@ -30,7 +32,7 @@ function send(id,state){if(labMode&&window.parent!==window)window.parent.postMes
 function resetMrsha(){engine?.stopGroup("Mrsha");engine?.stopGroup("Writing");lastAvatar=-1;lastWriting=-1;finished=false;mrshaMusicNeedsStart=true;}
 function startMrshaMusic(time){
  if(!engine?.running)return;
- const q=engine.config.cues["mrsha.music"],duration=MR_DURATION-q.delay,offset=Math.max(0,time-q.delay);
+ const q=engine.config.cues["mrsha.music"],duration=MR_PERFORMANCE_DURATION-q.delay,offset=Math.max(0,time-q.delay);
  // Schedule against the animation clock, including mid-animation preview seeks.
  if(duration>0&&offset<duration&&(q.duration===0||offset<q.duration)){
   play("mrsha.music",{duration,offset,at:engine.ctx.currentTime-time});
@@ -93,7 +95,7 @@ function syncStage(force=false){if(!engine?.running)return;const s=stage();if(!f
  if(["warning","credits","setup"].includes(s)){if(!["warning","credits","setup"].includes(previous)||force){engine.stopAllExcept("theme",...UI_CUE_IDS);resetGarden();}}
  else if(s==="dream"){engine.stopAllExcept("theme",...UI_CUE_IDS);resetGarden();play("dream");}
  else if(s==="waking"||s==="xr-waking"){engine.stop("dream");play("wake",{duration:4.8});}
- else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}play("room");}
+ else if(s==="ready"||s==="xr"){engine.stop("dream");engine.stop("wake");if(activeMode()!==lastMode){resetGarden();lastMode=activeMode();}ensureRoom();}
  syncCustomClock(s,force);if(!force)warmProductionStage(s);return themeStart;
 }
 export async function activate(uiFeedback=false){
@@ -172,29 +174,28 @@ export function line(index){if(enabled)play("dream.line."+index);}
 let cameraPoint,worldPoint;
 function relative(camera,obj,point){worldPoint??=obj.position.clone();cameraPoint??=obj.position.clone();worldPoint.set(...point);obj.localToWorld(worldPoint);cameraPoint.copy(worldPoint);camera.worldToLocal(cameraPoint);return cameraPoint.toArray();}
 function cross(t,last,n){return t>=n&&last<n;}
-export function portal({mode,camera,door,world,avatar,avatarTime,openness,doorTime,doorSpeed,opened,opening,appearing,now}){
+export function portal({mode,camera,door,world,avatar,avatarTime,openness,doorTime,doorSpeed,opened,opening,appearing,now,aperture,inside=false}){
  if(!engine?.running||activeMode()!==mode||!["ready","waking","xr","xr-waking"].includes(stage()))return;
  if(lastMode!==mode){resetGarden();lastMode=mode;}
  if(now-lastUpdate>45||lastUpdate===0){camera.updateWorldMatrix(true,false);door.updateWorldMatrix(true,false);world.updateWorldMatrix(true,false);avatar.updateWorldMatrix(true,false);
  const positions={door:relative(camera,door,[0,1.05,0]),mrsha:relative(camera,avatar,[0,.25,0]),writing:relative(camera,avatar,[0,1.1,0])};
  for(const id of ["garden.pond","garden.leaves"])positions[id]=relative(camera,world,engine.config.cues[id].position);
  for(const c of engine.config.customCues)if(c.source==="zone")positions[c.id]=relative(camera,world,engine.config.cues[c.id].position);
- engine.setSpatial(positions,openness,true);lastUpdate=now;}
+ engine.setSpatial(positions,openness,true,aperture?doorwayListenerMix(camera,door,aperture,openness,inside):undefined);lastUpdate=now;}
  if(opening||opened){
  if(!ambience){ambience=true;for(const id of gardenCues)play(id);}
  if(portalStart===null)portalStart=now;
  const portalTime=Math.max(0,(now-portalStart)/1000);
  triggerCustom("Door",portalTime,portalLast);triggerCustom("Garden",portalTime,portalLast);portalLast=portalTime;
- // The room remains audible through knob rotation and is progressively
- // replaced by the garden as the aperture opens.
- if(opened&&engine.voices.has("room"))engine.stop("room");
+ // Keep the room voice looping even at zero gain. Returning from the threshold
+ // restores the same bed rather than triggering a new clip or fade-in.
  for(const [at,id] of [[.35,"door.latch"],[.85,"door.hinge"]]){
   const offset=engine.config.cues[id].delay;
   if(cross(doorTime,lastDoor,Math.max(0,at+Math.min(0,offset))))play(id,offset<0?{ignoreDelay:true}:undefined);
  }
  lastDoor=doorTime;
- } else if(!appearing&&ambience){resetGarden();play("room");}
- engine.setGardenFocus(avatarTime>=0&&opened);
+ } else if(!appearing&&ambience){resetGarden();ensureRoom();}
+ engine.setGardenFocus(avatarTime>=0&&avatarTime<MR_PERFORMANCE_DURATION&&opened);
  if(avatarTime<0){if(lastAvatar>=0)resetMrsha();return;}
  if(lastAvatar<0||avatarTime<lastAvatar){
   resetMrsha();
@@ -228,7 +229,7 @@ if(engine){engine.onEvent=send;engine.onError=(id,message)=>{send(id,"error: "+m
  if(labMode)window.addEventListener("storage",event=>{if(event.key===STORAGE){engine.update(loadSettings());syncTheme();void engine.warm();}});
  window.addEventListener("garden:door-appearing",()=>{syncStage();lastMode=activeMode();});
  window.addEventListener("garden:door-opening",()=>play("door.knob"));
- window.addEventListener("garden:screen-tour-ended",()=>{resetGarden();if(stage()==="ready")play("room");});
+ window.addEventListener("garden:screen-tour-ended",()=>{resetGarden();if(stage()==="ready")ensureRoom();});
  attachUIFeedback(document,playUI);
  window.addEventListener("pagehide",()=>deactivate());
 }

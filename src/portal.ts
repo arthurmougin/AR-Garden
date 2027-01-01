@@ -12,7 +12,7 @@ const FAR=new THREE.Vector3(10000,0,0);
 const FALLBACK_COLOR=new THREE.Color(1,.88,.65);
 const DEFAULT_PROJECTION=new THREE.Vector2(0,.55);
 export const STENCIL_BOTTOM=.06;
-export const MRSHA_START_DELAY_SECONDS=5;
+export const MRSHA_START_DELAY_SECONDS=10;
 export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avatar,showAvatar=true,useRealLighting=true,openingSpeed=1,mode:"screen"|"ar"="screen"){
  const scene=new THREE.Scene();
  // The same exact draw batching and aperture measurements as the approved lab.
@@ -46,6 +46,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   return 1-THREE.MathUtils.smoothstep(t,BLINK_CLOSE+BLINK_HOLD,BLINK_DURATION);
  }
  const stencilTop=a.top+overlap,stencilBottom=a.bottom+STENCIL_BOTTOM;
+ const audioAperture={left:a.left,right:a.right,bottom:stencilBottom,top:a.top,z:a.z};
  const lightAperture=new THREE.Vector4(a.left,a.right,a.bottom,a.top);
  const aperture=new THREE.Mesh(new THREE.PlaneGeometry(a.right-a.left+2*overlap,stencilTop-stencilBottom),new THREE.MeshBasicMaterial({
    colorWrite:false,depthWrite:false,depthTest:false,side:THREE.DoubleSide,
@@ -195,7 +196,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
  }
  function audioTick(camera:THREE.Camera,time:number){
   if(!soundPreview.enabled)return;
-  soundPreview.portal({mode,camera,door,world:garden.world,avatar:avatar.root,avatarTime:avatarStarted?avatar.elapsed:-1,openness,doorTime:action.time,doorSpeed:openingSpeed,opened,opening,appearing:appearanceMode!==null,now:time});
+  soundPreview.portal({mode,camera,door,world:garden.world,avatar:avatar.root,avatarTime:avatarStarted?avatar.elapsed:-1,openness,doorTime:action.time,doorSpeed:openingSpeed,opened,opening,appearing:appearanceMode!==null,now:time,aperture:audioAperture,inside});
  }
  function render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true,standalone=false,view:"garden"|"door"|"camera"="garden"){
   if(!door.visible)return;
@@ -205,7 +206,7 @@ export function makeFinalPortal(door:THREE.Group,garden:HybridGarden,avatar:Avat
   if(view==="camera"||(appearanceMode!==null&&blinkElapsed<BLINK_CLOSE))door.visible=false;
   if(!standalone){renderer.autoClear=false;renderer.clear(false,true,true);}
   renderer.render(scene,camera);
-  audioTick(renderer.xr.isPresenting?renderer.xr.getCamera():camera,time);
+  audioTick(renderer.xr.isPresenting?(renderer.xr.getCamera().cameras[0]??camera):camera,time);
   door.visible=true;root.visible=wasRoot;aperture.visible=wasAperture;renderer.autoClear=previous;
  }
  function renderInside(renderer:THREE.WebGLRenderer,camera:THREE.Camera,time:number,light:RoomLight,wind=true){

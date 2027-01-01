@@ -6,7 +6,7 @@ import fs from "node:fs";
 const manifest=JSON.parse(fs.readFileSync("public/assets/gaussian-experience/mrsha/manifest.json")).finaleExport.writingStrokes;
 assert.deepEqual(STROKES.map(([id])=>id),manifest.map(x=>x.stroke));
 assert.equal(WRITING_DURATION,16.808);
-assert.equal(MR_DURATION,30.158);
+assert.equal(MR_DURATION,33.158);
 for(let i=1;i<STROKES.length;i++)assert(STROKES[i][2]>=STROKES[i-1][2]+STROKES[i-1][1]-.00001);
 assert.deepEqual(PREVIEWS.Writing.events.slice(0,-1),STROKES.map(([id,d,t])=>[t,"write."+id,d]));
 const require=createRequire(import.meta.url);

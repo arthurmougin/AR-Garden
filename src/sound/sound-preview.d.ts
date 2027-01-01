@@ -9,4 +9,4 @@ export function prepareHomeIntro(syncToTheme?:boolean):void;
 export function line(index:number):void;
 export function seek(mode:"screen"|"ar",seconds:number):void;
 export function close(mode:"screen"|"ar"):void;
-export function portal(args:{mode:"screen"|"ar";camera:Camera;door:Object3D;world:Object3D;avatar:Object3D;avatarTime:number;openness:number;doorTime:number;doorSpeed:number;opened:boolean;opening:boolean;appearing:boolean;now:number}):void;
+export function portal(args:{mode:"screen"|"ar";camera:Camera;door:Object3D;world:Object3D;avatar:Object3D;avatarTime:number;openness:number;doorTime:number;doorSpeed:number;opened:boolean;opening:boolean;appearing:boolean;now:number;aperture?:{left:number;right:number;bottom:number;top:number;z:number};inside?:boolean}):void;

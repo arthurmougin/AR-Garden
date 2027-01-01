@@ -22,4 +22,9 @@ export const WRITING_RECORDINGS=[
 ].map(s=>({...s,duration:Math.round((s.clipEnd-s.trim)*1000)/1000}));
 export const WRITING_DURATION=Math.round(Math.max(...WRITING_RECORDINGS.map(s=>s.start+s.duration))*1000)/1000;
 export const WRITING_START=10.35;
-export const MR_DURATION=WRITING_START+WRITING_DURATION+3;
+// Preserve the previously approved soundtrack ending/fade. Then add three
+// full seconds of garden-only breathing room before the next performance.
+export const MR_FINAL_HOLD_SECONDS=3;
+export const MR_REST_SECONDS=3;
+export const MR_PERFORMANCE_DURATION=WRITING_START+WRITING_DURATION+MR_FINAL_HOLD_SECONDS;
+export const MR_DURATION=MR_PERFORMANCE_DURATION+MR_REST_SECONDS;

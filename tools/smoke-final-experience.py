@@ -51,7 +51,7 @@ try:
         assert not in_d['screen']['avatarVisible'],in_d
         assert page.locator('#flat-mrsha').is_visible()
         assert page.locator('#flat-mrsha-countdown').is_visible()
-        assert 1<=int(page.locator('#flat-mrsha-countdown').inner_text())<=5
+        assert 1<=int(page.locator('#flat-mrsha-countdown').inner_text())<=10
         assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='false'
         assert not in_d['screen']['avatarEnabled']
         badge=page.locator('#flat-mrsha-countdown').bounding_box();icon=page.locator('#flat-mrsha').bounding_box()
@@ -59,9 +59,9 @@ try:
         assert page.locator('#flat-share').bounding_box()['y']>=icon['y']+icon['height']
         assert 79.9<=in_d['flatCamera']['verticalFov']<=80.01 and in_d['flatCamera']['horizontalFov']<45,in_d
         print('PORTRAIT FOV + BADGE PASS',flush=True)
-        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible",timeout=6000)
+        page.wait_for_function("gardenFinal.diagnostics.screen.avatarVisible",timeout=12000)
         delay=page.evaluate("performance.now()-window.doorOpenedAt")
-        assert 4950<=delay<=5650,delay
+        assert 9950<=delay<=10650,delay
         assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='true'
         assert page.locator('#flat-mrsha-countdown').is_hidden()
         print('MRSHA DELAY PASS',round(delay,1),'ms',flush=True)
@@ -70,7 +70,7 @@ try:
         assert 1900<=page.evaluate('performance.now()')-first<=2300
         page.get_by_label('Lighting simulation').select_option('warm');page.wait_for_timeout(1400)
         sample('warm-light')
-        stop=time.monotonic()+in_d['writingDuration']+20
+        stop=time.monotonic()+in_d['writingDuration']+24
         finale=False;looped=False
         while time.monotonic()<stop:
             page.wait_for_timeout(550)
@@ -94,7 +94,7 @@ try:
         assert page.evaluate("gardenFinal.diagnostics.frame===0")
         assert page.locator('#flat-mrsha').get_attribute('aria-pressed')=='true'
         page.locator('#flat-mrsha').click()
-        page.wait_for_timeout(5300)
+        page.wait_for_timeout(10300)
         assert page.evaluate("!gardenFinal.diagnostics.screen.avatarVisible && gardenFinal.diagnostics.mrshaLightPower===0")
         assert page.locator('#flat-mrsha-countdown').is_hidden()
         # The explicit off preference survives reopening the door.

@@ -1,19 +1,19 @@
 import {createRequire} from "node:module";
 import assert from "node:assert/strict";
-import {defaults,MR_DURATION,PREVIEWS} from "./src/sound/sound-catalog.js";
+import {defaults,MR_DURATION,MR_PERFORMANCE_DURATION,PREVIEWS} from "./src/sound/sound-catalog.js";
 const require=createRequire(import.meta.url);
 let playwright;try{playwright=require("playwright");}catch{playwright=require("../AR-Garden-gaussian/node_modules/playwright");}
 assert.equal(defaults().cues["mrsha.music"].duration,0);
 assert.equal(defaults().cues["mrsha.music"].spatial,false);
 assert.equal(defaults().cues["mrsha.music"].loop,false);
-assert.deepEqual(PREVIEWS.Mrsha.events[0],[0,"mrsha.music",MR_DURATION]);
+assert.deepEqual(PREVIEWS.Mrsha.events[0],[0,"mrsha.music",MR_PERFORMANCE_DURATION]);
 const browser=await playwright.chromium.launch({headless:true,args:["--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:940}});
  const errors=[];page.on("pageerror",e=>errors.push(String(e)));
  await page.goto("http://127.0.0.1:5197/sound-lab.html");
  await page.locator(".cue").filter({hasText:"Mrsha background music"}).click();
- assert.ok((await page.locator("#inspector .sub").textContent()).includes(MR_DURATION.toFixed(2)+"s visual cue"));
+ assert.ok((await page.locator("#inspector .sub").textContent()).includes(MR_PERFORMANCE_DURATION.toFixed(2)+"s visual cue"));
  // A silent, non-musical 30-second test-only fixture. No external soundtrack.
  const rate=22050,n=rate*30,wav=Buffer.alloc(44+n*2);wav.write("RIFF",0);wav.writeUInt32LE(36+n*2,4);wav.write("WAVEfmt ",8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(n*2,40);
  await page.locator("#audio-file").setInputFiles({name:"mrsha-music-test.wav",mimeType:"audio/wav",buffer:wav});
@@ -33,11 +33,11 @@ try{
  // Door placement is intentionally silent; ready stage replaces the retired solidification event.
  await page.getByRole("button",{name:"Replay related visual",exact:true}).click();
  try{await frame.waitForFunction(()=>window.__musicCalls.length>0,null,{timeout:25000});}catch(e){console.log("Live event log",await page.locator("#event-log").textContent());throw e;}
- let calls=await frame.evaluate(()=>window.__musicCalls);assert.ok(calls[0].offset<.5,JSON.stringify(calls));assert.equal(calls[0].duration,MR_DURATION);
+ let calls=await frame.evaluate(()=>window.__musicCalls);assert.ok(calls[0].offset<.5,JSON.stringify(calls));assert.equal(calls[0].duration,MR_PERFORMANCE_DURATION);
  const jump=seconds=>page.evaluate(seconds=>document.querySelector("iframe").contentWindow.postMessage({type:"garden-sound-jump",action:"mrsha",seconds},location.origin),seconds);
  await jump(12);
  await frame.waitForFunction(()=>window.__musicCalls.some(q=>q.offset>=11.5&&q.offset<13),null,{timeout:10000});
- await jump(MR_DURATION-.4);
+ await jump(MR_PERFORMANCE_DURATION-.4);
  await frame.waitForFunction(()=>window.__musicCalls.some(q=>q.offset>23),null,{timeout:10000});
  await frame.waitForFunction(()=>window.__musicCalls.slice(1).some(q=>q.offset<.5),null,{timeout:10000});
  assert.deepEqual(errors,[]);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {WRITING_RECORDINGS,WRITING_DURATION} from "./sound/writing-timing.js";
+import {WRITING_RECORDINGS,WRITING_DURATION,MR_FINAL_HOLD_SECONDS,MR_REST_SECONDS} from "./sound/writing-timing.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {A,assetURL,getBuffer,getJSON,type Bundle} from "./finalAssets";
 type Vec=[number,number,number];
@@ -59,6 +59,7 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
  const writing=manifest.finaleExport?.writingStrokes??[];
  const writingDelay=manifest.finaleExport?.delay??.35;
  const writingDuration=writing.length?WRITING_DURATION:0;
+ const finalHold=MR_FINAL_HOLD_SECONDS+MR_REST_SECONDS;
  if(writing.length&&(writing.length!==WRITING_RECORDINGS.length||writing.some((s,i)=>s.material!=="MrshaWriting_"+WRITING_RECORDINGS[i].id)))throw Error("Writing geometry no longer matches the recording schedule");
  const writingMeshes=new Map<string,AnyMesh[]>();
  const materials:THREE.Material[]=[];
@@ -128,11 +129,11 @@ async function makeAvatar(loader:GLTFLoader,meta:EnvelopeMeta,bundle:Bundle){
    }
  }
  function reset(){time=0;choose(0,0);}
- function seek(seconds:number){time=Math.max(0,Math.min(seconds,(frames.length-1)*2+writingDelay+writingDuration+2.99));const elapsed=Math.max(0,time-(frames.length-1)*2-writingDelay);choose(Math.min(frames.length-1,Math.floor(time/2)),Math.min(writingDuration,elapsed));}
+ function seek(seconds:number){time=Math.max(0,Math.min(seconds,(frames.length-1)*2+writingDelay+writingDuration+finalHold-.01));const elapsed=Math.max(0,time-(frames.length-1)*2-writingDelay);choose(Math.min(frames.length-1,Math.floor(time/2)),Math.min(writingDuration,elapsed));}
  function tick(dt:number){
    time+=dt;const hold=2,finalStart=(frames.length-1)*hold;
    const elapsed=Math.max(0,time-finalStart-writingDelay);
-   if(elapsed>=writingDuration+3){reset();return;}
+   if(elapsed>=writingDuration+finalHold){reset();return;}
    choose(Math.min(frames.length-1,Math.floor(time/hold)),Math.min(writingDuration,elapsed));
  }
  async function prewarm(renderer:THREE.WebGLRenderer,camera:THREE.Camera){

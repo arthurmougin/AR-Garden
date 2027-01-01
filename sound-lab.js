@@ -1,5 +1,5 @@
 import {clipBounds} from "./src/sound/clip-selection.js";
-import {WRITING_RECORDINGS,WRITING_DURATION,MR_DURATION} from "./src/sound/writing-timing.js";
+import {WRITING_RECORDINGS,WRITING_DURATION,MR_DURATION,MR_PERFORMANCE_DURATION} from "./src/sound/writing-timing.js";
 import {mountWaveformTrimmer} from "./src/sound/waveform-trimmer.js";
 import {rotateListeningPosition} from "./src/sound/garden-mix.js";
 import {cueDef,activeCues,customEvents,minCueDelay,WRITING_START,GARDEN_CUE_IDS,BUSSES,STROKES,PREVIEWS,defaultCue,defaults,loadSettings,saveSettings,normalize,STORAGE,HOME_REVEALS,defaultHomeIntro,quickTapTiming} from "./src/sound/sound-catalog.js";
@@ -179,7 +179,7 @@ function cueTiming(at,id,authored,length){
  let natural=Infinity;
  if(b?.getChannelData){const bounds=clipBounds(q,b.duration);natural=(bounds.end-bounds.start)/q.rate;}
  else if(q.clipEnd>q.trim)natural=(q.clipEnd-q.trim)/q.rate;
- const available=id==="mrsha.music"?Math.max(0,MR_DURATION-t):authored;
+ const available=id==="mrsha.music"?Math.max(0,MR_PERFORMANCE_DURATION-t):authored;
  const requested=q.duration||available||0,limit=available?Math.min(requested||available,available):requested;
  const full=q.loop?limit||Math.max(.02,length-t):limit?Math.min(limit,natural):Number.isFinite(natural)?natural:.3;
  const dur=Math.max(.005,Math.min(full,Math.max(.005,length-t)));
@@ -188,15 +188,15 @@ function cueTiming(at,id,authored,length){
 function updateMrshaMusicTiming(){
  const status=$("music-end-status");if(!status)return;
  const q=config.cues["mrsha.music"],start=q.delay,buffer=engine.buffers.get(asset("mrsha.music"));
- const loopEnd=MR_DURATION,brushEnd=WRITING_START+WRITING_DURATION;
+ const loopEnd=MR_DURATION,musicLimit=MR_PERFORMANCE_DURATION,brushEnd=WRITING_START+WRITING_DURATION;
  let natural=Infinity;
  if(buffer?.getChannelData){const bounds=clipBounds(q,buffer.duration);natural=(bounds.end-bounds.start)/q.rate;}
  else if(q.clipEnd>q.trim)natural=(q.clipEnd-q.trim)/q.rate;
- const duration=Math.max(0,Math.min(loopEnd-start,q.duration||Infinity,q.loop?Infinity:natural));
+ const duration=Math.max(0,Math.min(musicLimit-start,q.duration||Infinity,q.loop?Infinity:natural));
  const end=start+duration,fadeStart=end-Math.min(q.fadeOut,duration/2);
- const reason=q.duration>0&&q.duration<=Math.min(loopEnd-start,q.loop?Infinity:natural)+.001?"playback duration limit":!q.loop&&natural<loopEnd-start&&natural<=(q.duration||Infinity)?"source excerpt ends":"animation loop ends";
+ const reason=q.duration>0&&q.duration<=Math.min(musicLimit-start,q.loop?Infinity:natural)+.001?"playback duration limit":!q.loop&&natural<musicLimit-start&&natural<=(q.duration||Infinity)?"source excerpt ends":"performance ends";
  const f=t=>t.toFixed(2)+" s";
- status.textContent=duration<=0?"Music starts after the loop.":(buffer?.getChannelData||Number.isFinite(natural)?"":"Planned: ")+"Fade starts "+f(fadeStart)+" | Ends "+f(end)+" ("+reason+"). Final brush: "+f(brushEnd)+". Loop ends: "+f(loopEnd)+".";
+ status.textContent=duration<=0?"Music starts after the performance.":(buffer?.getChannelData||Number.isFinite(natural)?"":"Planned: ")+"Fade starts "+f(fadeStart)+" | Ends "+f(end)+" ("+reason+"). Final brush: "+f(brushEnd)+". Loop ends: "+f(loopEnd)+".";
  $("music-unlimit").disabled=q.duration===0;
 }
 function paintTimingClip(clip,at,id,d,length){
@@ -338,9 +338,9 @@ function characterMonitorPosition(){
  }
  return {mrsha:[4-8*p,0,-36+30*p],writing:[-4,1,-6]};
 }
-function frame(){if(!playing)return;const {events,length}=playbackEvents();position=Math.max(0,engine.ctx.currentTime-started);if(position>=length){stopTimeline();return;}while(eventIndex<events.length&&events[eventIndex][0]<=position+.03){const [t,id,d]=events[eventIndex++];if(id==="mrsha.music"){const duration=MR_DURATION-t;if(duration>0)void engine.play(id,{duration,at:started+t,ignoreDelay:true});}else void engine.play(id,{duration:d,at:started+t,ignoreDelay:true});}engine.setSpatial({...Object.fromEntries(config.customCues.filter(c=>c.source==="zone").map(c=>[c.id,gardenTimelinePosition(c.id)])),door:[0,0,-4],...characterMonitorPosition(),"garden.pond":gardenTimelinePosition("garden.pond"),"garden.leaves":gardenTimelinePosition("garden.leaves")},$("scene").value==="Door"?Math.max(0,Math.min(1,(position-1.25)/2.15)):1);updateTime();raf=requestAnimationFrame(frame);}
+function frame(){if(!playing)return;const {events,length}=playbackEvents();position=Math.max(0,engine.ctx.currentTime-started);if(position>=length){stopTimeline();return;}if($("scene").value==="Mrsha")engine.setGardenFocus(monitorGarden()&&position<MR_PERFORMANCE_DURATION);while(eventIndex<events.length&&events[eventIndex][0]<=position+.03){const [t,id,d]=events[eventIndex++];if(id==="mrsha.music"){const duration=MR_PERFORMANCE_DURATION-t;if(duration>0)void engine.play(id,{duration,at:started+t,ignoreDelay:true});}else void engine.play(id,{duration:d,at:started+t,ignoreDelay:true});}engine.setSpatial({...Object.fromEntries(config.customCues.filter(c=>c.source==="zone").map(c=>[c.id,gardenTimelinePosition(c.id)])),door:[0,0,-4],...characterMonitorPosition(),"garden.pond":gardenTimelinePosition("garden.pond"),"garden.leaves":gardenTimelinePosition("garden.leaves")},$("scene").value==="Door"?Math.max(0,Math.min(1,(position-1.25)/2.15)):1);updateTime();raf=requestAnimationFrame(frame);}
 $("play").onclick=async()=>{if(playing){stopTimeline(false);return;}if(!await unlock())return;engine.stopAll();engine.setGardenFocus(monitorGarden());const {events,length}=playbackEvents();if(position>=length)position=0;started=engine.ctx.currentTime-position;eventIndex=events.findIndex(e=>e[0]>=position);if(eventIndex<0)eventIndex=events.length;for(let i=0;i<eventIndex;i++){const [at,id,d]=events[i],q=config.cues[id];if(id==="mrsha.music"){
- const duration=MR_DURATION-at,offset=Math.max(0,position-at);
+ const duration=MR_PERFORMANCE_DURATION-at,offset=Math.max(0,position-at);
  if(duration>0&&offset<duration&&(q.duration===0||offset<q.duration))void engine.play(id,{duration,offset,at:started+at,ignoreDelay:true});
  }else if(q.loop&&position>at){const duration=d||q.duration||length-at;if(position<at+duration)void engine.play(id,{duration,offset:position-at,at:started+at,ignoreDelay:true});}}playing=true;$("play").textContent="Ⅱ Pause";frame();};
 $("garden-look").oninput=()=>{$("garden-look-value").textContent=+$("garden-look").value>0?"Trees / right":+$("garden-look").value<0?"Pond / left":"Ahead";};

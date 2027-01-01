@@ -1,7 +1,7 @@
 // Shared cue definitions for the Sound Lab and real experience.
 const cue=(id,name,group,source="ui",duration=0,loop=false,description="")=>({id,name,group,source,duration,loop,description});
-import {WRITING_RECORDINGS,WRITING_DURATION,WRITING_START,MR_DURATION} from "./writing-timing.js";
-export {WRITING_DURATION,WRITING_START,MR_DURATION};
+import {WRITING_RECORDINGS,WRITING_DURATION,WRITING_START,MR_DURATION,MR_PERFORMANCE_DURATION} from "./writing-timing.js";
+export {WRITING_DURATION,WRITING_START,MR_DURATION,MR_PERFORMANCE_DURATION};
 export const STROKES=WRITING_RECORDINGS.map(s=>[s.id,s.duration,s.start]);
 // Labels correspond to the individual Open Brush geometry in the finale manifest.
 const WRITING_STROKE_LABELS={
@@ -29,7 +29,7 @@ cue("ui.click","Button click","Menu"),cue("ui.toggle","Toggle / switch","Menu"),
 cue("dream","Dream ambience","Prologue","ui",0,true),cue("dream.line.0","Dream line 1","Prologue"),cue("dream.line.1","Dream line 2","Prologue"),cue("dream.line.2","Dream line 3 • skill reveal","Prologue"),cue("wake","Dream dissolution / waking","Prologue","ui",4.8),cue("room","Room / camera ambience","Prologue","ui",0,true),
 cue("door.knob","Knob turn","Door","door",.35),cue("door.latch","Latch release","Door","door"),cue("door.hinge","Hinge & wooden creak","Door","door"),
 cue("garden.wind","Meadow / wind in grass","Garden","ui",0,true,"Continuous stereo bed; first sound through the opening."),cue("garden.pond","Pond","Garden","zone",0,true,"Water becomes clearer when looking toward the pond."),cue("garden.leaves","Forest / savanna foliage","Garden","zone",0,true,"Leaf rustle becomes clearer when looking toward the trees."),
-cue("mrsha.music","Mrsha background music","Mrsha","ui",MR_DURATION,false,"Stereo soundtrack from the start of each animation loop through the final writing and pause. Independent of the app theme."),
+cue("mrsha.music","Mrsha background music","Mrsha","ui",MR_PERFORMANCE_DURATION,false,"Stereo soundtrack through the final writing and original hold, followed by a three-second garden-only pause. Independent of the app theme."),
 cue("mrsha.run","Pawsteps / running","Mrsha","mrsha",4,true),cue("mrsha.grass","Grass and flower rustle","Mrsha","mrsha",4,true),cue("mrsha.stumble","Stumble / physical scuff","Mrsha","mrsha"),cue("mrsha.yip","Surprise yip","Mrsha","mrsha",0,false,"Independent vocal reaction when Mrsha trips; trim to a single yip."),cue("mrsha.tumble","Tumble","Mrsha","mrsha"),cue("mrsha.land","Soft landing","Mrsha","mrsha"),cue("mrsha.shake","Shake herself off","Mrsha","mrsha"),cue("mrsha.react","Happy reaction / breath","Mrsha","mrsha"),
 cue("write.base","Default brush stroke","Writing","writing",0,true,"Assign once to cover every stroke without its own recording"),
 ...STROKES.map(([id,d],i)=>cue("write."+id,WRITING_STROKE_LABELS[id]??`Stroke ${String(i+1).padStart(2,"0")}`,"Writing","writing",d,true,"Falls back to Default brush stroke")),
@@ -61,7 +61,7 @@ export function quickTapTiming(id,q){
  }
  return q;
 }
-export const defaultCue=c=>({asset:"",name:"",volume:c.id==="mrsha.music"?.4:c.group==="Music"?.32:c.group==="Garden"?.45:.8,delay:0,trim:0,clipEnd:0,duration:c.id==="mrsha.music"?0:c.duration||0,fadeIn:c.id==="mrsha.music"?.15:c.group==="Music"?.6:c.loop?.12:isUiCue(c.id)?.002:.015,fadeOut:c.id==="mrsha.music"?.5:c.group==="Music"?.7:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.id==="garden.pond"?25:(c.id==="garden.leaves"||c.id==="mrsha.tumble")?55:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
+export const defaultCue=c=>({asset:"",name:"",volume:c.id==="mrsha.music"?.4:c.group==="Music"?.32:c.group==="Garden"?.45:.8,delay:0,trim:0,clipEnd:0,duration:c.id==="mrsha.music"?0:c.duration||0,fadeIn:c.id==="room"?2.5:c.id==="mrsha.music"?.15:c.group==="Music"?.6:c.loop?.12:isUiCue(c.id)?.002:.015,fadeOut:c.id==="mrsha.music"?.5:c.group==="Music"?.7:c.loop?.22:.07,rate:1,variation:0,loop:c.loop,spatial:c.source!=="ui",refDistance:c.id==="garden.pond"?25:(c.id==="garden.leaves"||c.id==="mrsha.tumble")?55:c.source==="door"?1.5:15,rolloff:1,position:[...(ZONES[c.id]||[0,0,0])],mute:false});
 // Absolute reveal times and fade lengths, in seconds from the theme's scheduled start.
 export const HOME_REVEALS=[
  {id:"title",label:"Title",start:.25,fade:1.4},
@@ -101,7 +101,7 @@ for(const group of BUSSES)if(Array.isArray(raw.trackOrder?.[group]))base.trackOr
 for(const c of [...ALL_CUES,...base.customCues]){const d=base.cues[c.id],r=raw.cues?.[c.id]||{};for(const [k,min,max] of [["volume",0,8],["delay",minCueDelay(c.id),30],["trim",0,3600],["clipEnd",0,3600],["duration",0,3600],["fadeIn",0,60],["fadeOut",0,60],["rate",.25,4],["variation",0,.5],["refDistance",.1,100],["rolloff",0,4]])d[k]=num(r[k],d[k],min,max);for(const k of ["loop","spatial","mute"])if(typeof r[k]==="boolean")d[k]=r[k];for(const k of ["asset","name"])if(typeof r[k]==="string")d[k]=r[k];if(Array.isArray(r.position)&&r.position.length===3)d.position=r.position.map((v,i)=>num(v,d.position[i],-200,200));if(c.custom)d.delay=0;if((raw.version??1)<2)quickTapTiming(c.id,d);
  // Music should follow the available clip and the live loop, not a stored
  // duration copied from the old visual sequence. Preserve explicitly edited limits.
- if((raw.version??1)<4&&c.id==="mrsha.music"&&[24.25,MR_DURATION].some(v=>Math.abs(d.duration-v)<.006))d.duration=0;
+ if((raw.version??1)<4&&c.id==="mrsha.music"&&[24.25,MR_PERFORMANCE_DURATION,MR_DURATION].some(v=>Math.abs(d.duration-v)<.006))d.duration=0;
  // Migrate only the former default distance, preserving any manually tuned range.
  if((raw.version??1)<3&&c.id==="mrsha.tumble"&&d.spatial&&r.refDistance===15){
   d.refDistance=55;
@@ -119,6 +119,6 @@ export const PREVIEWS={
 "Prologue":{length:16,events:[[0,"dream"],[.5,"dream.line.0"],[3,"dream.line.1"],[5.9,"dream.line.2"],[8.4,"wake"],[13.2,"room"]]},
 "Door":{length:6,events:[[.4,"door.knob"],[.75,"door.latch"],[1.25,"door.hinge"],...GARDEN_CUE_IDS.map(id=>[1.25,id])]},
 "Garden":{length:15,events:GARDEN_CUE_IDS.map(id=>[0,id])},
-"Mrsha":{length:MR_DURATION,events:[[0,"mrsha.music",MR_DURATION],[0,"mrsha.run",4],[0,"mrsha.grass",4],[4,"mrsha.stumble"],[4,"mrsha.yip"],[6,"mrsha.tumble"],[8,"mrsha.land"],[10,"mrsha.shake"],[10,"mrsha.react"],...STROKES.map(([id,d,start])=>[WRITING_START+start,"write."+id,d]),[WRITING_START+WRITING_DURATION,"write.finish"]]},
+"Mrsha":{length:MR_DURATION,events:[[0,"mrsha.music",MR_PERFORMANCE_DURATION],[0,"mrsha.run",4],[0,"mrsha.grass",4],[4,"mrsha.stumble"],[4,"mrsha.yip"],[6,"mrsha.tumble"],[8,"mrsha.land"],[10,"mrsha.shake"],[10,"mrsha.react"],...STROKES.map(([id,d,start])=>[WRITING_START+start,"write."+id,d]),[WRITING_START+WRITING_DURATION,"write.finish"]]},
 "Writing":{length:WRITING_DURATION+3,events:[...STROKES.map(([id,d,start])=>[start,"write."+id,d]),[WRITING_DURATION,"write.finish"]]}
 };

@@ -535,7 +535,7 @@
         "trim": 0,
         "clipEnd": 0,
         "duration": 0,
-        "fadeIn": 0.5,
+        "fadeIn": 2.5,
         "fadeOut": 0.6,
         "rate": 1,
         "variation": 0,
