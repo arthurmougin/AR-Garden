@@ -39,10 +39,21 @@ async function releaseAsset(id){
 export const engine=enabled?(labMode?new SoundEngine():new SoundEngine(releaseConfig,releaseAsset)):null;
 const stage=()=>document.body.dataset.stage||"warning";
 const activeMode=()=>stage()==="xr"||stage()==="xr-waking"||stage()==="xr-requesting"?"ar":"screen";
+let trackingPaused=false;
+// Suspending the shared clock preserves the exact positions of music, loops
+// and pending cues, including a brush stroke interrupted by tracking loss.
+export function setTrackingPaused(paused){
+ if(trackingPaused===paused)return;
+ trackingPaused=paused;
+ if(engine?.running&&engine.ctx){
+  const operation=paused?engine.ctx.suspend():engine.ctx.resume();
+  void operation.catch(error=>console.warn("AR audio tracking pause",error));
+ }
+}
 const play=(id,options)=>void engine?.play(id,options);
 function ensureRoom(){if(engine?.running&&!engine.voices.has("room")&&!engine.pending?.has("room"))play("room");}
 function playUI(id){
- if(!engine?.running||engine.config.cues[id].mute)return false;
+ if(trackingPaused||!engine?.running||engine.config.cues[id].mute)return false;
  const cue=engine.assetFor(id)?id:"ui.click";
  if(engine.config.cues[cue].mute||!engine.assetFor(cue))return false;
  play(cue);return true;
@@ -128,6 +139,8 @@ export async function activate(uiFeedback=false,onProgress){
  try{
   await engine.unlock();
   if(generation!==activationGeneration||!engine.running)return;
+  if(trackingPaused)await engine.ctx.suspend();
+  if(generation!==activationGeneration||!engine.running)return;
   engine.update(labMode?loadSettings():releaseConfig);
   if(onProgress){
    const q=engine.config.cues.theme,asset=!q.mute?q.asset:"";
@@ -210,7 +223,7 @@ let cameraPoint,worldPoint;
 function relative(camera,obj,point){worldPoint??=obj.position.clone();cameraPoint??=obj.position.clone();worldPoint.set(...point);obj.localToWorld(worldPoint);cameraPoint.copy(worldPoint);camera.worldToLocal(cameraPoint);return cameraPoint.toArray();}
 function cross(t,last,n){return t>=n&&last<n;}
 export function portal({mode,camera,door,world,avatar,avatarTime,openness,doorTime,doorSpeed,opened,opening,appearing,now,aperture,inside=false}){
- if(!engine?.running||activeMode()!==mode||!["ready","waking","xr","xr-waking"].includes(stage()))return;
+ if(trackingPaused||!engine?.running||activeMode()!==mode||!["ready","waking","xr","xr-waking"].includes(stage()))return;
  if(lastMode!==mode){resetGarden();lastMode=mode;}
  if(now-lastUpdate>45||lastUpdate===0){camera.updateWorldMatrix(true,false);door.updateWorldMatrix(true,false);world.updateWorldMatrix(true,false);avatar.updateWorldMatrix(true,false);
  const positions={door:relative(camera,door,[0,1.05,0]),mrsha:relative(camera,avatar,[0,.25,0]),writing:relative(camera,avatar,[0,1.1,0])};

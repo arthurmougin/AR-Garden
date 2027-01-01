@@ -4,6 +4,7 @@ export const labMode:boolean;
 export type AudioLoadProgress={phase:"unlocking"|"downloading"|"preparing"|"ready";progress:number|null};
 export function activate(uiFeedback?:boolean,onProgress?:(update:AudioLoadProgress)=>void):Promise<void>;
 export function deactivate():void;
+export function setTrackingPaused(paused:boolean):void;
 export function homeThemeReady():boolean;
 export function cancelHomeIntro():void;
 export function prepareHomeIntro(syncToTheme?:boolean):void;

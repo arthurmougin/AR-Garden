@@ -204,7 +204,7 @@ async function chooseInitialSound(enable:boolean){
   const announce=byId("audio-loading-announcement");
   const setProgress=(update:soundPreview.AudioLoadProgress)=>{
     if(attempt!==audioChoiceGeneration||!audioChoicePending)return;
-    const label=update.phase==="preparing"?"Preparing sound?":update.phase==="ready"?"Sound ready":"Loading sound?";
+    const label=update.phase==="preparing"?"Preparing sound...":update.phase==="ready"?"Sound ready":"Loading sound...";
     if(yes.textContent!==label)yes.textContent=label;
     if(announce.textContent!==label)announce.textContent=label;
     yes.dataset.loading=update.progress===null?"indeterminate":"determinate";
@@ -464,15 +464,34 @@ window.addEventListener("garden:placement-state", event=>{
     overlay.classList.remove("portal-open");
     const descriptions:Record<PlacementState,[string,string]> = {
       "scan-floor":["Find the floor","Aim at the floor near the wall so the door rests on the ground."],
-      "scan-wall":["Find a wall","Move your device slowly and aim at a clear vertical wall."],
-      candidate:["Place the doorway","Tap to place the outline. Drag up or down to adjust its height."],
+      "scan-wall":["Find a wall","Aim at a vertical wall with visible details. A golden rectangle marks a possible doorway."],
+      candidate:["Place the doorway","Tap to place the golden rectangle. Drag up or down to adjust its height."],
       placed:["A doorway awaits.","Tap the door to open it, or drag vertically to adjust its height."],
-      unavailable:["Tracking unavailable","Try moving slowly or return to the virtual room."],
+      unavailable:["Tracking unavailable","Take a small step back and look around slowly. Try a wall with more visual detail."],
     };
     byId("xr-placement-title").textContent=descriptions[state][0];
     byId("xr-placement-detail").textContent=descriptions[state][1];
-    button("place-ar").disabled=state!=="candidate"&&state!=="placed";
+    button("place-ar").disabled=overlay.classList.contains("tracking-paused")||state!=="candidate"&&state!=="placed";
     button("place-ar").textContent=state==="placed"?"Open door":"Place door";
+  }
+});
+window.addEventListener("garden:ar-tracking",event=>{
+  const {state,hint,placed}=(event as CustomEvent<{state:"tracking"|"lost"|"searching"|"relocate",hint:number,placed:boolean}>).detail;
+  const recovering=state!=="tracking";
+  overlay.classList.toggle("tracking-paused",recovering);
+  byId("xr-tracking-recovery").hidden=!recovering;
+  button("xr-mrsha").disabled=recovering;
+  if(recovering){
+    xrDrag=null;
+    const title=state==="relocate"?"Door location lost":state==="searching"?"Find your doorway":"Tracking lost";
+    const lostHints=["Take a small step back, if it is safe, and point at a textured part of the room.","Slowly look around the room, then back toward the doorway.","If tracking keeps failing, use Move to place the door on a wall with more visual details."];
+    const scanHints=["Take a small step back, if it is safe, and point at a surface with visible detail.","Slowly look around to help your device recover tracking.","Try a wall with more visual details. A golden rectangle marks a possible doorway."];
+    const searchHints=["Look around slowly for the golden rectangle where you placed the door.","If you are too close to the wall, take a small step back if it is safe.","Still cannot find it? Use Move to choose a wall with more visual details."];
+    byId("xr-tracking-title").textContent=title;
+    byId("xr-tracking-detail").textContent=state==="relocate"?"Use Move to place the door again, preferably on a wall with visible details.":(state==="searching"?searchHints:placed?lostHints:scanHints)[hint];
+    button("place-ar").disabled=true;
+  }else{
+    button("place-ar").disabled=xrState!=="candidate"&&xrState!=="placed"||document.body.classList.contains("placement-blinking");
   }
 });
 button("place-screen").onclick=()=>{
@@ -492,7 +511,7 @@ overlay.addEventListener("beforexrselect",event=>{
 });
 let xrDrag:{id:number;x:number;y:number;lastY:number;dragged:boolean;vertical:boolean}|null=null;
 gesture.addEventListener("pointerdown",e=>{
-  if(current!=="xr"||arDoorLocked||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
+  if(current!=="xr"||arDoorLocked||overlay.classList.contains("tracking-paused")||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
   xrDrag={id:e.pointerId,x:e.clientX,y:e.clientY,lastY:e.clientY,dragged:false,vertical:false};
   gesture.setPointerCapture(e.pointerId);
 });
@@ -586,7 +605,7 @@ window.addEventListener("garden:ar-ended",()=>{
   wakeGeneration++;arDoorLocked=false;clearHintTimeout();clearShareStatus();
   const destination=arExitDestination;arExitDestination=null;
   button("xr-home").disabled=button("exit-ar").disabled=false;
-  clearDreamEcho();overlay.hidden=true;overlay.classList.remove("portal-open");xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
+  clearDreamEcho();overlay.hidden=true;overlay.classList.remove("portal-open","tracking-paused");byId("xr-tracking-recovery").hidden=true;button("xr-mrsha").disabled=false;xrDrag=null;byId("height-status").textContent="";button("auto-height").hidden=true;
   // Only an explicit Home request changes the normal fallback to flat mode.
   if(destination==="home")showHome();else showScreen();
 });

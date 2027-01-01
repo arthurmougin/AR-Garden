@@ -188,7 +188,8 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
   let downSession:XRSession|undefined,viewerSpace:XRReferenceSpace|undefined,activeReference:XRReferenceSpace|null=null;
   let aimGeneration=0;
   let rayPending=false,rayGeneration=0,lastRayTime=-Infinity,lastSampleTime=-Infinity,retryRayAfter=0;
-  let fromFloorSpace=false,enabled=false,placed=false,valid=false,lastState:PlacementState|undefined;
+  let fromFloorSpace=false,enabled=false,placed=false,valid=false,anchorValid=true,lastState:PlacementState|undefined;
+  let referenceRevision=0;
   const ground=new GroundEstimate();
   let manualHeight:number|undefined,lastWall=false;
   const viewer=new THREE.Vector3(),viewerQ=new THREE.Quaternion(),hitNormal=new THREE.Vector3(),hitPoint=new THREE.Vector3();
@@ -218,6 +219,8 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
     cancelDown();valid=false;hint.visible=false;
     // The reset transform describes the new origin in the previous coordinates.
     // Rebase the placed doorway if that relation is available; never re-aim it.
+    if(placed)referenceRevision++;
+    if(placed&&!event.transform)anchorValid=false;
     if(placed&&event.transform){
       rebaseMatrix.fromArray(event.transform.inverse.matrix);
       door.position.applyMatrix4(rebaseMatrix);
@@ -230,7 +233,7 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
   function useReference(reference:XRReferenceSpace){
     if(activeReference===reference)return;
     activeReference?.removeEventListener("reset",onReferenceReset);
-    if(activeReference){cancelDown();ground.reset(placed?door.position.y:fromFloorSpace?0:undefined,placed?"rebase":"local-floor");}
+    if(activeReference){if(placed){anchorValid=false;referenceRevision++;}cancelDown();ground.reset(placed?door.position.y:fromFloorSpace?0:undefined,placed?"rebase":"local-floor");}
     activeReference=reference;reference.addEventListener("reset",onReferenceReset);
   }
   async function init(session:XRSession,localFloor:boolean){
@@ -286,7 +289,7 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
     if(!enabled||!frame||!reference||(!placed&&!source))return;
     useReference(reference);
     const view=frame.getViewerPose(reference);
-    if(!view){if(!placed){valid=false;hint.visible=false;reticle.visible=false;state("unavailable");}return;}
+    if(!view||view.emulatedPosition){if(!placed){valid=false;hint.visible=false;reticle.visible=false;state("unavailable");}return;}
     const now=performance.now();
     viewer.set(view.transform.position.x,view.transform.position.y,view.transform.position.z);
     viewerQ.set(view.transform.orientation.x,view.transform.orientation.y,view.transform.orientation.z,view.transform.orientation.w);
@@ -359,16 +362,16 @@ export function makeARPlacement(asset: THREE.Group, scene: THREE.Scene, animatio
   }
   function autoHeight(){if(manualHeight!==undefined&&ground.target!==undefined)ground.height=manualHeight;manualHeight=undefined;}
   function reset(){
-    placed=false;valid=false;door.visible=false;hint.visible=false;manualHeight=undefined;lastWall=false;
+    placed=false;valid=false;anchorValid=true;door.visible=false;hint.visible=false;manualHeight=undefined;lastWall=false;
     cancelDown();
     state(ground.height===undefined?"scan-floor":"scan-wall");
     if(!source&&downSession&&viewerSpace)void acquireAim(downSession,viewerSpace).catch(()=>{if(!placed&&downSession)state("unavailable");});
   }
   function dispose(){
     cancelAim();cancelDown();activeReference?.removeEventListener("reset",onReferenceReset);activeReference=null;
-    downSession=undefined;viewerSpace=undefined;enabled=false;valid=false;placed=false;
+    downSession=undefined;viewerSpace=undefined;enabled=false;valid=false;placed=false;anchorValid=true;referenceRevision=0;
     ground.reset();manualHeight=undefined;lastWall=false;lastState=undefined;hint.visible=false;reticle.visible=false;door.visible=false;
   }
-  return {init,activate,update,place,reset,dispose,adjustHeight,autoHeight,hint,door,get isPlaced(){return placed;},
+  return {init,activate,update,place,reset,dispose,adjustHeight,autoHeight,hint,door,observeReference:useReference,get referenceRevision(){return referenceRevision;},get isPlaced(){return placed;},get active(){return enabled;},get anchorValid(){return anchorValid;},
     get diagnostics(){return {...ground.diagnostics,manualHeight:manualHeight??null,rayActive:!!downSource,rayPending,placed,doorPosition:door.position.toArray()};}};
 }

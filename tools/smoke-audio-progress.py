@@ -45,6 +45,7 @@ try:
         enable.click()
         page.wait_for_function(f'{progress}>8 && {progress}<80',timeout=12000)
         first=page.evaluate(progress)
+        assert enable.inner_text()=='Loading sound...',enable.inner_text()
         assert enable.is_disabled() and enable.get_attribute('aria-busy')=='true'
         assert page.locator('#audio-silent').is_enabled()
         page.wait_for_function(f'{progress}>{first}+10 && {progress}<90',timeout=12000)
@@ -53,6 +54,7 @@ try:
         fill=enable.evaluate("el=>parseFloat(getComputedStyle(el,'::before').width)/el.clientWidth")
         assert 0<fill<1,(first,second,fill)
         page.wait_for_function(f'{progress}===90 && document.querySelector("#audio-enable").textContent.includes("Preparing")',timeout=12000)
+        assert enable.inner_text()=='Preparing sound...',enable.inner_text()
         assert page.locator('#audio-choice').is_visible() and page.evaluate('window.__themeStarts')==0
         page.locator('#audio-choice').wait_for(state='hidden',timeout=12000)
         assert page.evaluate('window.__themeStarts')==1
