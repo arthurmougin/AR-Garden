@@ -7,6 +7,7 @@ import {XRTrackingRecovery,XRPostOpenPose,shouldMonitorGardenTracking,TRACKING_L
 import * as soundPreview from "./sound/sound-preview.js";
 import {captureScreen,captureARFrame} from "./shareCapture";
 import {XRShareFocus} from "./xrShareFocus";
+import {XRPortalCompositor} from "./xrPortalCompositor";
 import {makeFinalPortal} from "./portal";
 import {makeHybridGarden} from "./hybridGarden";
 import {loadAvatar} from "./avatar";
@@ -24,6 +25,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
  // Named entry points avoid App Clip launchers discarding nested query parameters.
  const diagnostic=query.has("diagnostic"),debugEnabled=query.has("debug")||diagnostic||!!iosTest;
  if(iosTest)query.set("profile","baseline");
+ const offscreenTest=iosTest==="garden"&&!query.has("direct");
+ const iosCompositor=offscreenTest?new XRPortalCompositor(renderer):null;
  const requested=query.get("profile");
  const profile=requested==="no-estimation"||requested==="no-avatar"||requested==="baseline"?requested:"full";
  const xrEstimate=profile!=="no-estimation"&&profile!=="baseline";
@@ -195,7 +198,8 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
      " | "+(floor.confirmed?"confirmed":floor.source??"no estimate");
     if(iosTest){
      const gl=renderer.getContext();
-     debugText.textContent+="\nFIXED TEST: "+iosTest.toUpperCase()+" | stencil "+gl.getParameter(gl.STENCIL_BITS)+"b"+
+     debugText.textContent+="\nFIXED TEST: "+(offscreenTest?"OFFSCREEN":iosTest.toUpperCase())+" | stencil "+gl.getParameter(gl.STENCIL_BITS)+"b"+
+       (iosCompositor?" (offscreen "+iosCompositor.stats.stencilBits+"b "+iosCompositor.stats.width+"x"+iosCompositor.stats.height+")":"")+
        "\n"+(portal.isOpening?"OPENING":portal.isOpen?"OPEN":"CLOSED")+" / "+tracking.state+
        " | XR "+session.visibilityState+" | "+(gl.isContextLost()?"CONTEXT LOST":"GL OK")+
        (diagnosticError?"\n"+diagnosticError:"");
@@ -408,6 +412,13 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
    const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x,y),view);
    return rayHitsDoor(ray.ray.origin,ray.ray.direction,placementAR.door)&&arPortal.open();
   }
+  function renderARPortal(frame:XRFrame|undefined,reference:XRReferenceSpace|null,time:number,light:ReturnType<RoomLighting["update"]>){
+   const wind=xrWind&&!reduced.matches;
+   if(iosCompositor&&xrView==="garden"&&frame&&reference&&(arPortal.isOpening||arPortal.isOpen)){
+    if(iosCompositor.render(frame,reference,xrCamera,viewCamera=>arPortal.render(renderer,viewCamera,time,light,wind,true,xrView)))return;
+   }
+   arPortal.render(renderer,xrCamera,time,light,wind,true,xrView);
+  }
   async function enterAR(overlay:HTMLElement){
    if(!navigator.xr)throw Error("WebXR is unavailable on this device.");
    const granted=await navigator.xr.requestSession("immersive-ar",{requiredFeatures:["hit-test"],optionalFeatures:xrEstimate?["dom-overlay","local-floor","light-estimation","camera-access"]:["dom-overlay","local-floor","camera-access"],domOverlay:{root:overlay}});
@@ -459,7 +470,7 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
       // No tracking quality checks, recovery state, or extra pose requests here.
       placementAR.update(frame,renderer.xr.getReferenceSpace());
       gpu.begin();
-      if(placementAR.isPlaced)arPortal.render(renderer,xrCamera,time,light,xrWind&&!reduced.matches,true,xrView);else renderer.render(xrScene,xrCamera);
+      if(placementAR.isPlaced)renderARPortal(frame,renderer.xr.getReferenceSpace(),time,light);else renderer.render(xrScene,xrCamera);
      }else{
       const reference=renderer.xr.getReferenceSpace();
       if(reference&&reference!==recoveryReference){
@@ -485,14 +496,14 @@ export async function createScene(onProgress:(progress:LoadUpdate)=>void){
        // runtime's last usable view, without sampling unreliable floor hits.
        // The audio and animation clocks keep running, so short losses are silent.
        if(usable&&anchorValid)placementAR.update(frame,reference);
-       arPortal.render(renderer,xrCamera,result.clock,light,xrWind&&!reduced.matches,true,xrView);
+       renderARPortal(frame,reference,result.clock,light);
       }
      }
      gpu.end();if(debugEnabled)lastSubmit=performance.now()-began;
      metrics(time,arPortal);
     });
     granted.addEventListener("end",()=>{
-     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);cancelPhoto();arPortal.close();arLighting.stop();placementAR.dispose();session=null;shareFocus.reset();resetGardenTracking();
+     granted.removeEventListener("select",select);granted.removeEventListener("visibilitychange",visibilityChanged);cancelPhoto();iosCompositor?.release();arPortal.close();arLighting.stop();placementAR.dispose();session=null;shareFocus.reset();resetGardenTracking();
      renderer.setAnimationLoop(null);renderer.xr.enabled=false;renderer.setClearColor(0x27241f,1);
      renderer.setPixelRatio(devicePixelRatio||1);renderer.setSize(innerWidth,innerHeight,false);
      if(debugEnabled){document.body.append(debug);demo.hidden=false;controls.hidden=true;resetMetrics();}
