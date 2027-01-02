@@ -71,6 +71,8 @@ export const HOME_REVEALS=[
  {id:"credits",label:"Credits",start:7.25,fade:1.25}
 ];
 export const defaultHomeIntro=()=>Object.fromEntries(HOME_REVEALS.map(({id,start,fade})=>[id,{start,fade}]));
+// Without a soundtrack, reveal each group half a second after the previous one.
+export const silentHomeIntro=()=>Object.fromEntries(HOME_REVEALS.map(({id},index)=>[id,{start:index*.5,fade:.5}]));
 export const cueDef=(config,id)=>BY_ID[id]||config.customCues?.find(c=>c.id===id);
 export const activeCues=config=>[...CUES,...(config.customCues||[])];
 export const customEvents=(config,group)=>(config.customCues||[]).filter(c=>c.group===group).map(c=>[c.time,c.id]).sort((a,b)=>a[0]-b[0]);

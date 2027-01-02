@@ -1,7 +1,7 @@
 // Shared playback for the public release and the opt-in Sound Lab editor preview.
 import {SoundEngine} from "./sound-engine.js";
 import productionMix from "./production-mix.json";
-import {customEvents,loadSettings,normalize,activeCues,STORAGE,STROKES,WRITING_START,WRITING_DURATION,MR_PERFORMANCE_DURATION,defaultHomeIntro,UI_CUE_IDS,GARDEN_CUE_IDS} from "./sound-catalog.js";
+import {customEvents,loadSettings,normalize,activeCues,STORAGE,STROKES,WRITING_START,WRITING_DURATION,MR_PERFORMANCE_DURATION,defaultHomeIntro,silentHomeIntro,UI_CUE_IDS,GARDEN_CUE_IDS} from "./sound-catalog.js";
 import {attachUIFeedback} from "./ui-feedback.js";
 import {doorwayListenerMix} from "./garden-mix.js";
 export const labMode=import.meta.env.DEV&&new URLSearchParams(location.search).get("soundLab")==="1";
@@ -182,8 +182,8 @@ function playbackClock(ctx){
 export function prepareHomeIntro(syncToTheme=false){
  cancelHomeIntro();
  const home=document.getElementById("warning");if(!home)return;
- const timing=labMode?loadSettings().homeIntro:enabled?releaseConfig.homeIntro:defaultHomeIntro();
  const voice=syncToTheme&&engine?.running?engine.voices.get("theme"):null;
+ const timing=voice?(labMode?loadSettings().homeIntro:enabled?releaseConfig.homeIntro:defaultHomeIntro()):silentHomeIntro();
  const ctx=voice&&engine.ctx;
  const origin=ctx?playbackClock(ctx):0;
  const offset=ctx?voice.start-origin:0;

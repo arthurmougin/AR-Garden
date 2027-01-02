@@ -65,7 +65,11 @@ try:
         page=newpage();page.locator('#audio-enable').click()
         page.wait_for_function(f'{progress}>5 && {progress}<85',timeout=12000)
         page.locator('#audio-silent').click();page.locator('#audio-choice').wait_for(state='hidden')
-        page.wait_for_timeout(4800)
+        # The silent sequence must not use the authored soundtrack timing.
+        starts=page.evaluate("""Object.fromEntries([...document.querySelectorAll('[data-home-reveal]')].map(el=>[el.dataset.homeReveal,parseFloat(getComputedStyle(el).animationDelay)]))""")
+        assert starts=={'title':0,'subtitle':.5,'spoiler':1,'actions':1.5,'credits':2},starts
+        page.wait_for_timeout(2700)
+        assert page.locator('#credits-link').is_visible()
         assert page.evaluate('window.__themeStarts')==0
         assert page.locator('#home-mute').get_attribute('aria-pressed')=='false'
         assert page.locator('#audio-enable').get_attribute('data-loading') is None
